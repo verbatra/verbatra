@@ -1,5 +1,13 @@
 # @verbatra/sdk
 
+## 0.14.1
+
+### Patch Changes
+
+- [#426](https://github.com/verbatra/verbatra/pull/426) [`feff31f`](https://github.com/verbatra/verbatra/commit/feff31fdb03b5d7987ede799008f4bc02903d2d0) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Update bundled runtime dependencies.
+  
+  - **@verbatra/sdk:** @anthropic-ai/sdk 1.8.0 -> 1.13.0, @google/genai 3.1.0 -> 3.6.1, openai 7.55.0 -> 7.63.0.
+
 ## 0.14.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @verbatra/studio
 
+## 0.7.10
+
+### Patch Changes
+
+- Updated dependencies [[`feff31f`](https://github.com/verbatra/verbatra/commit/feff31fdb03b5d7987ede799008f4bc02903d2d0)]:
+  - @verbatra/sdk@0.14.1
+
 ## 0.7.9
 
 ### Patch Changes
