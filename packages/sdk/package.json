@@ -103,7 +103,7 @@
     "@verbatra/extract": "workspace:*",
     "@verbatra/format-adapters": "workspace:*",
     "@vitest/coverage-v8": "catalog:",
-    "intl-messageformat": "12.1.5",
+    "intl-messageformat": "12.2.1",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
