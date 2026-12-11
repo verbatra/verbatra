@@ -464,7 +464,7 @@ importers:
         version: 1.9.2
       openai:
         specifier: catalog:bundled
-        version: 7.63.0(google-auth-library@10.7.0)(undici@8.12.3)(ws@8.21.0)(zod@4.6.7)
+        version: 7.63.0(google-auth-library@10.7.0)(undici@8.12.3)(ws@8.23.2)(zod@4.6.7)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -750,7 +750,7 @@ importers:
         version: 1.9.2
       openai:
         specifier: catalog:bundled
-        version: 7.63.0(google-auth-library@10.7.0)(undici@8.12.3)(ws@8.21.0)(zod@4.6.7)
+        version: 7.63.0(google-auth-library@10.7.0)(undici@8.12.3)(ws@8.23.2)(zod@4.6.7)
       yaml:
         specifier: catalog:bundled
         version: 2.9.1
@@ -3914,6 +3914,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -5840,8 +5841,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -6526,7 +6527,7 @@ snapshots:
       google-auth-library: 10.7.0
       p-retry: 4.6.2
       protobufjs: 7.6.5
-      ws: 8.21.0
+      ws: 8.23.2
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -9797,11 +9798,11 @@ snapshots:
       regex: 6.1.0
       regex-recursion: 6.0.2
 
-  openai@7.63.0(google-auth-library@10.7.0)(undici@8.12.3)(ws@8.21.0)(zod@4.6.7):
+  openai@7.63.0(google-auth-library@10.7.0)(undici@8.12.3)(ws@8.23.2)(zod@4.6.7):
     optionalDependencies:
       google-auth-library: 10.7.0
       undici: 8.12.3
-      ws: 8.21.0
+      ws: 8.23.2
       zod: 4.6.7
 
   oxc-parser@0.156.0:
@@ -10677,7 +10678,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.21.0: {}
+  ws@8.23.2: {}
 
   xml-name-validator@5.0.0: {}
 
