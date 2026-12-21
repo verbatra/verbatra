@@ -251,7 +251,7 @@ describe("sdkTypeTableOptions", () => {
     "keeps no row declared only by the TypeScript default library on any sdk page",
     async () => {
       const table = sdkTypeTableOptions(REPO_ROOT, generatedDocs);
-      const unfiltered = createGenerator({ cache: generatedDocs });
+      const unfiltered = createGenerator({ cache: memoryCache() });
       let taggedRows = 0;
       for (const name of new Set(englishPages.flatMap(tableNamesOf))) {
         const props = { path: SDK_DECLARATIONS, name };
