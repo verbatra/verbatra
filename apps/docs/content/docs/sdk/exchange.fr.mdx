@@ -8,7 +8,7 @@ type: reference
 
 ## Instantanés de fichiers de locale
 
-Les briques d'un observateur à rafraîchissement en direct comme celui de Studio : capture l'état d'un fichier de locale, puis compte ce qui a changé depuis.
+Les briques d'un observateur à rafraîchissement en direct comme celui de Studio : capture l'état d'un fichier de locale, puis compte les changements.
 
 ### readLocaleFileSnapshot
 
@@ -59,7 +59,7 @@ Résout la correspondance entre locales et chemins du projet dans les deux sens,
 config)` renvoie `{ pathFor, localeFor }` : `pathFor(locale)` est le chemin absolu du fichier d'une
 locale, et `localeFor(path)` est la locale à laquelle appartient un chemin, ou `undefined` pour un
 chemin qui n'appartient pas à ce projet, et toujours `undefined` pour un format à catalogue partagé comme `apple-xcstrings`. Tous les points d'entrée du SDK résolvent les chemins par
-lui, donc un observateur ou un tableau de bord bâti sur le SDK voit exactement les chemins qu'une
+lui, donc un observateur ou un tableau de bord voit exactement les chemins qu'une
 exécution écrit.
 
 ```ts title="Signature"
@@ -79,6 +79,12 @@ Toutes les vérifications ont lieu à la création du résolveur, avant toute le
 pattern et un style incompatibles, ou une locale pour laquelle le style n'a pas d'écriture
 correcte, lèvent `LOCALE_LAYOUT_INVALID`, et deux locales qui résolvent vers le même chemin lèvent
 `LOCALE_PATH_COLLISION`.
+
+<AvailableFrom version="0.15.0" />
+
+[`pathsFor` et `ownerOf`](/fr/docs/several-file-patterns#history-git-and-path-helpers) servent les listes de motifs.
+
+<SdkTypeTable name="LocalePathOwner" />
 
 ### formatPatterns
 

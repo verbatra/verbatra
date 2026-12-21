@@ -112,6 +112,10 @@ O `debounceMs` tem padrão 300. O `onRun` é chamado uma vez por execução com 
 
 Retorna um `WatchController` com um único método, `stop()`, que fecha o processo do `watch` e aguarda a execução em andamento. Todo código da linha **Lança** é recusado na inicialização, antes de o processo do `watch` existir, então a Promise de `watch` é rejeitada em vez de retornar um controlador. Dois deles pesam mais em uma sessão do que em uma execução: um `concurrency` acima de 1 com uma configuração que define `maxTokens` sempre lança `CONCURRENCY_BUDGET_CONFLICT`, porque não existe um `watch` com simulação, e, com a 0.12.0 ou mais recente, um provedor que não pode ser instanciado, como um cuja variável da chave de API não está definida, lança `PROVIDER_CONSTRUCTION_FAILED` uma única vez em vez de fazer cada execução falhar. Toda falha depois da inicialização é exposta pelo `onRun` e a observação continua.
 
+<AvailableFrom version="0.15.0" />
+
+O arquivo de origem de cada entrada de `files.pattern` é observado. O ouvinte `onChange` de um `Watcher` recebe o caminho absoluto que mudou quando o observador o conhece: `onChange(listener: (changedPath?: string) => void)`; um `deps.createWatcher` que não consegue saber pode chamá-lo sem argumento.
+
 ### releaseHeldLocks
 
 <AvailableFrom version="0.12.0" />
@@ -159,6 +163,10 @@ O `locale` tem padrão `en-XA` e o `out` tem padrão `.verbatra-local/pseudo`, q
 
 Retorna um `PseudolocalizeResult`: o `locale`, o `mode`, o `path` absoluto, quantas `entries` foram processadas, quantas foram `transformed`, as chaves que foram `copied` e se algo foi `written`. A transformação é determinística, então uma segunda execução sobre uma origem inalterada não reescreve nada e informa `written` como falso. Para `xliff` e `apple-xcstrings`, cujos gravadores só aplicam alterações a um documento que já existe, a saída é copiada de novo da origem a cada gravação, então uma chave adicionada à origem depois da primeira execução ainda chega ao pseudolocale, e um XLIFF copiado tem o `target-language` reescrito para o pseudolocale.
 
+<AvailableFrom version="0.15.0" />
+
+Com várias entradas em `files.pattern`, grava um arquivo de pseudolocale por padrão, com as entradas do arquivo de origem desse padrão: `paths` os lista e `writtenPaths` os que tiveram o conteúdo alterado.
+
 ## Catálogos tipados
 
 ### generateTypes
@@ -189,3 +197,7 @@ O que ele se recusa a afirmar importa tanto quanto o que declara. Uma mensagem s
 O `out` tem padrão `DEFAULT_TYPES_PATH` (`verbatra-types.d.ts`). Antes de qualquer leitura ou gravação, `TYPES_OUTPUT_CONFLICT` recusa um `out` que não nomeia nenhum arquivo (inclusive um que termina com um separador de caminho), é absoluto, sai de `cwd` com `..`, nomeia o próprio `cwd` (`.`) ou não termina em `.ts`, `.mts` ou `.cts`, e um que nomeia um arquivo de locale configurado, o arquivo de lock, o arquivo de procedência, o cache de memória de tradução, um arquivo em que o verbatra busca sua configuração, `configPath`, o arquivo de configuração de onde `config` foi carregado, ou `glossaryPath`, o arquivo de glossário que ele nomeia; os nomes são comparados sem diferenciar maiúsculas de minúsculas e, quando `deps.fs` implementa `realpath`, como o padrão faz, as mesmas verificações são executadas de novo no lugar onde o caminho cai depois de resolvidos os links simbólicos. Uma execução que gera o arquivo também se recusa, com o mesmo código, a substituir um arquivo existente que não começa com a linha de cabeçalho que o verbatra grava, e deixa esse arquivo intocado. A lista completa está na página [`verbatra types`](/pt-BR/docs/cli/types). Com `check` definido, nada é gravado, nada é recusado pelo conteúdo, e a execução só informa se o arquivo versionado ainda confere, que é o formato de que uma barreira de CI precisa.
 
 Retorna um `GenerateTypesResult`: o `path` absoluto, o `sourcePath` a partir do qual foi montado, quantas `keys` foram declaradas e quantas delas recebem pelo menos um argumento que o verbatra conseguiu determinar (`withArguments`, que nunca conta uma chave `unresolved`), as chaves `unresolved` e as `excluded` e `plural`, se algo foi `written`, se o arquivo no disco estava `stale` quando a execução começou, se estava `missing` por completo (um arquivo ausente também é `stale`) e se esta foi uma execução `check`.
+
+<AvailableFrom version="0.15.0" />
+
+Com várias entradas em `files.pattern`, ele lê em vez disso todos os arquivos de origem e declara uma única união de todas as suas chaves; `sourcePaths` lista os arquivos.

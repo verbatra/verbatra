@@ -35,6 +35,10 @@ Die Größen liefert Git, bevor etwas geparst wird, daher trifft dasselbe Reposi
 
 Umbenennungen werden nicht verfolgt, der Verlauf vor einer Umbenennung fehlt also; nie committete Änderungen sieht es nicht, und ein in der Quelle umbenannter Key wirkt neu. Die Git-Schutzmaßnahmen sind die von `localeGitStatus`, und das Ergebnis ist `{ available: false, reason }` mit einem Grund aus `LOCALE_GIT_UNAVAILABLE_REASONS`, auch `custom-adapter` bei einem `custom:`-Format.
 
+<AvailableFrom version="0.15.0" />
+
+Bei mehreren `files.pattern`-Einträgen folgt der Verlauf der Datei, der der Key jetzt gehört: der, deren Quelldatei ihn hält, sonst der ersten Zieldatei, die ihn hält, sonst jeder Musterdatei in Konfigurationsreihenfolge; die erste mit Verlauf gewinnt. Commits aus der Zeit vor einem Wechsel des Keys zwischen Dateien werden nicht aufgelistet.
+
 ## Laufverlauf
 
 ### runHistory

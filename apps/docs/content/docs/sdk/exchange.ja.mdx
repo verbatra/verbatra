@@ -54,7 +54,7 @@ function diffLocaleSnapshots(
 
 <AvailableFrom version="0.7.0" />
 
-`files.pattern`、設定されたロケール、`files.localeStyle` から、プロジェクトのロケールとパスの対応を双方向に解決します。`createLocalePathResolver(cwd, config)` は `{ pathFor, localeFor }` を返します。`pathFor(locale)` は 1 つのロケールのファイルの絶対パスです。`localeFor(path)` は、そのパスを持つロケールを返します。このプロジェクトに属さないパスでは `undefined` を返し、`apple-xcstrings` のように 1 つのカタログを共有するフォーマットでは常に `undefined` を返します。すべての SDK エントリポイントがこれを通してパスを解決します。そのため、SDK 上に作った監視プロセスやダッシュボードには、実行が書き込むパスとまったく同じパスが見えます。
+`files.pattern`、設定されたロケール、`files.localeStyle` から、プロジェクトのロケールとパスの対応を双方向に解決します。`createLocalePathResolver(cwd, config)` は `{ pathFor, localeFor }` を返します。`pathFor(locale)` は 1 つのロケールのファイルの絶対パスです。`localeFor(path)` は、そのパスを持つロケールを返します。このプロジェクトに属さないパスでは `undefined` を返し、`apple-xcstrings` のように 1 つのカタログを共有するフォーマットでは常に `undefined` を返します。すべての SDK エントリポイントがこれを通してパスを解決します。そのため、監視プロセスやダッシュボードには、実行が書き込むパスとまったく同じパスが見えます。
 
 ```ts title="シグネチャ"
 function createLocalePathResolver(
@@ -70,6 +70,12 @@ function createLocalePathResolver(
 **例外**：[`LOCALE_LAYOUT_INVALID`](/ja/docs/error-codes#locale_layout_invalid)、[`LOCALE_PATH_COLLISION`](/ja/docs/error-codes#locale_path_collision)
 
 すべてのチェックは、ファイルを読み込む前の、リゾルバーの作成時に行われます。組み合わせられないパターンとスタイル、またはスタイルに正しい表記がないロケールは `LOCALE_LAYOUT_INVALID` をスローします。2 つのロケールが 1 つのパスに解決される場合は `LOCALE_PATH_COLLISION` をスローします。
+
+<AvailableFrom version="0.15.0" />
+
+[`pathsFor` と `ownerOf`](/ja/docs/several-file-patterns#history-git-and-path-helpers) はパターンのリストに対応します。
+
+<SdkTypeTable name="LocalePathOwner" />
 
 ### formatPatterns
 

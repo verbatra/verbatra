@@ -36,7 +36,7 @@ What a human-readable run prints:
   `would prune`, never as translated.
 - File paths inside the working directory print relative to it; paths outside it
   stay absolute.
-- `watch` says `watching <source> (<pattern>); running initial translation`, then
+- `watch` says `watching <source> (<pattern>); running initial translation`, with the patterns joined by a comma and a space when `files.pattern` is a list, then
   `waiting for changes...` between runs, `change detected: <paths>` when a source
   file is saved, and `stopped` at the end.
 - `studio` prints its URL with the session token on stdout, then on stderr whether

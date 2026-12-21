@@ -74,7 +74,7 @@ Der Server beantwortet den Handshake mit festen `instructions`, die die meisten 
 
 | Tool | Was es tut | Nur lesend | Ruft einen Provider auf |
 | --- | --- | --- | --- |
-| `project.snapshot` | die aufgelöste Konfiguration: `configured`, `configSource`, Locales, Format, `files.pattern`, Provider, Glossar, `humanEdits`, `prune`, `valuesRedacted` | ja | nein |
+| `project.snapshot` | die aufgelöste Konfiguration: `configured`, `configSource`, Locales, Format, `files.pattern`, `files.patterns`, Provider, Glossar, `humanEdits`, `prune`, `valuesRedacted` | ja | nein |
 | `project.doctor` | jede Setup-Prüfung mit `status`, `detail` und, wenn sie fehlschlug, einem `fix` | ja | nein |
 | `status.check` | pro Locale die Zahl fehlender, veralteter und aktueller Keys | ja | nein |
 | `status.diff` | pro Locale die Keys, die hinzukämen, neu übersetzt würden oder verwaist sind | ja | nein |
@@ -196,7 +196,7 @@ Im Terminal sagt er außerdem, dass ein Client ihn starten soll. `--quiet` läss
 Verbatra's MCP server requires @verbatra/mcp. Run it without the CLI with: npx -y @verbatra/mcp, or install it alongside the CLI with: npm install --save-dev @verbatra/mcp
 ```
 
-Jedes Release steht außerdem in der [offiziellen MCP Registry](https://registry.modelcontextprotocol.io) als `io.github.verbatra/verbatra`.
+Jedes Release steht in der [offiziellen MCP Registry](https://registry.modelcontextprotocol.io) als `io.github.verbatra/verbatra`.
 
 ## Exit-Codes
 

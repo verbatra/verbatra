@@ -35,6 +35,10 @@ Git da los tamaños antes de analizar nada, así que el mismo repositorio toma l
 
 Los renombrados no se siguen, así que el historial anterior a un renombrado no se lista; no ve las ediciones que nunca se confirmaron, y una clave renombrada en el origen parece nueva. Las salvaguardas de git son las de `localeGitStatus`, y el resultado es `{ available: false, reason }` con un motivo de `LOCALE_GIT_UNAVAILABLE_REASONS`, incluido `custom-adapter` para un formato `custom:`.
 
+<AvailableFrom version="0.15.0" />
+
+Con varias entradas en `files.pattern`, el historial sigue el archivo al que pertenece ahora la clave: aquel cuyo archivo de origen la contiene, si no el primer archivo de destino que la contiene, si no cada archivo de patrón en el orden de la configuración, y gana el primero con historial. No se listan los commits anteriores a un traslado de la clave entre archivos.
+
 ## Historial de ejecuciones
 
 ### runHistory

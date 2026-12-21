@@ -91,6 +91,8 @@ Verbatra Studio requires @verbatra/studio. Install it alongside the CLI with: np
 
 pnpm の場合、そのインストールは成功しますが、`ERR_PNPM_IGNORED_BUILDS` で終了コード `1` になり、回答されていない `pnpm-workspace.yaml` が残ります。1 回限りの対処法は、[トラブルシューティング](/ja/docs/troubleshooting)を参照してください。npm と yarn では、この問題は起きません。
 
+`files.pattern` がリストの設定は、インストール済みの `@verbatra/studio` がリストに対応する前のバージョンだと、[`PACKAGE_OUTDATED`](/ja/docs/error-codes#package_outdated) で拒否されます。CLI に同梱されているバージョンをインストールしてください。
+
 ## 終了コード
 
 | 終了コード | 意味 |

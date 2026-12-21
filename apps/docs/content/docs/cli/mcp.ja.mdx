@@ -74,7 +74,7 @@ npx -y @verbatra/mcp --cwd /path/to/project
 
 | ツール | 機能 | 読み取り専用 | プロバイダーを呼び出す |
 | --- | --- | --- | --- |
-| `project.snapshot` | 解決された設定：`configured`、`configSource`、ロケール、フォーマット、`files.pattern`、プロバイダー、用語集、`humanEdits`、`prune`、`valuesRedacted` | はい | いいえ |
+| `project.snapshot` | 解決された設定：`configured`、`configSource`、ロケール、フォーマット、`files.pattern`、`files.patterns`、プロバイダー、用語集、`humanEdits`、`prune`、`valuesRedacted` | はい | いいえ |
 | `project.doctor` | すべての構成チェックと、その `status`、`detail`、失敗した場合は `fix` | はい | いいえ |
 | `status.check` | ロケールごとの、欠落しているキー、古くなったキー、最新のキーの数 | はい | いいえ |
 | `status.diff` | ロケールごとの、追加される、再翻訳される、孤立しているキーの一覧 | はい | いいえ |
@@ -196,7 +196,7 @@ verbatra MCP server stopped (client closed stdin)
 Verbatra's MCP server requires @verbatra/mcp. Run it without the CLI with: npx -y @verbatra/mcp, or install it alongside the CLI with: npm install --save-dev @verbatra/mcp
 ```
 
-各リリースは、[公式の MCP Registry](https://registry.modelcontextprotocol.io) にも `io.github.verbatra/verbatra` として登録されています。
+各リリースは、[公式の MCP Registry](https://registry.modelcontextprotocol.io) も `io.github.verbatra/verbatra` として登録されています。
 
 ## 終了コード
 

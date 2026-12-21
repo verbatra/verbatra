@@ -62,7 +62,7 @@ Un glossaire illisible ne lève pas d'erreur : `glossary` est vide et `glossaryN
 
 <AvailableFrom version="0.12.0" />
 
-Liste les commits git récents qui ont modifié le fichier source ou un fichier de locale cible, du plus récent au plus ancien. En lecture seule ; il lance `git log` via l'`execFile` injectable.
+Liste les commits récents qui ont modifié le fichier source ou un fichier de locale cible, du plus récent au plus ancien. En lecture seule ; il lance `git log` via l'`execFile` injectable.
 
 ```ts title="Signature"
 function localeHistory(
@@ -104,7 +104,7 @@ Chaque fichier modifié porte `path`, `locales` et un `state` de `LOCALE_GIT_FIL
 
 <AvailableFrom version="0.13.0" />
 
-Compare le fichier d'une locale à `HEAD` avec le fichier sur le disque, clé par clé. En lecture seule ; il prend une locale, jamais un chemin, et n'exécute ni `git diff`, ni pilote de conversion de texte, ni diff externe.
+Compare le fichier d'une locale à `HEAD` avec le fichier sur le disque, clé par clé. En lecture seule ; il prend une locale et, facultativement, un de ses fichiers comme `path`, et n'exécute ni `git diff`, ni pilote de conversion de texte, ni diff externe.
 
 ```ts title="Signature"
 function localeGitDiff(

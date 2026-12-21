@@ -74,7 +74,7 @@ npx -y @verbatra/mcp --cwd /path/to/project
 
 | 工具 | 作用 | 只读 | 调用提供商 |
 | --- | --- | --- | --- |
-| `project.snapshot` | 解析后的配置：`configured`、`configSource`、语言环境、格式、`files.pattern`、提供商、术语表、`humanEdits`、`prune`、`valuesRedacted` | 是 | 否 |
+| `project.snapshot` | 解析后的配置：`configured`、`configSource`、语言环境、格式、`files.pattern`、`files.patterns`、提供商、术语表、`humanEdits`、`prune`、`valuesRedacted` | 是 | 否 |
 | `project.doctor` | 每项配置检查及其 `status`、`detail`，失败时还有 `fix` | 是 | 否 |
 | `status.check` | 每个语言环境缺失、过期和最新的键的数量 | 是 | 否 |
 | `status.diff` | 每个语言环境将被添加、重新翻译或孤立的键的列表 | 是 | 否 |
@@ -196,7 +196,7 @@ verbatra MCP server stopped (client closed stdin)
 Verbatra's MCP server requires @verbatra/mcp. Run it without the CLI with: npx -y @verbatra/mcp, or install it alongside the CLI with: npm install --save-dev @verbatra/mcp
 ```
 
-每个发布版本也都以 `io.github.verbatra/verbatra` 收录在[官方 MCP Registry](https://registry.modelcontextprotocol.io) 中。
+每个发布版本都以 `io.github.verbatra/verbatra` 收录在[官方 MCP Registry](https://registry.modelcontextprotocol.io) 中。
 
 ## 退出码
 

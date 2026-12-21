@@ -62,7 +62,7 @@ Um glossário ilegível não lança erro: `glossary` fica vazio e `glossaryNotic
 
 <AvailableFrom version="0.12.0" />
 
-Lista os commits recentes do git que tocaram o arquivo do locale de origem ou de um locale de destino, do mais novo ao mais antigo. Somente leitura; executa `git log` pelo `execFile` injetável.
+Lista commits recentes que tocaram o arquivo do locale de origem ou de um locale de destino, do mais novo ao mais antigo. Somente leitura; executa `git log` pelo `execFile` injetável.
 
 ```ts title="Assinatura"
 function localeHistory(
@@ -104,7 +104,7 @@ Cada arquivo alterado traz `path`, `locales` e um `state` de `LOCALE_GIT_FILE_ST
 
 <AvailableFrom version="0.13.0" />
 
-Compara o arquivo de um locale em `HEAD` com o arquivo em disco, chave por chave. Somente leitura; recebe um locale, nunca um caminho, e não executa nenhum `git diff`, driver de conversão de texto nem diff externo.
+Compara o arquivo de um locale em `HEAD` com o arquivo em disco, chave por chave. Somente leitura; recebe um locale (e opcionalmente um `path`) e não executa nenhum `git diff`, driver de conversão de texto nem diff externo.
 
 ```ts title="Assinatura"
 function localeGitDiff(

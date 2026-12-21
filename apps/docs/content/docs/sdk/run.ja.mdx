@@ -112,6 +112,10 @@ function watch(
 
 `stop()` という 1 つのメソッドを持つ `WatchController` を返します。`stop()` は監視プロセスを閉じ、進行中の実行が終わるまで待ちます。**例外**の行にあるすべてのコードは、監視プロセスが作られる前の起動時に拒否されます。そのため `watch` が返す Promise 自体が reject され、コントローラーは返りません。そのうち 2 つは、1 回の実行よりもセッションにとって重くなります。1 つは、`maxTokens` を設定した設定ファイルに対して 1 より大きい `concurrency` を指定した場合で、ドライランの監視はないため、常に `CONCURRENCY_BUDGET_CONFLICT` をスローします。もう 1 つは、0.12.0 以上では、API キーの変数が未設定などのためにプロバイダーを生成できない場合で、すべての実行が失敗するのではなく、`PROVIDER_CONSTRUCTION_FAILED` を 1 回だけスローします。起動後の失敗はすべて `onRun` を通じて通知され、監視は続きます。
 
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` の各エントリのソースファイルが監視されます。`Watcher` の `onChange` リスナーは、ウォッチャーが把握していれば、変更された絶対パスを受け取ります: `onChange(listener: (changedPath?: string) => void)`。把握できない `deps.createWatcher` は、引数なしで呼び出しても構いません。
+
 ### releaseHeldLocks
 
 <AvailableFrom version="0.12.0" />
@@ -159,6 +163,10 @@ function pseudolocalize(
 
 `PseudolocalizeResult` を返します。内容は、`locale`、`mode`、絶対パスの `path`、処理された `entries` の数、変換された `transformed` の数、コピーされたキーである `copied`、何かが `written` されたかどうかです。変換は決定的なので、ソースが変わらない 2 回目の実行は何も書き直さず、`written` を false として報告します。`xliff` と `apple-xcstrings` は、ライターが既存のドキュメントにパッチを当てるだけなので、出力は書き込みのたびにソースからコピーし直されます。そのため、最初の実行のあとでソースに追加されたキーも疑似ロケールに届き、コピーされた XLIFF は `target-language` が疑似ロケールに書き換えられます。
 
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` に複数のエントリがある場合は、パターンごとに 1 つの疑似ロケールファイルを書き出し、各ファイルにはそのパターンのソースファイルのエントリが入ります。`paths` がそれらを列挙し、`writtenPaths` が内容が変わったものを列挙します。
+
 ## 型付きカタログ
 
 ### generateTypes
@@ -189,3 +197,7 @@ function generateTypes(
 `out` のデフォルトは `DEFAULT_TYPES_PATH`（`verbatra-types.d.ts`）です。何かを読み書きする前に、`TYPES_OUTPUT_CONFLICT` が次の `out` を拒否します。ファイルを指さない `out`（パスの区切り文字で終わるものを含みます）、絶対パス、`..` で `cwd` の外に出るもの、`cwd` 自体（`.`）を指すもの、`.ts`、`.mts`、`.cts` で終わらないものです。さらに、設定済みのロケールファイル、ロックファイル、来歴ファイル、翻訳メモリのキャッシュ、verbatra が設定を探すファイル、`config` の読み込み元の設定ファイルである `configPath`、指定された用語集ファイルである `glossaryPath` を指す `out` も拒否します。名前は大文字と小文字を区別せずに比較され、`deps.fs` がデフォルトと同じく `realpath` を実装している場合は、シンボリックリンクを解決したあとのパスの着地点に対して同じチェックがもう一度行われます。生成する実行は、verbatra が書くヘッダー行で始まらない既存のファイルを置き換えることも、同じコードで拒否し、そのファイルには触れません。完全な一覧は [`verbatra types`](/ja/docs/cli/types) のページにあります。`check` を設定すると、何も書き込まれず、内容を理由に拒否されることもなく、コミット済みのファイルがまだ一致しているかどうかだけを報告します。これは CI のゲートが求める形です。
 
 `GenerateTypesResult` を返します。内容は、絶対パスの `path`、元になった `sourcePath`、宣言された `keys` の数、そのうち verbatra が判定できた引数を 1 つ以上取るものの数（`withArguments`。`unresolved` のキーは数えません）、`unresolved` のキー、`excluded` のキーと `plural` のキー、何かが `written` されたかどうか、実行の開始時にディスク上のファイルが `stale` だったかどうか、ファイルが完全に `missing` だったかどうか（ファイルがない場合は `stale` でもあります）、そしてこれが `check` の実行だったかどうかです。
+
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` に複数のエントリがある場合は、代わりにすべてのソースファイルを読み、それらのキーすべてにまたがる 1 つのユニオンを宣言します。`sourcePaths` がそのファイルを列挙します。
