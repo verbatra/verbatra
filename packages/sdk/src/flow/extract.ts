@@ -228,8 +228,8 @@ function toAddedKey(key: ExtractedKey): AddedKey {
  * @throws {@link SdkError} `LOCK_TIMEOUT_INVALID`: `lockAcquireTimeoutMs` is not a whole number of
  * milliseconds of at least 0. Thrown before anything is read.
  * @throws {@link SdkError} `LOCK_CONTENDED`: the source locale's write lock could not be acquired
- * before the timeout elapsed, or it was taken over by another process before the write. Nothing
- * was written.
+ * before the timeout elapsed, in which case nothing was written, or another process took it over:
+ * when that is noticed after the write, at release, the write may already have happened.
  * @throws {@link SdkError} `RUN_CANCELLED`: {@link releaseHeldLocks} was running when the call
  * went to take the write lock, so that lock was refused.
  *

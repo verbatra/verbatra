@@ -13,7 +13,7 @@ const FORMS = [
   {
     name: "template interpolation",
     expression: new RegExp(
-      String.raw`\$\{(?![^}]*formatPatterns\()[^}]*${PATTERN_ACCESS}[^}]*\}`,
+      String.raw`\$\{[^}]*(?<!formatPatterns\(\s*[\w$.?]*)${PATTERN_ACCESS}[^}]*\}`,
       "g",
     ),
   },
@@ -68,27 +68,37 @@ function scannedFiles() {
   return [...packages, join(REPO_ROOT, "apps/docs")].flatMap(sourcesUnder);
 }
 
+const inTemplate = (expression) => `const m = \`under \${${expression}}\`;`;
+
 describe("raw files.pattern use", () => {
   it.each([
-    ["a template interpolation", "const m = `under ${config.files.pattern}`;"],
-    ["an optional chain", "const m = `under ${config?.files?.pattern}`;"],
-    ["a bracket access", 'const m = `under ${config.files["pattern"]}`;'],
+    ["a template interpolation", inTemplate("config.files.pattern")],
+    ["an optional chain", inTemplate("config?.files?.pattern")],
+    ["a bracket access", inTemplate('config.files["pattern"]')],
     ["String()", "const m = String(config.files.pattern);"],
     ["a leading concatenation", 'const m = "under " + config.files.pattern;'],
     ["a trailing concatenation", 'const m = config.files.pattern + " is used";'],
     ["a destructured pattern", "const { pattern } = config.files;"],
-    ["a multi-line template", "const m = `a\n${options.config.files.pattern}\nb`;"],
+    ["a multi-line template", `const m = \`a\n\${options.config.files.pattern}\nb\`;`],
+    [
+      "a raw branch beside a formatted one",
+      inTemplate("compact ? config.files.pattern : formatPatterns(config.files.pattern)"),
+    ],
+    [
+      "a formatted access followed by a raw one",
+      `const m = \`\${formatPatterns(a.files.pattern)} \${b.files.pattern}\`;`,
+    ],
   ])("is detected in %s", (_label, text) => {
     expect(findRawPatternUses(text)).not.toEqual([]);
   });
 
   it("reports one entry per occurrence, not per line", () => {
-    const text = "const m = `${a.files.pattern} and ${b.files.pattern}`;";
+    const text = `const m = \`\${a.files.pattern} and \${b.files.pattern}\`;`;
     expect(findRawPatternUses(text)).toHaveLength(2);
   });
 
   it.each([
-    "const m = `under ${formatPatterns(config.files.pattern)}`;",
+    inTemplate("formatPatterns(config.files.pattern)"),
     "const configured = config.files.pattern;",
     "const { localeStyle } = config.files;",
   ])("allows %s", (text) => {

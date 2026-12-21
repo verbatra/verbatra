@@ -247,7 +247,11 @@ function uniqueInOrder(values: readonly unknown[]): unknown[] {
   const seen = new Set<string>();
   return values.filter((value) => {
     const id = JSON.stringify(value);
-    return seen.has(id) ? false : (seen.add(id), true);
+    if (seen.has(id)) {
+      return false;
+    }
+    seen.add(id);
+    return true;
   });
 }
 
@@ -260,7 +264,11 @@ function mergeNotices(lists: readonly unknown[][]): unknown[] {
   const seen = new Set<string>();
   return lists.flat().filter((notice) => {
     const id = noticeId(notice);
-    return seen.has(id) ? false : (seen.add(id), true);
+    if (seen.has(id)) {
+      return false;
+    }
+    seen.add(id);
+    return true;
   });
 }
 

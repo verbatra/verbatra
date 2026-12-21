@@ -311,7 +311,7 @@ const FIXED: string[] = [
 const DEEP: string[] = [
   "[".repeat(5000) + "]".repeat(5000),
   `${Array.from({ length: 3000 }, (_, i) => `${" ".repeat(i)}k:`).join("\n")}\n`,
-  "{a: ".repeat(3000) + "1" + "}".repeat(3000),
+  `${"{a: ".repeat(3000)}1${"}".repeat(3000)}`,
 ];
 
 interface Tally {
@@ -357,7 +357,7 @@ function compareCorpus(iterations: number): CorpusReport {
   return report;
 }
 
-const ITERATIONS = Number(process.env["YAML_DIFF_ITERATIONS"] ?? 600);
+const ITERATIONS = Number(process.env.YAML_DIFF_ITERATIONS ?? 600);
 
 describe("parseYamlObject against the library parse call", () => {
   afterEach(() => {

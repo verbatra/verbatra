@@ -325,7 +325,7 @@ async function checkTargetFile(
   const qa = qaContextFor(context, own.invalidIcuKeys);
   const checked = checkAgainstSource(context, qa, own.resource, read.result.resource);
   const misplaced = isMultiPattern(context)
-    ? misplacedIn(context, layout, named, read.result.resource)
+    ? await misplacedIn(context, layout, named, read.result.resource)
     : [];
   return summary(
     context,
@@ -335,26 +335,44 @@ async function checkTargetFile(
   );
 }
 
-function misplacedIn(
+async function keysHeldIn(
+  context: FileCheckContext,
+  locale: string,
+  path: string,
+): Promise<ReadonlySet<string>> {
+  try {
+    if (!(await context.fs.fileExists(path))) {
+      return new Set();
+    }
+    return new Set((await context.adapter.read(path, locale)).resource.entries.keys());
+  } catch {
+    return new Set();
+  }
+}
+
+async function misplacedIn(
   context: FileCheckContext,
   layout: SourceLayout,
   named: NamedFile,
   target: LocaleResource,
-): readonly MisplacedKeyReport[] {
-  const here = displayPath(context.path, context.cwd);
-  const found: MisplacedKeyReport[] = [];
-  for (const key of target.entries.keys()) {
+): Promise<readonly MisplacedKeyReport[]> {
+  const paths = context.resolver.pathsFor(named.locale);
+  const strayOwners = new Map<number, ReadonlySet<string>>();
+  const owned = [...target.entries.keys()].flatMap((key) => {
     const owner = layout.ownerOfKey(key);
-    if (owner !== undefined && owner !== named.patternIndex) {
-      const ownerFile = layout.patterns[owner]?.path ?? "";
-      const expectedIn = displayPath(
-        context.resolver.pathsFor(named.locale)[owner] ?? ownerFile,
-        context.cwd,
-      );
-      found.push({ key, expectedIn, foundIn: [here] });
-    }
+    return owner !== undefined && owner !== named.patternIndex ? [{ key, owner }] : [];
+  });
+  for (const owner of new Set(owned.map((entry) => entry.owner))) {
+    strayOwners.set(owner, await keysHeldIn(context, named.locale, paths[owner] ?? ""));
   }
-  return found;
+  const here = displayPath(context.path, context.cwd);
+  return owned
+    .filter(({ key, owner }) => strayOwners.get(owner)?.has(key) !== true)
+    .map(({ key, owner }) => ({
+      key,
+      expectedIn: displayPath(paths[owner] ?? "", context.cwd),
+      foundIn: [here],
+    }));
 }
 
 async function checkCatalogue(
