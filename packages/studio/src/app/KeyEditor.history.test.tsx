@@ -521,7 +521,7 @@ describe("KeyEditor history tab", () => {
     const rows = Array.from({ length: 30 }, (_, index) =>
       revision(String.fromCharCode(97 + (index % 26)) + String(index), `v${index}`, {
         commit: `${String(index).padStart(2, "0")}${"c".repeat(38)}`,
-        sourceChanged: index === 0 ? true : false,
+        sourceChanged: index === 0,
       }),
     );
     stubProject(history(...rows));

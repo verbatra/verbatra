@@ -45,25 +45,27 @@ describe("importWorkbook: the baseline is read under the locale write lock", () 
       "utf8",
     );
     const recordedByOther = contentHash(entryOf("B new"));
-    const concurrentWriter = new Promise<void>((resolveWriter, rejectWriter) => {
-      setTimeout(() => {
-        writeJsonFile(lockFilePath(dir), {
-          version: 1,
-          locales: { de: { a: contentHash(entryOf("A")), b: recordedByOther } },
-        })
-          .then(() => rm(guard, { force: true }))
-          .then(resolveWriter, rejectWriter);
-      }, 400);
-    });
+    const waits: string[] = [];
+    let concurrentWriter: Promise<void> | undefined;
+    const releaseWriter = (lockPath: string): void => {
+      waits.push(lockPath);
+      concurrentWriter ??= writeJsonFile(lockFilePath(dir), {
+        version: 1,
+        locales: { de: { a: contentHash(entryOf("A")), b: recordedByOther } },
+      }).then(() => rm(guard, { force: true }));
+    };
 
     const summary = await importWorkbook({
       config: config(),
       cwd: dir,
       workbook: "handoff",
       format: "csv",
+      onLockWait: (event) => releaseWriter(event.lockPath),
     });
     await concurrentWriter;
 
+    expect(waits.length).toBeGreaterThan(0);
+    expect(waits.every((lockPath) => lockPath === guard)).toBe(true);
     expect(summary.succeeded).toEqual(["de"]);
     expect(await readJsonFile(lockFilePath(dir))).toMatchObject({
       locales: { de: { b: recordedByOther } },

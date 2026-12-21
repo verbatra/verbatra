@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createI18nextJsonAdapter } from "@verbatra/format-adapters";
 import { describe, expect, it, vi } from "vitest";
@@ -204,6 +204,42 @@ describe("locale snapshot over several patterns", () => {
   });
 });
 
+describe("locale snapshot over several patterns without a readable source", () => {
+  it("still hashes the target files when a source file is missing", async () => {
+    const cwd = await messy();
+    await rm(join(cwd, "locales/en/admin.json"));
+
+    const snapshot = await readLocaleFileSnapshot({ config: multiConfig(), cwd, locale: "de" });
+
+    expect([...snapshot.hashes.keys()].sort()).toEqual(["alpha", "gamma", "old"]);
+    expect(snapshot.hashes.get("alpha")?.split("+")).toHaveLength(2);
+  });
+
+  it("reads an absent target file as an empty snapshot", async () => {
+    const cwd = await makeTempDir();
+
+    const snapshot = await readLocaleFileSnapshot({ config: multiConfig(), cwd, locale: "de" });
+
+    expect(snapshot.hashes.size).toBe(0);
+  });
+});
+
+describe("diff orphanedIn over several patterns", () => {
+  it("names the files of every orphaned key, an extra plural form included", async () => {
+    const dir = await makeTempDir();
+    await put(dir, "locales/en/common.json", { item_one: "one", item_other: "many" });
+    await put(dir, "locales/en/admin.json", { gamma: "Gamma" });
+    await put(dir, COMMON_DE, { item_one: "eins", item_other: "viele", item_few: "wenige" });
+    await put(dir, ADMIN_DE, { gamma: "G" });
+
+    const summary = await diff({ config: multiConfig(), cwd: dir });
+
+    const [de] = summary.locales;
+    expect(de?.orphaned).toEqual(["item_few"]);
+    expect(de?.orphanedIn).toEqual([{ key: "item_few", files: [COMMON_DE] }]);
+  });
+});
+
 describe("checkFile over several patterns", () => {
   it("checks a target file against its own pattern and reports a misplaced key without other files' keys missing", async () => {
     const cwd = await messy();
@@ -216,6 +252,24 @@ describe("checkFile over several patterns", () => {
       { key: "gamma", expectedIn: ADMIN_DE, foundIn: [COMMON_DE] },
     ]);
     expect(summary.qa.errors).toBe(0);
+  });
+
+  it("does not call a stray copy misplaced when the owning file also holds the key", async () => {
+    const cwd = await messy();
+
+    const summary = await checkFile({ config: multiConfig(), cwd, file: ADMIN_DE });
+
+    expect(summary.locales[0]).not.toHaveProperty("misplaced");
+  });
+
+  it("still checks a file when a sibling target file is malformed", async () => {
+    const cwd = await project({ common: { alpha: "A", beta: "B" }, admin: { gamma: "G" } });
+    await writeFile(join(cwd, ADMIN_DE), "{ not json", "utf8");
+
+    const summary = await checkFile({ config: multiConfig(), cwd, file: COMMON_DE });
+
+    expect(summary.qa.errors).toBe(0);
+    expect(summary.locales[0]).not.toHaveProperty("misplaced");
   });
 
   it("a clean target file carries no misplaced field", async () => {
