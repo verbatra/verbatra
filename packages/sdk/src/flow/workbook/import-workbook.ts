@@ -541,9 +541,10 @@ async function runSheet(
     });
   }
   const approved = recordableApprovals(imported.approved, written.entries, ctx.source);
+  const lockEntries = computeSheetLockEntries(ctx.source, merged, baseline, accepted);
   return {
     summary: withApprovalNotice(imported.summary, approved, false),
-    lockEntries: computeSheetLockEntries(ctx.source, merged, baseline, accepted),
+    lockEntries,
     provenance: await withHandoffApprovals(importProvenance(written, merged, accepted), {
       cwd: ctx.cwd,
       fs: ctx.fs,
@@ -554,7 +555,7 @@ async function runSheet(
       reviewer: ctx.reviewer,
     }),
     cacheAdditions: sheetCacheAdditions(accepted),
-    foreignLockKeys: foreignLockKeys(baseline, heldKeysOf(ctx.source, target)),
+    foreignLockKeys: foreignLockKeys(baseline, heldKeysOf(ctx.source, target), lockEntries),
   };
 }
 
