@@ -241,7 +241,7 @@ function chooseLayoutFor(files: readonly string[], context: ScanContext): Layout
   const choice = chooseLayout(buildLayoutGroups(files, sharedCataloguePredicate(context)));
   if (choice.kind === "ambiguous") {
     context.findings.note(
-      `Several file patterns fit equally well (${list(choice.candidates)}); init proposes one pattern string, and only the i18next-json format accepts a list of patterns in files.pattern.`,
+      `Several file patterns fit equally well (${list(choice.candidates)}); layout.pattern holds one of them. For i18next-json, files.pattern also accepts a list: ["a/{locale}.json", "b/{locale}.json"].`,
     );
     context.findings.ambiguous("layout", choice.candidates);
   } else if (choice.kind === "none") {

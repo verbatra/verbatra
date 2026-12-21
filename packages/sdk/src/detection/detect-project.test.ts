@@ -433,7 +433,7 @@ describe("detectProject: layouts", () => {
     ]);
     expect(detection.confidence).toBe("none");
     expect(detection.reasons).toContain(
-      "Several file patterns fit equally well (apps/web/i18n/{locale}.yaml, locales/{locale}.yaml); init proposes one pattern string, and only the i18next-json format accepts a list of patterns in files.pattern.",
+      `Several file patterns fit equally well (apps/web/i18n/{locale}.yaml, locales/{locale}.yaml); layout.pattern holds one of them. For i18next-json, files.pattern also accepts a list: ["a/{locale}.json", "b/{locale}.json"].`,
     );
   });
 
