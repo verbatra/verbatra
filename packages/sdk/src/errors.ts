@@ -165,6 +165,9 @@
  * - `LOCALE_PATH_COLLISION`: two configured locales resolve to the same absolute path, which would
  *   make the path-to-locale direction ambiguous and let two locale workers race on one file. Thrown
  *   at the same point as `LOCALE_LAYOUT_INVALID`.
+ * - `SOURCE_KEY_CONFLICT`: the same source key, or the forms of one plural family, appear in more
+ *   than one source file of a config that lists several `files.pattern` entries. The message names
+ *   the key and both files. Raised before any file is written and before any provider call.
  * - `CONCURRENCY_INVALID`: the `concurrency` input is not an integer of at least 1. Thrown by
  *   {@link translate} before any locale runs, and by {@link watch} once at startup, before any
  *   watching begins, since the value is fixed for the session rather than re-read per run.
@@ -316,6 +319,7 @@ export type SdkErrorCode =
   | "LIMITS_FILE_UNWRITABLE"
   | "LOCALE_LAYOUT_INVALID"
   | "LOCALE_PATH_COLLISION"
+  | "SOURCE_KEY_CONFLICT"
   | "CONCURRENCY_INVALID"
   | "CONCURRENCY_BUDGET_CONFLICT"
   | "MAX_TOKENS_INVALID"
