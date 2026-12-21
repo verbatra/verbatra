@@ -4,13 +4,16 @@ import { errorMessage, SdkError } from "../errors.js";
 import type { SdkFs } from "../fs.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 
-export async function readSourceFile(
-  sourcePath: string,
-  label: string,
-  locale: string,
-  fs: SdkFs,
-  adapter: FormatAdapter,
-): Promise<ReadResult> {
+export interface ReadSourceFileInput {
+  readonly path: string;
+  readonly label: string;
+  readonly locale: string;
+  readonly fs: SdkFs;
+  readonly adapter: FormatAdapter;
+}
+
+export async function readSourceFile(input: ReadSourceFileInput): Promise<ReadResult> {
+  const { path: sourcePath, label, locale, fs, adapter } = input;
   if (!(await fs.fileExists(sourcePath))) {
     throw new SdkError("SOURCE_UNREADABLE", `The source locale file was not found at ${label}.`);
   }
@@ -33,7 +36,13 @@ export async function readSourceResource(
   adapter: FormatAdapter,
 ): Promise<ReadResult> {
   const sourcePath = resolver.pathFor(config.sourceLocale);
-  return readSourceFile(sourcePath, sourcePath, config.sourceLocale, fs, adapter);
+  return readSourceFile({
+    path: sourcePath,
+    label: sourcePath,
+    locale: config.sourceLocale,
+    fs,
+    adapter,
+  });
 }
 
 export async function readSource(
