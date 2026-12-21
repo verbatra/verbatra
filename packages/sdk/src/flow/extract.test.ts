@@ -1,12 +1,16 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the fixtures are source text under test, not templates
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { SUPPORTED_FORMATS } from "@verbatra/core";
 import { describe, expect, it } from "vitest";
 import type { ExtractionConfig } from "../config/extraction-config.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
-import { withLocaleWriteLock } from "../lock/locale-write-lock.js";
+import {
+  type LockWaitEvent,
+  localeLockPath,
+  withLocaleWriteLock,
+} from "../lock/locale-write-lock.js";
 import {
   baseConfig,
   makeTempDir,
@@ -711,8 +715,46 @@ describe("extract: the source locale write lock", () => {
     const cwd = await project({ "src/nav.ts": 't("nav.home", "Home");' });
 
     await withLocaleWriteLock(cwd, "en", defaultFs, async () => {
-      const result = await extract({ config: config(), cwd, dryRun: true });
+      const result = await extract({
+        config: config(),
+        cwd,
+        dryRun: true,
+        lockAcquireTimeoutMs: 0,
+      });
       expect(result.written).toBe(false);
     });
-  });
+  }, 5_000);
+
+  it("fails with LOCK_CONTENDED once lockAcquireTimeoutMs elapses on a held lock, writing nothing", async () => {
+    const cwd = await project({ "src/nav.ts": 't("nav.home", "Home");' });
+    const lockPath = localeLockPath(cwd, "en");
+    await mkdir(dirname(lockPath), { recursive: true });
+    await writeFile(
+      lockPath,
+      JSON.stringify({ pid: 9999, acquiredAt: "2026-07-18T00:00:00.000Z" }),
+      "utf8",
+    );
+    const waits: LockWaitEvent[] = [];
+
+    await expect(
+      extract({
+        config: config(),
+        cwd,
+        lockAcquireTimeoutMs: 1_300,
+        onLockWait: (event) => waits.push(event),
+      }),
+    ).rejects.toMatchObject({ code: "LOCK_CONTENDED" });
+
+    expect(await defaultFs.fileExists(join(cwd, "locales/en.json"))).toBe(false);
+    expect(waits.length).toBeGreaterThan(0);
+  }, 10_000);
+
+  it.each([[-5], [0.25], [Number.NaN]])(
+    "refuses lockAcquireTimeoutMs %s before scanning",
+    async (lockAcquireTimeoutMs) => {
+      await expect(
+        extract({ config: config(), cwd: "/nonexistent", lockAcquireTimeoutMs }),
+      ).rejects.toMatchObject({ code: "LOCK_TIMEOUT_INVALID" });
+    },
+  );
 });

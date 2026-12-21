@@ -14,7 +14,13 @@ import type { VerbatraConfig } from "../config/schema.js";
 import { errorMessage, SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
-import { withLocaleWriteLock, writeLockKeyFor } from "../lock/locale-write-lock.js";
+import {
+  assertLockAcquireTimeout,
+  type LockWaitListener,
+  withLocaleWriteLock,
+  writeLockKeyFor,
+  writeLockOptions,
+} from "../lock/locale-write-lock.js";
 import { assertLocksHeld } from "../lock/lock-ownership.js";
 import type { ScanProgressListener } from "../progress/types.js";
 import { selectAdapter } from "../selection/select-adapter.js";
@@ -73,6 +79,16 @@ export interface ExtractInput {
    * total, for progress reporting.
    */
   readonly onProgress?: ScanProgressListener;
+  /**
+   * Called while waiting on another process's write lock for the source locale, so a CLI can
+   * explain a stall instead of appearing to hang. Never called for a lock this process holds itself.
+   */
+  readonly onLockWait?: LockWaitListener;
+  /**
+   * How long, in milliseconds, to wait for the source locale's write lock before the run fails with
+   * `LOCK_CONTENDED`. Defaults to ten minutes. Not used on a dry run, which takes no lock.
+   */
+  readonly lockAcquireTimeoutMs?: number;
 }
 
 /** Injectable dependencies for {@link extract}. Every field has a working default. */
@@ -209,6 +225,13 @@ function toAddedKey(key: ExtractedKey): AddedKey {
  * @throws {@link SdkError} `SOURCE_UNWRITABLE`: the source catalog could not be written. The
  * `xliff` and `apple-xcstrings` formats reach this when no catalog exists yet: neither is created
  * from nothing, here or anywhere else in verbatra.
+ * @throws {@link SdkError} `LOCK_TIMEOUT_INVALID`: `lockAcquireTimeoutMs` is not a whole number of
+ * milliseconds of at least 0. Thrown before anything is read.
+ * @throws {@link SdkError} `LOCK_CONTENDED`: the source locale's write lock could not be acquired
+ * before the timeout elapsed, or it was taken over by another process before the write. Nothing
+ * was written.
+ * @throws {@link SdkError} `RUN_CANCELLED`: {@link releaseHeldLocks} was running when the call
+ * went to take the write lock, so that lock was refused.
  *
  * @example
  * ```ts
@@ -220,6 +243,7 @@ function toAddedKey(key: ExtractedKey): AddedKey {
  * ```
  */
 export async function extract(input: ExtractInput, deps: ExtractDeps = {}): Promise<ExtractResult> {
+  assertLockAcquireTimeout(input.lockAcquireTimeoutMs);
   const extraction = requireExtractionConfig(input.config);
   const cwd = projectCwd(input);
   const fs = deps.fs ?? defaultFs;
@@ -228,7 +252,7 @@ export async function extract(input: ExtractInput, deps: ExtractDeps = {}): Prom
   const sourcePath = resolver.pathFor(input.config.sourceLocale);
   const scan = await runScan(extraction, cwd, fs, deps.createExtractor, input.onProgress);
   const dryRun = input.dryRun === true;
-  const settle = async (): Promise<readonly ExtractedKey[]> => {
+  const mergeMissingKeys = async (): Promise<readonly ExtractedKey[]> => {
     const resource = await readExistingResource(sourcePath, input.config, fs, adapter);
     const present = presentCallSiteKeys(resource, extraction.framework);
     const missing = scan.keys.filter((key) => !present.has(key.key));
@@ -239,12 +263,13 @@ export async function extract(input: ExtractInput, deps: ExtractDeps = {}): Prom
     return missing;
   };
   const added = dryRun
-    ? await settle()
+    ? await mergeMissingKeys()
     : await withLocaleWriteLock(
         cwd,
         writeLockKeyFor(input.config.format, input.config.sourceLocale),
         fs,
-        settle,
+        mergeMissingKeys,
+        writeLockOptions(input),
       );
   const written = added.length > 0 && !dryRun;
   return {

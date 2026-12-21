@@ -1,3 +1,4 @@
+import type { LockWaitEvent } from "@verbatra/sdk";
 import { describe, expect, it } from "vitest";
 import { JSON_ENVELOPE_VERSION } from "./json-envelope.js";
 import { run } from "./run.js";
@@ -178,4 +179,59 @@ describe("run extract rendering limits", () => {
     expect(out()).toContain("new keys (14):");
     expect(out()).toContain("and 4 more");
   });
+});
+
+describe("run extract: lock-wait progress and --lock-timeout", () => {
+  const waitEvent: LockWaitEvent = {
+    lockPath: "/proj/.verbatra-local/locks/en.lock",
+    elapsedMs: 2_000,
+    holder: { pid: 4321, acquiredAt: "2026-07-18T00:00:00.000Z" },
+  };
+
+  it("renders the human waiting line to stderr, naming the path and holder pid", async () => {
+    const { deps } = recordingDeps({
+      extract: async (input) => {
+        input.onLockWait?.(waitEvent);
+        return makeExtractResult();
+      },
+    });
+    const cap = captureStreams();
+
+    await run(["extract"], deps, cap.streams);
+
+    expect(cap.err()).toContain("/proj/.verbatra-local/locks/en.lock");
+    expect(cap.err()).toContain("4321");
+  });
+
+  it("--lock-timeout passes the timeout to the SDK as milliseconds", async () => {
+    const { deps, calls } = recordingDeps();
+
+    const code = await run(["extract", "--lock-timeout", "45"], deps, captureStreams().streams);
+
+    expect(code).toBe(0);
+    expect(calls.extract[0]?.lockAcquireTimeoutMs).toBe(45_000);
+  });
+
+  it("omits the timeout when the flag is absent, so the SDK default applies", async () => {
+    const { deps, calls } = recordingDeps();
+
+    await run(["extract"], deps, captureStreams().streams);
+
+    expect(calls.extract[0]).not.toHaveProperty("lockAcquireTimeoutMs");
+  });
+
+  it.each([["abc"], ["0"], ["-5"], ["1.5"], ["3601"]])(
+    "rejects --lock-timeout %s as a usage error: exit 2, clean stdout, no SDK call",
+    async (value) => {
+      const { deps, calls } = recordingDeps();
+      const cap = captureStreams();
+
+      const code = await run(["extract", `--lock-timeout=${value}`], deps, cap.streams);
+
+      expect(code).toBe(2);
+      expect(cap.out()).toBe("");
+      expect(cap.err()).toContain("INVALID_LOCK_TIMEOUT");
+      expect(calls.extract).toHaveLength(0);
+    },
+  );
 });

@@ -33,6 +33,7 @@ verbatra extract --json
 | Flag | Argument | Default | Effect |
 | --- | --- | --- | --- |
 | `--dry-run` | none | off | report what would be added and write nothing |
+| `--lock-timeout` | `<seconds>` | `600` | how long to wait for a held source locale write lock; a whole number from `1` to `3600`, otherwise a usage error, exit `2` |
 
 Also takes the [global flags](/docs/cli#global-flags) `--cwd`, `--config` and `--json`; the `extract` roots resolve from the [project root](/docs/config-file#the-working-directory-and-env).
 

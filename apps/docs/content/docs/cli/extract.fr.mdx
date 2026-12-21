@@ -33,6 +33,7 @@ verbatra extract --json
 | Option | Argument | Défaut | Effet |
 | --- | --- | --- | --- |
 | `--dry-run` | aucun | désactivé | signale ce qui serait ajouté et n'écrit rien |
+| `--lock-timeout` | `<seconds>` | `600` | combien de temps attendre un verrou d'écriture de la locale source déjà détenu ; un entier de `1` à `3600`, sinon erreur d'utilisation, sortie `2` |
 
 Accepte aussi les [options globales](/fr/docs/cli#options-globales) `--cwd`, `--config` et `--json` ; les racines de sources d'`extract` sont résolues depuis la [racine du projet](/fr/docs/config-file#le-répertoire-de-travail-et-env).
 
