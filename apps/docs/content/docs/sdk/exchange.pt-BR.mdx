@@ -71,6 +71,8 @@ function createLocalePathResolver(
 
 Toda verificação é feita quando o resolvedor é criado, antes de qualquer arquivo ser lido: um padrão e um estilo que não podem ser combinados, ou um locale para o qual o estilo não tem grafia correta, lançam `LOCALE_LAYOUT_INVALID`, e dois locales que resolvem para o mesmo caminho lançam `LOCALE_PATH_COLLISION`.
 
+Com uma lista em `files.pattern`, `pathsFor(locale)` retorna um caminho absoluto por padrão, na ordem da config (com um único padrão, um caminho, igual a `pathFor`), e `ownerOf(path)` retorna `{ locale, pattern }` para um caminho que o projeto possui, ou `undefined`. Nesse caso `pathFor` lança `LOCALE_LAYOUT_INVALID`, porque um locale não tem um único caminho.
+
 ### formatPatterns
 
 <AvailableFrom version="0.15.0" />

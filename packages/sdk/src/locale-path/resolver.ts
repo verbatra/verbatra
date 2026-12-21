@@ -219,7 +219,7 @@ export function createLocalePathResolver(
 ): LocalePathResolver {
   const style = config.files.localeStyle ?? DEFAULT_LOCALE_STYLE;
   const configured = config.files.pattern;
-  const patterns = typeof configured === "string" ? [configured] : configured;
+  const patterns = typeof configured === "string" ? [configured] : [...configured];
   const [first] = patterns;
   if (first === undefined) {
     throw new SdkError("LOCALE_LAYOUT_INVALID", "The files pattern list must not be empty.");

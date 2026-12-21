@@ -69,17 +69,17 @@
     "@verbatra/config": "workspace:*",
     "@verbatra/format-adapters": "workspace:*",
     "@verbatra/ui": "workspace:*",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "@vitest/coverage-v8": "catalog:",
     "jsdom": "catalog:",
-    "oxc-parser": "0.160.0",
+    "oxc-parser": "0.162.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwindcss": "4.3.5",
     "tsdown": "catalog:",
     "tsx": "4.23.15",
     "typescript": "catalog:",
-    "vite": "8.3.8",
+    "vite": "8.4.1",
     "vitest": "catalog:"
   }
 }

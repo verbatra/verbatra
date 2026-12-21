@@ -71,6 +71,8 @@ function createLocalePathResolver(
 
 所有检查都在创建解析器时、读取任何文件之前执行：无法组合的模式和样式，或样式中没有正确写法的语言环境，会抛出 `LOCALE_LAYOUT_INVALID`；两个语言环境解析到同一个路径，会抛出 `LOCALE_PATH_COLLISION`。
 
+当 `files.pattern` 是列表时，`pathsFor(locale)` 按配置顺序为每个模式返回一个绝对路径（只有一个模式时是一个路径，等于 `pathFor`），`ownerOf(path)` 对本项目拥有的路径返回 `{ locale, pattern }`，否则返回 `undefined`。此时 `pathFor` 会抛出 `LOCALE_LAYOUT_INVALID`，因为一个语言环境没有单一路径。
+
 ### formatPatterns
 
 <AvailableFrom version="0.15.0" />
