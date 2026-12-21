@@ -43,7 +43,11 @@ export const progressEventSchema = z.union([
   }),
   z.object({ type: z.literal("repair"), locale: z.string(), keys: z.number() }),
   z.object({ type: z.literal("split-retry"), locale: z.string(), keys: z.number() }),
-  z.object({ type: z.literal("writing"), locale: z.string() }),
+  z.object({
+    type: z.literal("writing"),
+    locale: z.string(),
+    path: z.string().exactOptional(),
+  }),
   z.object({
     type: z.literal("locale-finished"),
     locale: z.string(),

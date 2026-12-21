@@ -380,6 +380,7 @@ function renderLocaleLine(locale: LocaleSummary, labels: RunCountLabels): readon
     [locale.generated.length, "generated", false],
     [locale.orphaned.length, "orphaned", false],
     [locale.pruned.length, labels.pruned, false],
+    [locale.relocated?.length ?? 0, "relocated", false],
     [locale.invalidIcuSource.length, "invalid-ICU skipped", false],
     [locale.integrityMismatches.length, "integrity-withheld", false],
     [locale.providerFailures.length, "provider-failed", false],
