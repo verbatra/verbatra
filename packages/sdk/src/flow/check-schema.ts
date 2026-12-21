@@ -3,6 +3,7 @@ import { z } from "zod";
 import { SENSITIVE_DETECTORS } from "../config/sensitive-config.js";
 import { provenanceSummarySchema } from "../lock/key-provenance-schema.js";
 import type { SensitiveField } from "../sensitive/guard.js";
+import { misplacedKeySchema } from "./layout-report-schema.js";
 import { limitsFileNoticeSchema } from "./limits-notice-schema.js";
 import { integrityGateReasonSchema, reviewReasonCodeSchema } from "./summary-schema.js";
 
@@ -76,6 +77,7 @@ const localeCheckSummarySchema = z.object({
     })
     .exactOptional(),
   review: z.object({ unreviewed: keyListSchema }).exactOptional(),
+  misplaced: z.array(misplacedKeySchema).readonly().exactOptional(),
 });
 
 const sensitiveFindingSourceSchema = z.union([

@@ -280,7 +280,8 @@ function fileHasIncompletePlurals(summary: CheckFileSummary): boolean {
 
 function checkFileExitCode(summary: CheckFileSummary, strict: boolean): number {
   const warns = summary.qa.warnings > 0 || fileHasIncompletePlurals(summary);
-  return summary.qa.errors > 0 || (strict && warns) ? 1 : 0;
+  const misplaced = summary.locales.some((locale) => (locale.misplaced?.length ?? 0) > 0);
+  return summary.qa.errors > 0 || misplaced || (strict && warns) ? 1 : 0;
 }
 
 const diffOptsSchema = sharedCommandOptsSchema.extend({

@@ -19,6 +19,7 @@ interface FlowCase {
   readonly flow: HarnessFlow;
   readonly handoff?: boolean;
   readonly writesLock?: boolean;
+  readonly supported?: boolean;
 }
 
 function handoffOf(context: HarnessContext): string {
@@ -29,8 +30,8 @@ function handoffOf(context: HarnessContext): string {
 }
 
 const CASES: readonly FlowCase[] = [
-  { name: "check", flow: ({ config, cwd }) => check({ config, cwd }) },
-  { name: "diff", flow: ({ config, cwd }) => diff({ config, cwd }) },
+  { name: "check", supported: true, flow: ({ config, cwd }) => check({ config, cwd }) },
+  { name: "diff", supported: true, flow: ({ config, cwd }) => diff({ config, cwd }) },
   {
     name: "translate",
     writesLock: true,
@@ -72,7 +73,7 @@ afterEach(() => {
 
 describe.each(CASES)(
   "I2 array equals single runs: $name",
-  ({ name, flow, handoff, writesLock }) => {
+  ({ name, flow, handoff, writesLock, supported }) => {
     const options = handoff === true ? { handoff } : {};
 
     it(`runs ${name} green once per single-pattern config and captures artifacts`, async () => {
@@ -85,8 +86,12 @@ describe.each(CASES)(
       }
     });
 
-    it.fails(`one array config runs ${name} to the same artifacts as the single runs`, async () => {
-      expectArrayEqualsSingles(await runI2(flow, options));
-    });
+    const arrayCase = supported === true ? it : it.fails;
+    arrayCase(
+      `one array config runs ${name} to the same artifacts as the single runs`,
+      async () => {
+        expectArrayEqualsSingles(await runI2(flow, options));
+      },
+    );
   },
 );

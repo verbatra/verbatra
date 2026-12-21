@@ -4,15 +4,15 @@ import { kindOf } from "../config/provider-kind.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { errorMessage } from "../errors.js";
 import type { SdkFs } from "../fs.js";
+import { readSourceLayout } from "../locale-path/layout-index.js";
+import { readMergedTarget } from "../locale-path/merged-view.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
-import { readTarget } from "./diff-locales.js";
 import { type DoctorFinding, passFinding, skippedFinding, warnFinding } from "./doctor-finding.js";
 import {
   findIncompleteAbsentPlurals,
   findIncompletePlurals,
   type IncompletePlural,
 } from "./plural-completeness.js";
-import { readSourceResource } from "./source.js";
 
 const LISTED_PLURALS = 10;
 
@@ -41,10 +41,12 @@ async function incompletePluralsByLocale(
   adapter: FormatAdapter,
 ): Promise<readonly LocalePluralGaps[]> {
   const resolver = createLocalePathResolver(cwd, config);
-  const { resource: source } = await readSourceResource(config, resolver, fs, adapter);
+  const context = { config, cwd, resolver, fs, adapter };
+  const sourceLayout = await readSourceLayout(context);
+  const { resource: source } = sourceLayout.merged;
   return Promise.all(
     config.targetLocales.map(async (locale) => {
-      const target = await readTarget(cwd, config, adapter, fs, locale);
+      const target = await readMergedTarget(context, sourceLayout, locale);
       const committed = findIncompletePlurals(config.format, source, target, locale);
       const projected = findIncompleteAbsentPlurals(
         config.format,

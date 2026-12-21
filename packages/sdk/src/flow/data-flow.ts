@@ -36,6 +36,7 @@ import type { VerbatraConfig } from "../config/schema.js";
 import { toneForLocale } from "../config/tone.js";
 import { errorMessage } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { readMergedSource } from "../locale-path/merged-view.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { lockFilePath } from "../lock/lock-file.js";
 import { provenanceFilePath } from "../lock/provenance-file.js";
@@ -58,7 +59,6 @@ import {
 import { foreignPlaceholdersOf } from "./foreign-placeholders.js";
 import { assessProviderLocales } from "./locale-capabilities.js";
 import { assessNetworkPolicy, type NetworkAssessment } from "./network-doctor.js";
-import { readSourceResource } from "./source.js";
 
 /** Input for {@link dataFlow}. */
 export interface DataFlowInput {
@@ -221,7 +221,13 @@ async function readCounts(
   try {
     const adapter = selectAdapter(config.format, context.adapterRegistry, context.fs);
     const resolver = createLocalePathResolver(context.cwd, config);
-    const { resource } = await readSourceResource(config, resolver, context.fs, adapter);
+    const { resource } = await readMergedSource({
+      config,
+      cwd: context.cwd,
+      resolver,
+      fs: context.fs,
+      adapter,
+    });
     return {
       counts: countEntries(config.provider, [...resource.entries.values()], adapter.format),
     };

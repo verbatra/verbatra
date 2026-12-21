@@ -22,6 +22,7 @@ import {
   scanProjectForSensitiveContent,
 } from "../sensitive/check-scan.js";
 import { diffLocalesWithSource, type LocaleDiffResult } from "./diff-locales.js";
+import type { MisplacedKeyReport } from "./layout-report.js";
 import { limitsIgnoredNotice } from "./limits-notice.js";
 import { findIncompletePlurals, type IncompletePlural } from "./plural-completeness.js";
 import { reportedProtectedKeys } from "./protection.js";
@@ -106,6 +107,13 @@ export interface LocaleCheckSummary {
    * {@link CheckSummary.review} instead.
    */
   readonly review?: LocaleReviewReport;
+  /**
+   * Translated keys that sit in a target file other than the one their source key belongs to,
+   * with both files. Present only for a config with several `files.pattern` entries and only when
+   * there are any. Any of them makes `inSync` false: a {@link translate} run moves them without a
+   * provider call. They count in neither `missing`, `stale` nor `upToDate`.
+   */
+  readonly misplaced?: readonly MisplacedKeyReport[];
 }
 
 /** One locale's part of the review gate, see {@link CheckInput.requireReviewed}. */
@@ -248,7 +256,10 @@ function toCheckSummary(
     stale: diff.changed.length,
     upToDate: diff.unchanged.length,
     emptySource: diff.emptySource.length,
-    inSync: diff.missing.length === 0 && diff.changed.length === 0,
+    inSync:
+      diff.missing.length === 0 &&
+      diff.changed.length === 0 &&
+      (result.layout?.misplaced.length ?? 0) === 0,
     ...(provenance !== undefined
       ? { provenance: summarizeProvenance(provenance, source, target, result.baseline) }
       : {}),
@@ -266,6 +277,9 @@ function toCheckSummary(
       : {}),
     ...(qa !== undefined ? { qa } : {}),
     ...(review !== undefined ? { review } : {}),
+    ...(result.layout !== undefined && result.layout.misplaced.length > 0
+      ? { misplaced: result.layout.misplaced }
+      : {}),
   };
 }
 

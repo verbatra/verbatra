@@ -31,6 +31,7 @@ import {
   type LocaleQaReport,
   type LocaleSummary,
   type LockWaitEvent,
+  type MisplacedKeyReport,
   type NeedsReviewEntry,
   PROVENANCE_BUCKETS,
   type ProgressEvent,
@@ -453,6 +454,35 @@ function renderEmptySourceCount(summary: CheckSummary): readonly string[] {
   ];
 }
 
+interface MisplacedReporting {
+  readonly misplaced?: readonly MisplacedKeyReport[] | undefined;
+}
+
+function renderMisplacedLine(entry: MisplacedKeyReport): string {
+  const found = entry.foundIn.map(neutralizeControlCharacters).join(", ");
+  return `${neutralizeControlCharacters(entry.key)} is in ${found}, belongs in ${neutralizeControlCharacters(entry.expectedIn)}`;
+}
+
+function renderMisplaced(
+  locales: readonly (MisplacedReporting & { readonly locale: string })[],
+): readonly string[] {
+  const affected = locales.flatMap((locale) =>
+    locale.misplaced !== undefined && locale.misplaced.length > 0
+      ? [{ locale: locale.locale, keys: locale.misplaced }]
+      : [],
+  );
+  if (affected.length === 0) {
+    return [];
+  }
+  return [
+    "misplaced keys (verbatra translate moves them without a provider call)",
+    ...affected.flatMap(({ locale, keys }) => [
+      `  ${locale}: ${plural(keys.length, "key")} in the wrong file`,
+      ...keys.map((entry) => `    ${renderMisplacedLine(entry)}`),
+    ]),
+  ];
+}
+
 export function renderCheckHuman(summary: CheckSummary, machineTranslation = true): string {
   const localeLines = summary.locales.map(
     (l) =>
@@ -468,6 +498,7 @@ export function renderCheckHuman(summary: CheckSummary, machineTranslation = tru
     ...localeLines,
     overall,
     ...renderEmptySourceCount(summary),
+    ...renderMisplaced(summary.locales),
     ...renderIncompletePlurals(summary, "--qa --strict"),
     ...renderConsistencyReport(summary),
     ...renderQaReport(summary),
@@ -611,6 +642,7 @@ export function renderCheckFileHuman(summary: CheckFileSummary): string {
     `verbatra check --file ${neutralizeControlCharacters(summary.file)} (${summary.role})`,
     `qa: ${plural(summary.qa.errors, "error")}, ${plural(summary.qa.warnings, "warning")}`,
     ...summary.locales.flatMap(renderLocaleFileCheck),
+    ...renderMisplaced(summary.locales),
     ...renderSkippedSourceKeys(summary.qa.invalidSourceKeys),
     ...renderIncompletePlurals(summary, "--strict"),
   ].join("\n");
@@ -812,8 +844,28 @@ function renderDiffGroup(label: string, keys: readonly string[]): string | undef
   return `    ${`${label}:`.padEnd(DIFF_GROUP_WIDTH)}${keys.join(", ")}`;
 }
 
+function renderDiffFiles(locale: LocaleDiff): readonly string[] {
+  const misplaced = (locale.misplaced ?? []).map(
+    (entry) => `    misplaced:   ${renderMisplacedLine(entry)}`,
+  );
+  const orphanFiles = (locale.orphanedIn ?? []).map(
+    (entry) =>
+      `    orphaned in: ${neutralizeControlCharacters(entry.key)} (${entry.files.map(neutralizeControlCharacters).join(", ")})`,
+  );
+  const strays = (locale.strayCopies ?? []).map(
+    (entry) =>
+      `    stray copy:  ${neutralizeControlCharacters(entry.key)} also in ${entry.copiesIn.map(neutralizeControlCharacters).join(", ")}, ${neutralizeControlCharacters(entry.keptIn)} wins`,
+  );
+  return [...misplaced, ...strays, ...orphanFiles];
+}
+
 function renderDiffLocale(locale: LocaleDiff): readonly string[] {
-  const total = locale.missing.length + locale.changed.length + locale.orphaned.length;
+  const total =
+    locale.missing.length +
+    locale.changed.length +
+    locale.orphaned.length +
+    (locale.misplaced?.length ?? 0) +
+    (locale.strayCopies?.length ?? 0);
   const emptySource = renderDiffGroup("empty source", locale.emptySource ?? []);
   if (total === 0) {
     return [
@@ -829,7 +881,7 @@ function renderDiffLocale(locale: LocaleDiff): readonly string[] {
     renderDiffGroup("protected", locale.protected ?? []),
     emptySource,
   ].filter((line): line is string => line !== undefined);
-  return [header, ...groups];
+  return [header, ...groups, ...renderDiffFiles(locale)];
 }
 
 function renderUnusedSite(site: UnusedKeysSite): string {
