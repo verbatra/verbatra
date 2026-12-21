@@ -71,8 +71,13 @@ verbatra translate --config verbatra.auth.config.ts
 ```
 
 <Callout type="warn" title="変更検出が保たれるのは最後に実行した名前空間だけ">
-同じディレクトリにあるすべての設定が `verbatra.lock.json` と `verbatra.provenance.json` を共有し、実行のたびにロケールのエントリがその設定のファイルのキーで置き換わります。そのため、先に実行した名前空間の編集済み文字列は同期している状態として扱われ、翻訳し直されません。verbatra はこれを警告するようになりました。`translate` と `import` は削除したエントリ数とともに [`LOCK_ENTRIES_DROPPED`](/ja/docs/error-codes#lock_entries_dropped) を通知し、`verbatra doctor` は実行より先に警告します。すべての名前空間の状態を保つには、設定ごとに専用のプロジェクトルートを用意し、`--cwd` で渡します（パターンは `../` で始められます。git の表示ではそのようなファイルはプロジェクトの外として扱われます）。失われた文字列を翻訳し直すには、キー（またはターゲットファイル）を削除して、欠落として扱われるようにします。
+同じディレクトリにあるすべての設定が `verbatra.lock.json` と `verbatra.provenance.json` を共有し、実行のたびにロケールのエントリがその設定のファイルのキーで置き換わります。そのため、先に実行した名前空間の編集済み文字列は同期している状態として扱われ、翻訳し直されません。verbatra はこれを警告するようになりました。`translate`、`import`、`watch` は削除したエントリ数とともに [`LOCK_ENTRIES_DROPPED`](/ja/docs/error-codes#lock_entries_dropped) を通知し、`verbatra doctor` は実行より先に警告します。すべての名前空間の状態を保つには、設定ごとに専用のプロジェクトルートを用意し、`--cwd` で渡します（パターンは `../` で始められます。git の表示ではそのようなファイルはプロジェクトの外として扱われます）。失われた文字列を翻訳し直すには、キー（またはターゲットファイル）を削除して、欠落として扱われるようにします。
 </Callout>
+
+```bash
+verbatra translate --cwd apps/auth
+verbatra translate --cwd apps/billing
+```
 
 ## XLIFF
 

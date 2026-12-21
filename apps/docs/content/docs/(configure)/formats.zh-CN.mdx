@@ -71,8 +71,13 @@ verbatra translate --config verbatra.auth.config.ts
 ```
 
 <Callout type="warn" title="只有最后运行的命名空间保留更改检测">
-同一目录下的所有配置共用 `verbatra.lock.json` 和 `verbatra.provenance.json`，每次运行都会用自己文件中的键替换该语言环境的条目，因此较早命名空间中被编辑的字符串会显示为已同步，不会重新翻译。verbatra 现在会对此发出警告：`translate` 和 `import` 会给出 [`LOCK_ENTRIES_DROPPED`](/zh-CN/docs/error-codes#lock_entries_dropped) 及被移除的条目数，`verbatra doctor` 会在运行之前发出警告。要让每个命名空间都保留状态，请给每个配置各自的项目根目录，并用 `--cwd` 传入（模式可以以 `../` 开头；git 视图会把这类文件视为项目之外）。要重新翻译已丢失的字符串，删除该键（或目标文件），让它算作缺失。
+同一目录下的所有配置共用 `verbatra.lock.json` 和 `verbatra.provenance.json`，每次运行都会用自己文件中的键替换该语言环境的条目，因此较早命名空间中被编辑的字符串会显示为已同步，不会重新翻译。verbatra 现在会对此发出警告：`translate`、`import` 和 `watch` 会给出 [`LOCK_ENTRIES_DROPPED`](/zh-CN/docs/error-codes#lock_entries_dropped) 及被移除的条目数，`verbatra doctor` 会在运行之前发出警告。要让每个命名空间都保留状态，请给每个配置各自的项目根目录，并用 `--cwd` 传入（模式可以以 `../` 开头；git 视图会把这类文件视为项目之外）。要重新翻译已丢失的字符串，删除该键（或目标文件），让它算作缺失。
 </Callout>
+
+```bash
+verbatra translate --cwd apps/auth
+verbatra translate --cwd apps/billing
+```
 
 ## XLIFF
 

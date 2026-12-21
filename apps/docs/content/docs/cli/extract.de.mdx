@@ -33,6 +33,7 @@ verbatra extract --json
 | Flag | Argument | Standard | Wirkung |
 | --- | --- | --- | --- |
 | `--dry-run` | keins | aus | melden, was ergänzt würde, und nichts schreiben |
+| `--lock-timeout` | `<seconds>` | `600` | wie lange auf eine gehaltene Schreibsperre der Quell-Locale gewartet wird; eine ganze Zahl von `1` bis `3600`, sonst ein Verwendungsfehler, Exit `2` |
 
 Außerdem nimmt der Befehl die [globalen Flags](/de/docs/cli#globale-flags) `--cwd`, `--config` und `--json`; die Quellverzeichnisse aus `extract` werden von der [Projektwurzel](/de/docs/config-file#das-arbeitsverzeichnis-und-env) aus aufgelöst.
 

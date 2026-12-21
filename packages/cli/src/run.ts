@@ -2434,6 +2434,7 @@ function registerInitCommand(program: Command, ctx: ProgramContext): void {
 
 const extractOptsSchema = sharedCommandOptsSchema.extend({
   dryRun: z.boolean().optional(),
+  lockTimeout: z.string().optional(),
 });
 
 async function runExtract(
@@ -2444,7 +2445,10 @@ async function runExtract(
 ): Promise<number> {
   const context = commandContext("extract", rawOpts, streams, settings);
   return withParsedOpts(
-    () => extractOptsSchema.parse(rawOpts),
+    () => {
+      const opts = extractOptsSchema.parse(rawOpts);
+      return { ...opts, lockAcquireTimeoutMs: parseLockTimeout(opts.lockTimeout) };
+    },
     context,
     async (opts) => {
       const cwd = opts.cwd ?? process.cwd();
@@ -2458,6 +2462,10 @@ async function runExtract(
               config,
               cwd: root,
               ...(opts.dryRun === true ? { dryRun: true } : {}),
+              ...(opts.lockAcquireTimeoutMs !== undefined
+                ? { lockAcquireTimeoutMs: opts.lockAcquireTimeoutMs }
+                : {}),
+              onLockWait: lockWaitReporter(context),
               onProgress: scanProgressReporter(task),
             }),
           );
@@ -2492,8 +2500,13 @@ function registerExtractCommand(program: Command, ctx: ProgramContext): void {
     .option("--cwd <path>", "search for the config from this directory")
     .option("--config <path>", "load this config file instead of searching for one")
     .option("--dry-run", "report what would be added without writing the source locale file")
+    .option(
+      "--lock-timeout <seconds>",
+      "how long to wait for a held source locale write lock before failing (default 600)",
+    )
     .option("--json", "print the extraction result as JSON")
     .action(async (opts: unknown) => {
+      ctx.hooks.onLockingCommand?.({ json: jsonFlagSchema.safeParse(opts).data?.json === true });
       ctx.setCode(await runExtract(opts, ctx.deps, ctx.streams, ctx.settings()));
     })
     .addHelpText(

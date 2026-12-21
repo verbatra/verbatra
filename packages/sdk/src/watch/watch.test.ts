@@ -4,6 +4,7 @@ import { errorHint } from "../error-hints.js";
 import { SdkError } from "../errors.js";
 import type { RunSummary } from "../flow/summary.js";
 import type { TranslateInput } from "../flow/translate-project.js";
+import type { ProgressEvent } from "../progress/types.js";
 import { baseConfig, makeFakeFs } from "../test-support.js";
 import { type CreateWatcher, type RunTranslate, type WatchRunResult, watch } from "./watch.js";
 
@@ -27,7 +28,7 @@ async function settle(): Promise<void> {
 }
 
 function watcherHarness() {
-  let listener: (() => void) | undefined;
+  let listener: ((changedPath?: string) => void) | undefined;
   let capturedPaths: readonly string[] = [];
   let closed = false;
   const createWatcher: CreateWatcher = (paths) => {
@@ -43,7 +44,7 @@ function watcherHarness() {
   };
   return {
     createWatcher,
-    emit: () => listener?.(),
+    emit: (path?: string) => listener?.(path),
     get paths() {
       return capturedPaths;
     },
@@ -127,6 +128,61 @@ describe("watch: startup and wiring", () => {
       { fs: okFs, createWatcher: w.createWatcher, runTranslate: r.run },
     );
     expect(w.paths).toEqual([SOURCE]);
+  });
+
+  it("watches the stringsdict sibling of an apple-strings source and reports the changed path", async () => {
+    const w = watcherHarness();
+    const r = runHarness();
+    const events: ProgressEvent[] = [];
+    await watch(
+      {
+        config: baseConfig({
+          format: "apple-strings",
+          files: { pattern: "{locale}.lproj/Localizable.strings" },
+        }),
+        cwd: CWD,
+        debounceMs: 10,
+        onRun: () => {},
+        onProgress: (event) => events.push(event),
+      },
+      { fs: okFs, createWatcher: w.createWatcher, runTranslate: r.run },
+    );
+    const strings = resolve(CWD, "en.lproj/Localizable.strings");
+    const stringsdict = resolve(CWD, "en.lproj/Localizable.stringsdict");
+    expect(w.paths).toEqual([strings, stringsdict]);
+    await settle();
+    const before = r.calls;
+
+    w.emit(stringsdict);
+    await vi.advanceTimersByTimeAsync(20);
+    await settle();
+
+    expect(r.calls).toBe(before + 1);
+    expect(events).toContainEqual({ type: "change-detected", paths: [stringsdict] });
+  });
+
+  it("reports every distinct path changed inside one debounce window", async () => {
+    const w = watcherHarness();
+    const r = runHarness();
+    const events: ProgressEvent[] = [];
+    await watch(
+      {
+        config: baseConfig(),
+        cwd: CWD,
+        debounceMs: 10,
+        onRun: () => {},
+        onProgress: (event) => events.push(event),
+      },
+      { fs: okFs, createWatcher: w.createWatcher, runTranslate: r.run },
+    );
+    await settle();
+
+    w.emit("/proj/a");
+    w.emit("/proj/b");
+    w.emit("/proj/a");
+    await vi.advanceTimersByTimeAsync(20);
+
+    expect(events).toContainEqual({ type: "change-detected", paths: ["/proj/a", "/proj/b"] });
   });
 
   it("performs exactly one initial run on startup, before any event", async () => {
