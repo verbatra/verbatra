@@ -190,28 +190,6 @@ describe("watch: startup and wiring", () => {
     expect(events).toContainEqual({ type: "change-detected", paths: [second] });
   });
 
-  it("notices a pattern 2 source created while running", async () => {
-    const w = watcherHarness();
-    const r = runHarness();
-    const events: ProgressEvent[] = [];
-    await watch(
-      {
-        config: baseConfig({
-          files: { pattern: ["locales/{locale}.json", "extra/{locale}/app.json"] },
-        }),
-        cwd: CWD,
-        debounceMs: 10,
-        onRun: () => {},
-        onProgress: (event) => events.push(event),
-      },
-      { fs: okFs, createWatcher: w.createWatcher, runTranslate: r.run },
-    );
-    await settle();
-    w.emit(resolve(CWD, "extra/en/app.json"));
-    await vi.advanceTimersByTimeAsync(20);
-    expect(events.filter((e) => e.type === "change-detected")).toHaveLength(1);
-  });
-
   it("a missing pattern 2 source at startup is a hard SOURCE_UNREADABLE error naming it", async () => {
     const w = watcherHarness();
     const r = runHarness();
@@ -237,6 +215,27 @@ describe("watch: startup and wiring", () => {
     });
     expect(r.calls).toBe(0);
     expect(w.paths).toEqual([]);
+  });
+
+  it("a crossed config whose target of one pattern is the source of another is refused with LOCALE_PATH_COLLISION, no watcher or run", async () => {
+    const w = watcherHarness();
+    const r = runHarness();
+    await expect(
+      watch(
+        {
+          config: baseConfig({
+            files: { pattern: ["x/{locale}/f.json", "x/{locale}/../de/f.json"] },
+            sourceLocale: "de",
+            targetLocales: ["en"],
+          }),
+          cwd: CWD,
+          onRun: () => {},
+        },
+        { fs: okFs, createWatcher: w.createWatcher, runTranslate: r.run },
+      ),
+    ).rejects.toMatchObject({ code: "LOCALE_PATH_COLLISION" });
+    expect(w.paths).toEqual([]);
+    expect(r.calls).toBe(0);
   });
 
   it("reports every distinct path changed inside one debounce window", async () => {

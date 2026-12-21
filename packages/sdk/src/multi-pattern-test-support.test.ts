@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   deepUnion,
+  deriveArrayOnlyFields,
   type HarnessArtifacts,
+  MAIL_UNITS,
   mergeField,
   mergeSingleResults,
   ORDERED_LIST_FIELDS,
@@ -202,5 +204,67 @@ describe("deepUnion", () => {
     });
     expect(() => deepUnion({ a: 1 }, { a: 2 })).toThrow(/conflicting values/);
     expect(() => deepUnion(1, 2)).toThrow(/two records/);
+  });
+});
+
+describe("deriveArrayOnlyFields", () => {
+  const [credentials] = MAIL_UNITS;
+  const unit = credentials as (typeof MAIL_UNITS)[number];
+
+  it("tags each orphaned key of a single run with that unit's locale file", () => {
+    const result = deriveArrayOnlyFields(
+      {
+        locales: [
+          { locale: "en", orphaned: ["b", "a"], missing: [], changed: [] },
+          { locale: "fr", orphaned: [], missing: [], changed: [] },
+        ],
+      },
+      unit,
+    );
+
+    expect(result).toEqual({
+      locales: [
+        {
+          locale: "en",
+          orphaned: ["b", "a"],
+          missing: [],
+          changed: [],
+          orphanedIn: [
+            { key: "b", files: [`${unit.directory}/en/mail.json`] },
+            { key: "a", files: [`${unit.directory}/en/mail.json`] },
+          ],
+        },
+        { locale: "fr", orphaned: [], missing: [], changed: [] },
+      ],
+    });
+    const translateEntry = { locale: "en", orphaned: ["b"] };
+    expect(deriveArrayOnlyFields({ locales: [translateEntry] }, unit)).toEqual({
+      locales: [translateEntry],
+    });
+  });
+
+  it("leaves a result without per-locale orphans untouched", () => {
+    expect(deriveArrayOnlyFields({ ok: true }, unit)).toEqual({ ok: true });
+    expect(deriveArrayOnlyFields({ locales: [{ locale: "en" }, 3] }, unit)).toEqual({
+      locales: [{ locale: "en" }, 3],
+    });
+  });
+
+  it("merges the derived field as a sorted list across units", () => {
+    expect(
+      mergeField("orphanedIn", [[{ key: "z", files: ["a"] }], [{ key: "b", files: ["c"] }]]),
+    ).toEqual([
+      { key: "b", files: ["c"] },
+      { key: "z", files: ["a"] },
+    ]);
+  });
+});
+
+describe("entries rule", () => {
+  it("keeps report entries in config order, which is the merged source order", () => {
+    expect(mergeField("entries", [[{ key: "z" }], [{ key: "a" }]])).toEqual([
+      { key: "z" },
+      { key: "a" },
+    ]);
   });
 });

@@ -110,6 +110,11 @@ export async function writeJsonFile(path: string, value: unknown): Promise<void>
   await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
+export async function writeJsonFileIn(dir: string, path: string, value: unknown): Promise<void> {
+  await mkdir(dirname(join(dir, path)), { recursive: true });
+  await writeJsonFile(join(dir, path), value);
+}
+
 export async function makeProject(
   source: Record<string, unknown>,
   targets: Record<string, Record<string, unknown> | undefined> = {},

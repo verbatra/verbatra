@@ -3,14 +3,20 @@ import { isCustomFormatId } from "@verbatra/core";
 import type { AdapterRegistry } from "@verbatra/format-adapters";
 import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
-import { defaultFs } from "../fs.js";
+import { defaultFs, type SdkFs } from "../fs.js";
+import { emittingHolder, readSourceLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
+import { selectAdapter } from "../selection/select-adapter.js";
 import { defaultGitExecFile, type GitExecFile } from "./git-exec.js";
 import { LOCALE_GIT_BLOB_MAX_BYTES, parseRevisionContent, readBlobAtHead } from "./git-revision.js";
 import {
+  type FileState,
+  type FileStatesResult,
   type LocaleGitFileState,
   localeLeavesProject,
   queryFileStates,
+  toPosix,
+  type WatchedFile,
   watchedFiles,
 } from "./git-status.js";
 import {
@@ -41,6 +47,14 @@ export interface LocaleGitDiffChange {
   readonly after: string;
 }
 
+/** One locale file of a {@link localeGitDiff} over several `files.pattern` entries. */
+export interface LocaleGitDiffFile {
+  /** The file's path relative to the project directory, with `/` separators. */
+  readonly path: string;
+  /** How git sees the file. */
+  readonly state: LocaleGitDiffState;
+}
+
 /**
  * The result of {@link localeGitDiff}: `available: false` with a reason when the comparison could
  * not be made, otherwise the key-level difference between `HEAD` and the working tree.
@@ -55,9 +69,9 @@ export type LocaleGitDiffResult =
   | {
       /** `true`: the comparison was made. */
       readonly available: true;
-      /** The locale's file path relative to the project directory, with `/` separators. */
+      /** The locale's file path relative to the project directory, with `/` separators. With several patterns, the first pattern's file (or the file named by the input `path`). */
       readonly path: string;
-      /** How git sees the file. A `conflicted` file carries no difference, and neither does an `unchanged` one. */
+      /** How git sees the file. A `conflicted` file carries no difference, and neither does an `unchanged` one. With several patterns it is the locale-wide state; each file's own state is in `files`. */
       readonly state: LocaleGitDiffState;
       /** Keys in the working tree and not at `HEAD`, in working-tree order. */
       readonly added: readonly LocaleGitDiffEntry[];
@@ -67,6 +81,11 @@ export type LocaleGitDiffResult =
       readonly changed: readonly LocaleGitDiffChange[];
       /** `true` when more than {@link LOCALE_GIT_DIFF_MAX_ENTRIES} keys differ or a text was cut, so the lists are incomplete. */
       readonly truncated: boolean;
+      /**
+       * Every pattern's file with its own state, in config order. Present only when the config
+       * lists several `files.pattern` entries and no `path` was passed.
+       */
+      readonly files?: readonly LocaleGitDiffFile[];
     };
 
 /** Input for {@link localeGitDiff}. */
@@ -77,6 +96,8 @@ export interface LocaleGitDiffInput {
   readonly locale: string;
   /** Directory the `files.pattern` is resolved against and git runs in. Defaults to the project root of the config object {@link loadConfig} returned, else the process working directory; pass `cwd` from {@link resolveProjectRoot} for a copied config. */
   readonly cwd?: string;
+  /** Restricts the comparison to one of the locale's files, as listed in the result's `files` or {@link localeGitStatus}. */
+  readonly path?: string;
 }
 
 /**
@@ -328,8 +349,136 @@ export async function readWorkingSide(input: SideInput): Promise<Side> {
     : { ok: true, entries: parsed.entries };
 }
 
-function noDifference(path: string, state: LocaleGitDiffState): LocaleGitDiffResult {
-  return { available: true, path, state, ...EMPTY_BODY };
+interface DiffUnit {
+  readonly main: WatchedFile;
+  readonly siblings: readonly WatchedFile[];
+}
+
+function unitFiles(unit: DiffUnit): WatchedFile[] {
+  return [unit.main, ...unit.siblings];
+}
+
+function unitsOf(
+  cwd: string,
+  config: VerbatraConfig,
+  locale: string,
+  watched: readonly WatchedFile[],
+): DiffUnit[] | undefined {
+  const paths = createLocalePathResolver(cwd, config)
+    .pathsFor(locale)
+    .map((path) => toPosix(relative(cwd, path)));
+  const units: DiffUnit[] = [];
+  for (const path of paths) {
+    const main = watched.find(
+      (candidate) =>
+        candidate.siblingOf === undefined &&
+        candidate.path === path &&
+        candidate.locales.includes(locale),
+    );
+    if (main === undefined) {
+      return undefined;
+    }
+    units.push({
+      main,
+      siblings: watched.filter((candidate) => candidate.siblingOf === main.path),
+    });
+  }
+  return units;
+}
+
+function unitState(states: readonly FileState[]): LocaleGitDiffState {
+  if (states.some((entry) => entry.state === "conflicted")) {
+    return "conflicted";
+  }
+  return states[0]?.state ?? "unchanged";
+}
+
+export function boundedSourceFs(totalBytes: number, perPath = false): SdkFs {
+  const remaining = new Map<string, number>();
+  return {
+    ...defaultFs,
+    async readFileBounded(path, maxBytes) {
+      const key = perPath ? path : "";
+      const left = remaining.get(key) ?? totalBytes;
+      const outcome = await defaultFs.readFileBounded(path, Math.min(maxBytes, left));
+      if (outcome.kind === "ok") {
+        remaining.set(key, left - Buffer.byteLength(outcome.content, "utf8"));
+      }
+      return outcome;
+    },
+  };
+}
+
+async function ownerOfKeyIn(
+  cwd: string,
+  config: VerbatraConfig,
+  locale: string,
+): Promise<(key: string) => number | undefined> {
+  if (locale === config.sourceLocale) {
+    return () => undefined;
+  }
+  try {
+    const fs = boundedSourceFs(LOCALE_GIT_BLOB_MAX_BYTES, true);
+    const adapter = selectAdapter(config.format, undefined, fs);
+    const resolver = createLocalePathResolver(cwd, config);
+    const source = await readSourceLayout({ config, cwd, resolver, fs, adapter });
+    return (key) => source.ownerOfKey(key);
+  } catch {
+    return () => undefined;
+  }
+}
+
+export function mergeUnitEntries(
+  sides: readonly ReadonlyMap<string, { readonly value: string }>[],
+  ownerOfKey: (key: string) => number | undefined,
+): ReadonlyMap<string, { readonly value: string }> {
+  const [only] = sides;
+  if (sides.length === 1 && only !== undefined) {
+    return only;
+  }
+  const holders = new Map<string, number[]>();
+  sides.forEach((entries, index) => {
+    for (const key of entries.keys()) {
+      holders.set(key, [...(holders.get(key) ?? []), index]);
+    }
+  });
+  const merged = new Map<string, { readonly value: string }>();
+  sides.forEach((entries, index) => {
+    for (const [key, entry] of entries) {
+      if (emittingHolder(holders.get(key) ?? [], ownerOfKey(key)) === index) {
+        merged.set(key, entry);
+      }
+    }
+  });
+  return merged;
+}
+
+function noDifference(
+  path: string,
+  state: LocaleGitDiffState,
+  files: readonly LocaleGitDiffFile[] | undefined,
+): LocaleGitDiffResult {
+  return { available: true, path, state, ...EMPTY_BODY, ...(files === undefined ? {} : { files }) };
+}
+
+type UnitPlan =
+  | { readonly listed: readonly DiffUnit[]; readonly reportFiles: boolean }
+  | { readonly result: LocaleGitDiffResult };
+
+function planUnits(input: LocaleGitDiffInput, deps: LocaleGitDiffDeps, cwd: string): UnitPlan {
+  const watched = watchedFiles(cwd, input.config);
+  const resolved = unitsOf(cwd, input.config, input.locale, watched);
+  if (deps.adapterRegistry !== undefined || isCustomFormatId(input.config.format)) {
+    return { result: { available: false, reason: "custom-adapter" } };
+  }
+  if (localeLeavesProject(cwd, input.config, [input.locale])) {
+    return { result: { available: false, reason: "outside-project" } };
+  }
+  const listed = resolved === undefined ? [] : selectUnits(resolved, input.path);
+  if (resolved === undefined || listed.length === 0) {
+    return { result: { available: false, reason: "working-file-unreadable" } };
+  }
+  return { listed, reportFiles: resolved.length > 1 && input.path === undefined };
 }
 
 /**
@@ -355,6 +504,15 @@ function noDifference(path: string, state: LocaleGitDiffState): LocaleGitDiffRes
  * keys are listed, and each key and text is cut to {@link LOCALE_GIT_DIFF_MAX_VALUE_CHARS}
  * characters, either of which sets `truncated`, so the result stays bounded. The keys and texts are
  * the file's own and untrusted: show them as text.
+ *
+ * When `files.pattern` lists several patterns, a locale has one file per pattern. Each is read at
+ * `HEAD` and on disk, and the sides are merged as the layout index merges them: a key held by
+ * several files is taken from the file whose source file owns it, else from the first file that
+ * holds it. A pattern whose file is absent at `HEAD` reads as all added, and a deleted file as all
+ * removed. The result's `path` is the first pattern's file, `state` is the first changed file's
+ * state, and `files` lists every pattern's file with its own state. With `path` set to one of
+ * those files, only that file (with its siblings) is compared and `files` is omitted; a path that
+ * is not one of the locale's files returns `working-file-unreadable`.
  *
  * A locale whose file is shared with others, as in `apple-xcstrings`, is compared for that locale
  * alone. A `custom:` format, or a call that passes an `adapterRegistry`, returns `custom-adapter`
@@ -391,65 +549,94 @@ export async function localeGitDiff(
     assertTargetLocale(input.config, input.locale);
   }
   const cwd = resolvePath(projectCwd(input));
-  const absolutePath = createLocalePathResolver(cwd, input.config).pathFor(input.locale);
-  const watched = watchedFiles(cwd, input.config);
-  const file = watched.find(
-    (candidate) => candidate.siblingOf === undefined && candidate.locales.includes(input.locale),
-  );
-  if (deps.adapterRegistry !== undefined || isCustomFormatId(input.config.format)) {
-    return { available: false, reason: "custom-adapter" };
+  const plan = planUnits(input, deps, cwd);
+  if ("result" in plan) {
+    return plan.result;
   }
-  if (localeLeavesProject(cwd, input.config, [input.locale])) {
-    return { available: false, reason: "outside-project" };
-  }
-  if (file === undefined) {
-    return { available: false, reason: "working-file-unreadable" };
-  }
-  const siblings = watched.filter((candidate) => candidate.siblingOf === file.path);
+  const { listed, reportFiles } = plan;
   const opened = await openGitWorkTree(deps.execFile ?? defaultGitExecFile, cwd);
   if (!opened.ok) {
     return { available: false, reason: opened.reason };
   }
-  const queried = await queryFileStates(opened.tree, [file, ...siblings]);
+  const queried = await queryFileStates(opened.tree, listed.flatMap(unitFiles));
   if (!queried.ok) {
     return { available: false, reason: queried.reason };
   }
-  const found = queried.states.get(file.path);
-  const changedSiblings = siblings.flatMap((sibling) => queried.states.get(sibling.path) ?? []);
-  const states = [...(found === undefined ? [] : [found]), ...changedSiblings];
+  const statesOf = (unit: DiffUnit): FileState[] =>
+    unitFiles(unit).flatMap((file) => queried.states.get(file.path) ?? []);
+  const files = reportFiles
+    ? listed.map((unit) => ({ path: unit.main.path, state: unitState(statesOf(unit)) }))
+    : undefined;
+  const firstPath = listed[0]?.main.path ?? "";
+  const states = listed.flatMap(statesOf);
   const state = states[0]?.state;
   if (state === undefined) {
-    return noDifference(file.path, "unchanged");
+    return noDifference(firstPath, "unchanged", files);
   }
   if (states.some((entry) => entry.state === "conflicted")) {
-    return noDifference(file.path, "conflicted");
+    return noDifference(firstPath, "conflicted", files);
   }
-  const sideInput: SideInput = {
-    config: input.config,
-    locale: input.locale,
-    root: cwd,
-    absolutePath,
-    siblingPaths: siblings.map((sibling) => resolvePath(cwd, sibling.path)),
-  };
-  const headFiles: HeadFile[] = [
-    { absolutePath, repoPath: found?.repoPath ?? opened.tree.prefix + file.path },
-    ...siblings.map((sibling) => ({
-      absolutePath: resolvePath(cwd, sibling.path),
-      repoPath: queried.states.get(sibling.path)?.repoPath ?? opened.tree.prefix + sibling.path,
-    })),
-  ];
-  const head = await readHeadSide(opened.tree, sideInput, headFiles);
-  const working = await readWorkingSide(sideInput);
-  if (!head.ok) {
-    return { available: false, reason: head.reason };
+  const sides = await readUnitSides(opened.tree, { input, cwd, queried, units: listed });
+  if (!sides.ok) {
+    return { available: false, reason: sides.reason };
   }
-  if (!working.ok) {
-    return { available: false, reason: working.reason };
-  }
+  const owner =
+    listed.length > 1 ? await ownerOfKeyIn(cwd, input.config, input.locale) : () => undefined;
   return {
     available: true,
-    path: file.path,
+    path: firstPath,
     state,
-    ...compareResources(head.entries, working.entries),
+    ...compareResources(
+      mergeUnitEntries(sides.heads, owner),
+      mergeUnitEntries(sides.workings, owner),
+    ),
+    ...(files === undefined ? {} : { files }),
   };
+}
+
+type UnitEntries = ReadonlyMap<string, { readonly value: string }>;
+
+type UnitSides =
+  | { readonly ok: true; readonly heads: UnitEntries[]; readonly workings: UnitEntries[] }
+  | { readonly ok: false; readonly reason: LocaleGitUnavailableReason };
+
+interface UnitSideContext {
+  readonly input: LocaleGitDiffInput;
+  readonly cwd: string;
+  readonly queried: Extract<FileStatesResult, { readonly ok: true }>;
+  readonly units: readonly DiffUnit[];
+}
+
+async function readUnitSides(tree: GitWorkTree, context: UnitSideContext): Promise<UnitSides> {
+  const { input, cwd, queried, units } = context;
+  const heads: Side[] = [];
+  const workings: Side[] = [];
+  for (const unit of units) {
+    const sideInput: SideInput = {
+      config: input.config,
+      locale: input.locale,
+      root: cwd,
+      absolutePath: resolvePath(cwd, unit.main.path),
+      siblingPaths: unit.siblings.map((sibling) => resolvePath(cwd, sibling.path)),
+    };
+    const headFiles: HeadFile[] = unitFiles(unit).map((file) => ({
+      absolutePath: resolvePath(cwd, file.path),
+      repoPath: queried.states.get(file.path)?.repoPath ?? tree.prefix + file.path,
+    }));
+    heads.push(await readHeadSide(tree, sideInput, headFiles));
+    workings.push(await readWorkingSide(sideInput));
+  }
+  const failed = [...heads, ...workings].find((side) => !side.ok);
+  if (failed !== undefined && !failed.ok) {
+    return { ok: false, reason: failed.reason };
+  }
+  return { ok: true, heads: entriesOf(heads), workings: entriesOf(workings) };
+}
+
+function entriesOf(sides: readonly Side[]): ReadonlyMap<string, { readonly value: string }>[] {
+  return sides.flatMap((side) => (side.ok ? [side.entries] : []));
+}
+
+function selectUnits(units: readonly DiffUnit[], path: string | undefined): DiffUnit[] {
+  return path === undefined ? [...units] : units.filter((unit) => unit.main.path === path);
 }

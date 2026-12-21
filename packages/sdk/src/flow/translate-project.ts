@@ -99,6 +99,7 @@ import {
   entriesRetained,
   type FileCommit,
   type FileCommitted,
+  retainedKeys,
   runLocaleFiles,
 } from "./locale-files.js";
 import {
@@ -447,6 +448,7 @@ async function runDryLocale(
     source: context.sourceLayout,
     target,
     baseline: baselineFor(lock, targetLocale),
+    generatePlurals: context.generatePlurals,
     build: (pattern, file, baseline) =>
       buildLocaleRunParams(context, targetLocale, baseline, pattern, file),
     run: runLocale,
@@ -460,7 +462,9 @@ async function commitLocaleFile(
   result: LocaleRunResult,
   commit: FileCommit,
 ): Promise<FileCommitted> {
-  const { retain, baseline } = commit;
+  const { baseline, keep } = commit;
+  const retain =
+    commit.retain === undefined ? undefined : retainedKeys(commit.retain, baseline, keep);
   const update = await updateLockFileLocale(
     context.cwd,
     context.fs,
@@ -501,6 +505,7 @@ async function runLiveLocale(
         source: context.sourceLayout,
         target,
         baseline: baselineFor(lock, targetLocale),
+        generatePlurals: context.generatePlurals,
         build: (pattern, file, baseline) =>
           buildLocaleRunParams(context, targetLocale, baseline, pattern, file),
         run: runLocale,
@@ -509,7 +514,11 @@ async function runLiveLocale(
       if (context.cache !== undefined && output.cacheAdditions.length > 0) {
         context.cache.additions.set(targetLocale, additionsToRecord(output.cacheAdditions));
       }
-      return withLockEntriesDroppedNotice(output.summary, output.foreignLockKeys);
+      return withLockEntriesDroppedNotice(
+        output.summary,
+        output.foreignLockKeys,
+        context.sourceLayout.patterns.length > 1,
+      );
     },
     context.lockOptions,
   );
@@ -1006,6 +1015,8 @@ export async function translate(
       source: source.resource,
       config,
       maxBatchSize,
+      patternCount: sourceLayout.patterns.length,
+      ownerOfKey: sourceLayout.ownerOfKey,
     }),
     ...cancelledField(input.signal, locales),
   };

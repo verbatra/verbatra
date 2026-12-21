@@ -1,5 +1,5 @@
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { LoadedConfig } from "../config/load-config.js";
 import type { VerbatraConfig } from "../config/schema.js";
@@ -14,6 +14,7 @@ const config: VerbatraConfig = baseConfig({
 async function projectWith(files: Readonly<Record<string, unknown>>): Promise<string> {
   const dir = await makeTempDir();
   for (const [name, content] of Object.entries(files)) {
+    await mkdir(dirname(join(dir, name)), { recursive: true });
     await writeJsonFile(join(dir, name), content);
   }
   return dir;
@@ -119,5 +120,86 @@ describe("doctor: the locale-state check", () => {
     expect(check?.detail).toMatch(
       /^The locale state could not be read: The lock-file at .* is not valid JSON\.$/,
     );
+  });
+});
+
+describe("doctor: array config", () => {
+  const arrayConfig: VerbatraConfig = baseConfig({
+    targetLocales: ["de"],
+    files: { pattern: ["a/{locale}.json", "b/{locale}.json"], localeStyle: "posix" },
+  });
+
+  async function run(dir: string, cfg: VerbatraConfig = arrayConfig): Promise<DoctorResult> {
+    const loaded: LoadedConfig = {
+      config: cfg,
+      source: { kind: "override" },
+      glossary: { source: "none" },
+    };
+    return doctor({ cwd: dir }, { loadConfig: async () => loaded });
+  }
+
+  it("names every source file and raises no foreign-key warning when pattern b holds the key", async () => {
+    const dir = await projectWith({
+      "a/en.json": { x: "X" },
+      "b/en.json": { y: "Y" },
+      "a/de.json": { x: "X" },
+      "b/de.json": { y: "Y" },
+      "verbatra.lock.json": lockOf({ de: { x: "h", y: "h" } }),
+    });
+
+    const result = await run(dir);
+
+    const source = result.checks.find((entry) => entry.id === "source-file");
+    expect(source?.status).toBe("pass");
+    expect(source?.detail).toContain("a/en.json");
+    expect(source?.detail).toContain("b/en.json");
+    expect(result.checks.find((entry) => entry.id === "locale-state")?.status).toBe("pass");
+  });
+
+  it("warns before the run about lock entries held by no file of the config", async () => {
+    const dir = await projectWith({
+      "a/en.json": { x: "X" },
+      "b/en.json": { y: "Y" },
+      "verbatra.lock.json": lockOf({ de: { x: "h", gone: "h" } }),
+    });
+
+    const check = (await run(dir)).checks.find((entry) => entry.id === "locale-state");
+
+    expect(check?.status).toBe("warn");
+    expect(check?.detail).toContain('"de" 1');
+    expect(check?.detail).toContain("none of the source files");
+  });
+
+  it("fails the source-file check naming the missing file", async () => {
+    const dir = await projectWith({ "a/en.json": { x: "X" } });
+
+    const source = (await run(dir)).checks.find((entry) => entry.id === "source-file");
+
+    expect(source?.status).toBe("fail");
+    expect(source?.detail).toContain("b/en.json");
+  });
+
+  it("surfaces a key held by two source files as a finding, not a crash", async () => {
+    const dir = await projectWith({ "a/en.json": { x: "X" }, "b/en.json": { x: "Y" } });
+
+    const source = (await run(dir)).checks.find((entry) => entry.id === "source-file");
+
+    expect(source?.status).toBe("fail");
+    expect(source?.detail).toContain("x");
+  });
+
+  it("falls back to existence of every file when the format resolves to no adapter", async () => {
+    const dir = await projectWith({ "a/en.json": { x: "X" } });
+    const loaded: LoadedConfig = {
+      config: { ...arrayConfig, format: "nope" as never },
+      source: { kind: "override" },
+      glossary: { source: "none" },
+    };
+
+    const result = await doctor({ cwd: dir }, { loadConfig: async () => loaded });
+    const source = result.checks.find((entry) => entry.id === "source-file");
+
+    expect(source?.status).toBe("fail");
+    expect(source?.detail).toContain("b/en.json");
   });
 });

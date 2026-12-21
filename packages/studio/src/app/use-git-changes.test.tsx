@@ -71,6 +71,29 @@ describe("useGitChanges", () => {
     expect(seen.diff).toBeUndefined();
   });
 
+  it("sends the path of a per-file toggle and tells two files of one locale apart", async () => {
+    stubRpc({ "git.status": STATUS, "git.localeDiff": diffFor("a") });
+    await renderAsync(<Probe token={0} />);
+    const one = { locale: "de", path: "a/de.json", position: 0, perFile: true as const };
+    const two = { locale: "de", path: "b/de.json", position: 1, perFile: true as const };
+
+    act(() => seen.toggle(one));
+    await flush();
+    act(() => seen.toggle(two));
+    await flush();
+
+    expect(seen.open).toEqual(two);
+    expect(rpcCalls.filter((call) => call.method === "git.localeDiff")).toEqual([
+      { method: "git.localeDiff", params: { locale: "de", path: "a/de.json" } },
+      { method: "git.localeDiff", params: { locale: "de", path: "b/de.json" } },
+    ]);
+
+    act(() => seen.toggle(two));
+    await flush();
+
+    expect(seen.open).toBeUndefined();
+  });
+
   it("shows loading, not the previous locale's diff, when another locale opens", async () => {
     let call = 0;
     stubRpc({

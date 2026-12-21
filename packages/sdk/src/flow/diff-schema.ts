@@ -77,6 +77,10 @@ export const diffSummarySchema = z.object({
         changedOrigins: z.record(z.string(), keyOriginSchema).exactOptional(),
         protected: keyListSchema.exactOptional(),
         misplaced: z.array(misplacedKeySchema).readonly().exactOptional(),
+        orphanedIn: z
+          .array(z.object({ key: z.string(), files: keyListSchema }))
+          .readonly()
+          .exactOptional(),
         strayCopies: z
           .array(z.object({ key: z.string(), keptIn: z.string(), copiesIn: keyListSchema }))
           .readonly()

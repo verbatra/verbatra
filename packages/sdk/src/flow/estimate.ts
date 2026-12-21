@@ -45,6 +45,12 @@ export interface LocaleEstimateInput {
   readonly locale: string;
   readonly entries: readonly TranslationEntry[];
   readonly generatedEntries: readonly TranslationEntry[];
+  readonly batchGroups?: readonly BatchGroup[];
+}
+
+export interface BatchGroup {
+  readonly entries: readonly TranslationEntry[];
+  readonly generatedEntries: readonly TranslationEntry[];
 }
 
 export interface EstimateRunInput {
@@ -241,9 +247,17 @@ function quantifyEverySend(
   context: PayloadContext,
   maxBatchSize: number,
 ): EstimatedQuantity {
-  return addQuantities(
-    quantifyLocale(locale.entries, context, maxBatchSize),
-    quantifyLocale(locale.generatedEntries, context, maxBatchSize),
+  const groups = locale.batchGroups ?? [locale];
+  return groups.reduce(
+    (total, group) =>
+      addQuantities(
+        total,
+        addQuantities(
+          quantifyLocale(group.entries, context, maxBatchSize),
+          quantifyLocale(group.generatedEntries, context, maxBatchSize),
+        ),
+      ),
+    EMPTY,
   );
 }
 
@@ -309,6 +323,8 @@ export interface EstimateForRunInput {
   readonly source: LocaleResource;
   readonly config: VerbatraConfig;
   readonly maxBatchSize: number;
+  readonly patternCount?: number;
+  readonly ownerOfKey?: (key: string) => number | undefined;
 }
 
 function sentKeys(summary: LocaleSummary): readonly string[] {
@@ -356,6 +372,38 @@ function generatedEntriesFor(
   return entries;
 }
 
+function groupsByOwner(
+  input: EstimateForRunInput,
+  entries: readonly TranslationEntry[],
+  generated: readonly TranslationEntry[],
+): readonly BatchGroup[] | undefined {
+  const { ownerOfKey, patternCount } = input;
+  if (ownerOfKey === undefined || patternCount === undefined || patternCount < 2) {
+    return undefined;
+  }
+  const owned = (list: readonly TranslationEntry[], index: number): readonly TranslationEntry[] =>
+    list.filter((entry) => ownerOfKey(entry.key) === index);
+  return Array.from({ length: patternCount }, (_, index) => ({
+    entries: owned(entries, index),
+    generatedEntries: owned(generated, index),
+  }));
+}
+
+function localeEstimateInput(
+  input: EstimateForRunInput,
+  summary: LocaleSummary,
+): LocaleEstimateInput {
+  const entries = entriesFor(input.source, sentKeys(summary));
+  const generatedEntries = generatedEntriesFor(input, summary);
+  const batchGroups = groupsByOwner(input, entries, generatedEntries);
+  return {
+    locale: summary.locale,
+    entries,
+    generatedEntries,
+    ...(batchGroups === undefined ? {} : { batchGroups }),
+  };
+}
+
 export function estimateForRun(input: EstimateForRunInput): RunEstimate {
   const config = input.config;
   return estimateRun({
@@ -365,11 +413,7 @@ export function estimateForRun(input: EstimateForRunInput): RunEstimate {
     ...(config.glossary !== undefined ? { glossary: config.glossary } : {}),
     ...(config.tone !== undefined ? { tone: config.tone } : {}),
     ...(config.rates !== undefined ? { rates: config.rates } : {}),
-    locales: input.summaries.map((summary) => ({
-      locale: summary.locale,
-      entries: entriesFor(input.source, sentKeys(summary)),
-      generatedEntries: generatedEntriesFor(input, summary),
-    })),
+    locales: input.summaries.map((summary) => localeEstimateInput(input, summary)),
   });
 }
 

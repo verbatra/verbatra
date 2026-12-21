@@ -289,6 +289,7 @@ export {
   type LocaleGitDiffChange,
   type LocaleGitDiffDeps,
   type LocaleGitDiffEntry,
+  type LocaleGitDiffFile,
   type LocaleGitDiffInput,
   type LocaleGitDiffResult,
   type LocaleGitDiffState,
@@ -372,6 +373,7 @@ export {
 } from "./flow/key-value.js";
 export type {
   MisplacedKeyReport,
+  OrphanFilesReport,
   StrayCopyReport,
 } from "./flow/layout-report.js";
 export type { LimitsFileNotice } from "./flow/limits-notice.js";
