@@ -1467,7 +1467,7 @@ SOFTWARE.
 - picocolors@1.1.1
   - Copyright (c) 2021-2024 Oleksii Raspopov, Kostiantyn Denysov, Anton Verinov
   - License text: text-22
-- semver@7.8.5
+- semver@7.8.6
   - Copyright (c) Isaac Z. Schlueter and Contributors
   - License text: text-26
 - yaml@2.9.1

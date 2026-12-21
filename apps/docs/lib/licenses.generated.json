@@ -2658,7 +2658,7 @@
         },
         {
           "name": "semver",
-          "version": "7.8.5",
+          "version": "7.8.6",
           "copyright": ["Copyright (c) Isaac Z. Schlueter and Contributors"],
           "author": "GitHub Inc.",
           "textId": "text-26",

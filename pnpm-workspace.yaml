@@ -93,11 +93,32 @@ overrides:
   # GHSA-mrhx-c7xc-m3w5 (high): zod vulnerable <4.6.6. Lifts the 4.6.5 copy @modelcontextprotocol/server
   # pulls through fumadocs-core (apps/docs, private). The <5 ceiling keeps it on the v4 line.
   zod@<4.6.6: ">=4.6.7 <5"
+  # GHSA-rfgr-cjwv-66j6 (moderate): node-semver ReDoS in range parsing. Vulnerable >=7.0.0 <7.8.6; lifts the
+  # 7.8.5 copy sharp pulls through next (apps/docs only, private), bounded to the v7 line so the 5.x and 6.x
+  # copies other tools declare are untouched.
+  "semver@>=7.0.0 <7.8.6": ">=7.8.6 <8"
+  # GHSA-2756-j7rr-9464 (high): unzipper Zip Slip arbitrary file write through a sibling-prefix path
+  # validation bypass. Vulnerable <=0.12.4; lifts the 0.10.14 copy exceljs pulls on the published
+  # sdk/exchange path. exceljs declares unzipper ^0.10.11 and uses only unzip.Parse in its streaming
+  # WorkbookReader (lib/stream/xlsx/workbook-reader.js), an API unchanged in 0.12, and the 0.12 line
+  # drops fstream, rimraf and the glob@7 copy behind them. The <0.13 ceiling keeps it on the 0.12 line.
+  unzipper@<0.12.5: ">=0.12.5 <0.13"
   # GHSA-j3f2-48v5-ccww: protobufjs DoS via an infinite loop parsing a crafted descriptor.
-  # Vulnerable >=7.5.0 <=7.6.4; lifts the 7.6.4 copy @google/genai pulls on the published sdk path.
-  # The <8 ceiling is required: @google/genai declares protobufjs ^7.5.4, so an unbounded ">=7.6.5"
+  # Vulnerable >=7.5.0 <=7.6.4. GHSA-85hq-9rm8-3w8q (malformed input decoded across field and message
+  # boundaries) and GHSA-vr58-973w-rrxh (unbounded recursion in Any.fromObject) extend the vulnerable
+  # range to <=7.6.5 and so make the 7.6.5 floor this override used to set vulnerable in its own
+  # right. Lifts the copy @google/genai pulls on the published sdk path.
+  # The <8 ceiling is required: @google/genai declares protobufjs ^7.5.4, so an unbounded ">=7.6.6"
   # would resolve the 8.x major (8.7.1) and break it.
-  protobufjs@<7.6.5: ">=7.6.5 <8"
+  protobufjs@<7.6.6: ">=7.6.6 <8"
+  # GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh (high) and GHSA-w3gc-668g-rf8f (high): cross-spawn
+  # command and argument injection on Windows. Vulnerable >=7.0.0 <7.1.1; lifts the 7.0.6 copy
+  # @modelcontextprotocol/client pulls (mcp devDependency), bounded to the v7 line it declares.
+  cross-spawn@<7.1.1: ">=7.1.1 <8"
+  # GHSA-37g9-w4hg-h9qr (high): ws memory exhaustion DoS via unbounded automatic pong responses.
+  # Vulnerable >=8.0.0 <8.23.0; lifts the 8.21.0 copy @google/genai and openai pull on the published
+  # sdk path, bounded to the v8 line they declare.
+  ws@<8.23.0: ">=8.23.0 <9"
   # GHSA-52cp-r559-cp3m (high): quadratic-complexity DoS in js-yaml merge-key handling on the v4 line,
   # vulnerable >=4.0.0 <4.3.0. GHSA-5p4m-2wfm-xmqj / CVE-2026-59870 (high): quadratic CPU consumption
   # in !!omap resolution, which extends the vulnerable range to >=4.0.0 <4.3.1 and so makes the 4.3.0
@@ -183,14 +204,21 @@ overrides:
   "@modelcontextprotocol/sdk@<1.32.0": ">=1.32.0 <2"
 
 # GHSA-g3hv-75wg-m249: globparts amplification DoS in minimatch, patched only in 11.x. Reached through
-# exceljs 4.4.0 (latest) > archiver 5 / archiver-utils > glob@7 > minimatch 3, readdir-glob > minimatch 5,
-# and unzipper > fstream > rimraf > glob. No override: glob@7 needs minimatch 3 internals and breaks on 11
-# (TypeError in glob/sync.js). Unreachable: exceljs loads archiver and unzipper only in its streaming
-# WorkbookWriter and WorkbookReader, which packages/exchange never uses, and no attacker-controlled glob
-# pattern reaches minimatch. Remove once an exceljs release above 4.4.0 drops archiver 5 and unzipper 0.10.
+# exceljs 4.4.0 (latest) > archiver 5 / archiver-utils > glob@7 > minimatch 3, readdir-glob > minimatch 5.
+# No override: glob@7 needs minimatch 3 internals and breaks on 11
+# (TypeError in glob/sync.js). Unreachable: exceljs loads archiver only in its streaming
+# WorkbookWriter, which packages/exchange never uses, and no attacker-controlled glob
+# pattern reaches minimatch. Remove once an exceljs release above 4.4.0 drops archiver 5.
+# GHSA-c6wh-w8c3-cv3g: glob ignores an absolute `ignore` pattern when the root/cwd path contains braces,
+# patched only in 14.0.6. Reached through exceljs 4.4.0 (latest) > archiver 5 > archiver-utils 2 and 3 >
+# glob@7 and zip-stream > archiver-utils. No override: a cross-major lift to glob 14 breaks glob@7 callers.
+# Unreachable: the only glob call is the file.glob helper in archiver-utils/file.js, which archiver 5.3.2
+# never calls (its own glob uses readdir-glob), and exceljs only calls zip.append and zip.file. Remove once
+# an exceljs release above 4.4.0 drops archiver 5.
 auditConfig:
   ignoreGhsas:
     - GHSA-g3hv-75wg-m249
+    - GHSA-c6wh-w8c3-cv3g
 
 allowBuilds:
   '@google/genai': false
