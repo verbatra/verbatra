@@ -641,6 +641,10 @@ export {
 } from "./json-schema/documents.js";
 export { formatPatterns } from "./locale-path/format-patterns.js";
 export {
+  type ProjectedFilePatterns,
+  projectFilePatterns,
+} from "./locale-path/project-file-patterns.js";
+export {
   createLocalePathResolver,
   type LocalePathOwner,
   type LocalePathResolver,

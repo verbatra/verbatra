@@ -395,4 +395,26 @@ describe("SettingsPanel", () => {
     expect(detailValue(view, "File pattern")).toBe("apps/web/locales/{locale}.json");
     expect(view.all("dd wbr")).toHaveLength(3);
   });
+
+  it("lists every pattern, each breaking after slashes, when the config has several", async () => {
+    stubSettings({
+      ...SNAPSHOT,
+      files: { pattern: "app/{locale}.json", patterns: ["app/{locale}.json", "lib/{locale}.json"] },
+    });
+
+    const view = await renderAsync(<SettingsPanel />);
+
+    expect(detailValue(view, "File pattern")).toBeNull();
+    expect(detailValue(view, "File patterns")).toBe("app/{locale}.jsonlib/{locale}.json");
+    expect(view.all("dd li").map((item) => item.textContent)).toEqual([
+      "app/{locale}.json",
+      "lib/{locale}.json",
+    ]);
+    expect(view.all("dd li wbr")).toHaveLength(2);
+    expect(view.all("dd li").every((item) => item.className.includes("-indent-4"))).toBe(true);
+    expect(view.get("dd ul").className).toContain("space-y-2");
+    expect(view.all("dd li span").every((span) => span.className.includes("wrap-anywhere"))).toBe(
+      true,
+    );
+  });
 });
