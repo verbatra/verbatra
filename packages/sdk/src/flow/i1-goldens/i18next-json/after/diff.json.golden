@@ -1,0 +1,27 @@
+{
+  "hasPendingChanges": false,
+  "locales": [
+    {
+      "locale": "de",
+      "missing": [],
+      "changed": [],
+      "orphaned": [
+        "legacy"
+      ],
+      "emptySource": [],
+      "hasPendingChanges": false,
+      "changedOrigins": {},
+      "protected": []
+    },
+    {
+      "locale": "fr",
+      "missing": [],
+      "changed": [],
+      "orphaned": [],
+      "emptySource": [],
+      "hasPendingChanges": false,
+      "changedOrigins": {},
+      "protected": []
+    }
+  ]
+}

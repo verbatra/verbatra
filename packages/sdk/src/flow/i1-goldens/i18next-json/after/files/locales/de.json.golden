@@ -1,0 +1,11 @@
+{
+  "farewell": "Tschuess",
+  "legacy": "Alt",
+  "greeting": "[de] Hello {{name}}",
+  "nested": {
+    "title": "[de] Title",
+    "body": "[de] Read <b>this</b> now"
+  },
+  "items_one": "[de] {{count}} item",
+  "items_other": "[de] {{count}} items"
+}

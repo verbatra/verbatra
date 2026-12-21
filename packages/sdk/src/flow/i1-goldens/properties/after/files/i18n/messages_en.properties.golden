@@ -1,0 +1,4 @@
+greeting=Hello {0}
+farewell=Goodbye
+menu.title=Title
+menu.body=Read this now

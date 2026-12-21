@@ -1,0 +1,13 @@
+{
+  "path": "<ROOT>/verbatra-types.d.ts",
+  "sourcePath": "i18n/messages_en.properties",
+  "keys": 4,
+  "withArguments": 1,
+  "unresolved": [],
+  "excluded": [],
+  "plural": [],
+  "written": true,
+  "stale": true,
+  "missing": true,
+  "check": false
+}

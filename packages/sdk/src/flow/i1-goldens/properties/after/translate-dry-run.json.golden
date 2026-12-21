@@ -1,0 +1,71 @@
+{
+  "dryRun": true,
+  "locales": [
+    {
+      "locale": "de",
+      "status": "succeeded",
+      "translated": [],
+      "unchanged": [
+        "farewell",
+        "greeting",
+        "menu.body",
+        "menu.title"
+      ],
+      "orphaned": [
+        "legacy"
+      ],
+      "pruned": [],
+      "invalidIcuSource": [],
+      "emptySource": [],
+      "cacheHits": [],
+      "fuzzyHits": [],
+      "integrityMismatches": [],
+      "integrityRefusals": [],
+      "providerFailures": [],
+      "budgetWithheld": [],
+      "sensitiveWithheld": [],
+      "generated": [],
+      "notices": [],
+      "needsReview": [],
+      "unfilled": [],
+      "protected": [],
+      "malformedRows": [],
+      "duplicateKeys": []
+    },
+    {
+      "locale": "fr",
+      "status": "succeeded",
+      "translated": [],
+      "unchanged": [
+        "farewell",
+        "greeting",
+        "menu.body",
+        "menu.title"
+      ],
+      "orphaned": [],
+      "pruned": [],
+      "invalidIcuSource": [],
+      "emptySource": [],
+      "cacheHits": [],
+      "fuzzyHits": [],
+      "integrityMismatches": [],
+      "integrityRefusals": [],
+      "providerFailures": [],
+      "budgetWithheld": [],
+      "sensitiveWithheld": [],
+      "generated": [],
+      "notices": [],
+      "needsReview": [],
+      "unfilled": [],
+      "protected": [],
+      "malformedRows": [],
+      "duplicateKeys": []
+    }
+  ],
+  "succeeded": [
+    "de",
+    "fr"
+  ],
+  "partial": [],
+  "failed": []
+}

@@ -1,0 +1,36 @@
+{
+  "hasPendingChanges": true,
+  "locales": [
+    {
+      "locale": "de",
+      "missing": [
+        "greeting",
+        "menu.body",
+        "menu.title"
+      ],
+      "changed": [],
+      "orphaned": [
+        "legacy"
+      ],
+      "emptySource": [],
+      "hasPendingChanges": true,
+      "changedOrigins": {},
+      "protected": []
+    },
+    {
+      "locale": "fr",
+      "missing": [
+        "farewell",
+        "greeting",
+        "menu.body",
+        "menu.title"
+      ],
+      "changed": [],
+      "orphaned": [],
+      "emptySource": [],
+      "hasPendingChanges": true,
+      "changedOrigins": {},
+      "protected": []
+    }
+  ]
+}
