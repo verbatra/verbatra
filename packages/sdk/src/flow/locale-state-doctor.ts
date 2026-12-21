@@ -1,3 +1,4 @@
+import type { LocaleResource } from "@verbatra/core";
 import type { FormatAdapter } from "@verbatra/format-adapters";
 import {
   CACHE_FILE_NAME,
@@ -8,9 +9,10 @@ import {
 import type { VerbatraConfig } from "../config/schema.js";
 import { errorMessage } from "../errors.js";
 import type { SdkFs } from "../fs.js";
-import { createLocalePathResolver } from "../locale-path/resolver.js";
+import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import { foreignLockKeys, heldKeysOf } from "../lock/foreign-lock-keys.js";
 import {
+  baselineFor,
   LOCK_FILE_NAME,
   lockFilePath,
   lockLocalesWithState,
@@ -22,9 +24,9 @@ import {
   provenanceLocalesWithState,
   readProvenanceFile,
 } from "../lock/provenance-file.js";
-import { readTarget } from "./diff-locales.js";
 import { type DoctorFinding, passFinding, warnFinding } from "./doctor-finding.js";
 import { type LocaleStateFile, planLocaleMoves, respellingsOf } from "./locale-carry-over.js";
+import { readTargetResource } from "./read-target.js";
 import { readSourceResource } from "./source.js";
 
 async function stateLocalesByFile(
@@ -83,6 +85,35 @@ const REMEDY =
   "Remove the state of a locale you no longer translate, or respell the configured locale to " +
   "match it.";
 
+type LockFile = Awaited<ReturnType<typeof readLockFile>>;
+
+interface ForeignCountContext {
+  readonly resolver: LocalePathResolver;
+  readonly config: VerbatraConfig;
+  readonly adapter: FormatAdapter;
+  readonly fs: SdkFs;
+}
+
+async function foreignCountFor(
+  locale: string,
+  lock: LockFile,
+  source: LocaleResource,
+  context: ForeignCountContext,
+): Promise<number> {
+  try {
+    const target = await readTargetResource({
+      resolver: context.resolver,
+      format: context.config.format,
+      locale,
+      adapter: context.adapter,
+      fs: context.fs,
+    });
+    return foreignLockKeys(baselineFor(lock, locale), heldKeysOf(source, target)).length;
+  } catch {
+    return 0;
+  }
+}
+
 async function foreignLockLine(
   config: VerbatraConfig,
   cwd: string,
@@ -92,31 +123,35 @@ async function foreignLockLine(
   if (adapter === undefined) {
     return undefined;
   }
+  let lock: LockFile;
+  let source: LocaleResource;
+  let resolver: LocalePathResolver;
   try {
-    const lock = await readLockFile(lockFilePath(cwd), fs);
-    const resolver = createLocalePathResolver(cwd, config);
-    const { resource: source } = await readSourceResource(config, resolver, fs, adapter);
-    const counts: string[] = [];
-    for (const locale of config.targetLocales) {
-      const target = await readTarget(cwd, config, adapter, fs, locale);
-      const foreign = foreignLockKeys(
-        new Map(Object.entries(lock.locales[locale] ?? {})),
-        heldKeysOf(source, target),
-      );
-      if (foreign.length > 0) {
-        counts.push(`"${locale}" ${foreign.length}`);
-      }
-    }
-    return counts.length === 0
-      ? undefined
-      : `${LOCK_FILE_NAME} holds entries for keys in neither ` +
-          `the source file nor the locale's file: ${counts.join(", ")}. The next translate or import ` +
-          "run removes them, along with their provenance records. They were deleted from both files, " +
-          "or belong to another config in this directory; if so, give each config its own project " +
-          "root with --cwd so they stop sharing the file.";
+    resolver = createLocalePathResolver(cwd, config);
+    lock = await readLockFile(lockFilePath(cwd), fs);
+    source = (await readSourceResource(config, resolver, fs, adapter)).resource;
   } catch {
     return undefined;
   }
+  const counts: string[] = [];
+  for (const locale of config.targetLocales) {
+    const count = await foreignCountFor(locale, lock, source, {
+      resolver,
+      config,
+      adapter,
+      fs,
+    });
+    if (count > 0) {
+      counts.push(`"${locale}" ${count}`);
+    }
+  }
+  return counts.length === 0
+    ? undefined
+    : `${LOCK_FILE_NAME} holds entries for keys in neither ` +
+        `the source file nor the locale's file: ${counts.join(", ")}. The next translate or import ` +
+        "run removes them, along with their provenance records. They were deleted from both files, " +
+        "or belong to another config in this directory; if so, give each config its own project " +
+        "root with --cwd so they stop sharing the file.";
 }
 
 export async function describeLocaleState(
