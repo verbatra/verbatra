@@ -252,13 +252,6 @@ samp {
   --leading-heading: 1.3;
 }
 
-:root:is(:lang(zh-CN), :lang(ja)) :is(:lang(zh-CN), :lang(ja)),
-:root:is(:lang(zh-CN), :lang(ja)) :is(:lang(zh-CN), :lang(ja))::before,
-:root:is(:lang(zh-CN), :lang(ja)) :is(:lang(zh-CN), :lang(ja))::after {
-  letter-spacing: normal !important;
-  text-transform: none !important;
-}
-
 :root:is(:lang(zh-CN), :lang(ja))
   :is(em, i, cite, .vk-deck-empty, .vk-lock-line[data-kind="gap"]):is(:lang(zh-CN), :lang(ja)) {
   font-style: normal;
@@ -304,10 +297,6 @@ samp {
   :root:is(:lang(zh-CN), :lang(ja)) .vk-faq-question:is(:lang(zh-CN), :lang(ja)) {
     font-size: 1.0625rem;
   }
-}
-
-:root:is(:lang(zh-CN), :lang(ja)) .vk-pill-new:is(:lang(zh-CN), :lang(ja)) {
-  font-size: 0.71875rem;
 }
 
 :root:is(:lang(zh-CN), :lang(ja)) :is(p, li, dd):not(.vk-lead):is(:lang(zh-CN), :lang(ja)) {
@@ -472,6 +461,15 @@ html.light {
   display: grid;
   gap: var(--head-gap);
   align-content: start;
+}
+
+.vk-eyebrow {
+  margin: 0 0 1.25rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .vk-section-aside-side > .vk-eyebrow {
@@ -690,6 +688,10 @@ html.light {
   visibility: hidden;
 }
 
+html:has(.vk-home) {
+  scroll-padding-block-start: var(--vk-landing-offset);
+}
+
 html:has(.vk-scroll-top-sentinel[data-active]) {
   scroll-padding-bottom: var(--fab-clearance);
 }
@@ -789,6 +791,12 @@ html:has(.vk-scroll-top-sentinel[data-active]) .vk-footer {
   text-underline-offset: 4px;
 }
 
+.vk-footer-link,
+.vk-locale-link,
+.vk-footer-profile {
+  line-height: 1.35;
+}
+
 .vk-footer-profile:hover,
 .vk-footer-link:hover,
 .vk-locale-link:hover {
@@ -826,12 +834,6 @@ html:has(.vk-scroll-top-sentinel[data-active]) .vk-footer {
 .vk-footer-group ul {
   display: grid;
   gap: 0.5rem var(--grid-gap);
-}
-
-.vk-footer-link,
-.vk-locale-link,
-.vk-footer-profile {
-  line-height: 1.35;
 }
 
 :is(.vk-footer-link, .vk-locale-link, .vk-footer-profile):focus-visible {
@@ -1155,10 +1157,6 @@ html.light .vk-theme-icon-light {
   border-inline-end: 1px solid var(--border-default);
 }
 
-:is(#nd-sidebar, #nd-sidebar-mobile) div:has(> div > div[data-state] > :is(button, a) > .vk-label) {
-  padding: 1.25rem 1rem 3rem 1.5rem;
-}
-
 :is(#nd-sidebar, #nd-sidebar-mobile) :has(> .vk-sidebar-tabs) {
   padding-inline: 1.5rem 1rem;
 }
@@ -1176,17 +1174,17 @@ html.light .vk-theme-icon-light {
   transition: color var(--duration-fast) var(--ease-standard);
 }
 
+:is(#nd-sidebar, #nd-sidebar-mobile) a[data-active]:hover {
+  background: transparent;
+  color: var(--text-strong);
+}
+
 :is(#nd-sidebar, #nd-sidebar-mobile)
   div[data-state]:has(> :is(button, a) > .vk-label)
   > div[data-state]
   a[data-active] {
   /* biome-ignore lint/complexity/noImportantStyles: Fumadocs sets the per-depth start padding as an inline style, which only an important declaration outranks, so every rail item starts at one offset. */
   padding-inline-start: 1rem !important;
-}
-
-:is(#nd-sidebar, #nd-sidebar-mobile) a[data-active]:hover {
-  background: transparent;
-  color: var(--text-strong);
 }
 
 :is(#nd-sidebar, #nd-sidebar-mobile) a[data-active="true"] {
@@ -1221,11 +1219,6 @@ html.light .vk-theme-icon-light {
   inset-inline-start: 0;
 }
 
-:is(#nd-sidebar, #nd-sidebar-mobile) p:has(> .vk-label) {
-  /* biome-ignore lint/complexity/noImportantStyles: Fumadocs sets the per-depth start padding as an inline style, which only an important declaration outranks, so a top-level separator starts at the one left edge. */
-  padding-inline-start: 0 !important;
-}
-
 :is(#nd-sidebar, #nd-sidebar-mobile) :is(button, a):has(> .vk-label) {
   min-height: 1.5rem;
   margin-bottom: 0.625rem;
@@ -1258,12 +1251,6 @@ html.light .vk-theme-icon-light {
 :is(#nd-sidebar, #nd-sidebar-mobile, #nd-toc, [data-toc-popover-content])
   :is(a, button):focus-visible {
   outline-offset: -2px;
-}
-
-:is(#nd-sidebar, #nd-sidebar-mobile) p:has(> .vk-sidebar-group) {
-  margin: 0.75rem 0 0.125rem;
-  /* biome-ignore lint/complexity/noImportantStyles: Fumadocs sets the per-depth start padding as an inline style, which only an important declaration outranks, so a subgroup label lines up with the rail items. */
-  padding-inline-start: 1rem !important;
 }
 
 :where(.prose) :has(> .vk-link-card) {
@@ -1924,6 +1911,10 @@ body > [data-radix-popper-content-wrapper] > * {
   display: none;
 }
 
+:root:is(:lang(zh-CN), :lang(ja)) .vk-pill-new:is(:lang(zh-CN), :lang(ja)) {
+  font-size: 0.71875rem;
+}
+
 .vk-available-from {
   max-width: 100%;
   vertical-align: 0.1em;
@@ -2253,6 +2244,10 @@ body > [data-radix-popper-content-wrapper] > * {
   border-top: 1px solid var(--border-default);
 }
 
+[data-toc-popover-content] a {
+  overflow-wrap: normal;
+}
+
 .vk-docs-footer > a {
   display: grid;
   gap: 0.125rem;
@@ -2263,6 +2258,10 @@ body > [data-radix-popper-content-wrapper] > * {
 
 .vk-docs-footer > a:focus-visible {
   border-radius: var(--radius-sm);
+}
+
+#nd-toc a {
+  overflow-wrap: normal;
 }
 
 .vk-docs-footer-title {
@@ -2379,6 +2378,7 @@ figure.shiki {
   box-shadow: none;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: a code block figure child is never a type-table row, so the earlier type-table rule cannot target it. */
 figure.shiki > div:has(> figcaption) {
   height: auto;
   min-height: 2.5rem;
@@ -2435,6 +2435,7 @@ figure.shiki > pre {
   background: transparent;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: this figure has no figcaption, so the earlier rule for a figure child under a figcaption cannot target the same div. */
 figure.shiki:not(:has(figcaption)) > div:has(> button) {
   background: var(--v-void);
 }
@@ -2581,10 +2582,6 @@ figure.shiki:not(:has(figcaption)):has(code > .line:only-of-type) > [role="regio
   }
 }
 
-html:has(.vk-home) {
-  scroll-padding-block-start: var(--vk-landing-offset);
-}
-
 .vk-home section[id]:is(.vk-rhythm-lg, .vk-rhythm-md, .vk-rhythm-sm) {
   margin-block-start: 0;
   padding-block-start: var(--section-rhythm);
@@ -2616,6 +2613,11 @@ html:has(.vk-home) {
   min-height: var(--cta-height);
 }
 
+.vk-prompt-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .vk-prompt[data-status="copied"] .vk-prompt-trigger {
   color: var(--accent);
 }
@@ -2623,11 +2625,6 @@ html:has(.vk-home) {
 .vk-prompt[data-status="failed"] .vk-prompt-trigger {
   border-color: var(--border-danger);
   color: var(--text-danger);
-}
-
-.vk-prompt-trigger:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .vk-prompt-pop {
@@ -3278,14 +3275,6 @@ html:has(.vk-home) {
   color: var(--accent-fill-fg);
 }
 
-[data-toc-popover-content] a {
-  overflow-wrap: normal;
-}
-
-#nd-toc a {
-  overflow-wrap: normal;
-}
-
 .vk-banner {
   position: relative;
   isolation: isolate;
@@ -3881,15 +3870,6 @@ html:has(.vk-home) {
   }
 }
 
-.vk-eyebrow {
-  margin: 0 0 1.25rem;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
 .vk-eyebrow::before {
   content: "{ " / "";
 }
@@ -4063,12 +4043,12 @@ html:has(.vk-home) {
   color: var(--text-muted);
 }
 
-.vk-deck-sheet tbody tr:last-child td {
-  border-bottom: 0;
-}
-
 .vk-deck-sheet td:first-child {
   color: var(--text-strong);
+}
+
+.vk-deck-sheet tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .vk-deck-empty {
@@ -4308,6 +4288,21 @@ html.light .vk-deck-shot-light {
 :is(#nd-sidebar, #nd-sidebar-mobile) :is(button, a):has(> .vk-label) > svg {
   margin-inline-start: auto;
   color: var(--text-faint);
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) div:has(> div > div[data-state] > :is(button, a) > .vk-label) {
+  padding: 1.25rem 1rem 3rem 1.5rem;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) p:has(> .vk-label) {
+  /* biome-ignore lint/complexity/noImportantStyles: Fumadocs sets the per-depth start padding as an inline style, which only an important declaration outranks, so a top-level separator starts at the one left edge. */
+  padding-inline-start: 0 !important;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) p:has(> .vk-sidebar-group) {
+  margin: 0.75rem 0 0.125rem;
+  /* biome-ignore lint/complexity/noImportantStyles: Fumadocs sets the per-depth start padding as an inline style, which only an important declaration outranks, so a subgroup label lines up with the rail items. */
+  padding-inline-start: 1rem !important;
 }
 
 .vk-lock-stage {
@@ -4577,22 +4572,12 @@ html.light .vk-deck-shot-light {
 
   .vk-lock-stage .vk-lock-frame {
     grid-area: 1 / 1;
+    position: relative;
     opacity: 0;
     visibility: hidden;
     transition:
       opacity var(--duration-base) var(--ease-standard),
       visibility 0s linear var(--duration-base);
-  }
-
-  .vk-lock-stage .vk-lock-frame[data-active],
-  .vk-lock-stage:not([data-mode]) .vk-lock-frame:first-child {
-    opacity: 1;
-    visibility: visible;
-    transition: opacity var(--duration-base) var(--ease-standard);
-  }
-
-  .vk-lock-stage .vk-lock-frame {
-    position: relative;
   }
 
   .vk-lock-stage .vk-lock-caption {
@@ -4623,6 +4608,13 @@ html.light .vk-deck-shot-light {
 
   .vk-lock-stage:not([data-mode]) .vk-lock-frame {
     animation: vk-lock-unstage-frame 1ms linear 10s forwards;
+  }
+
+  .vk-lock-stage .vk-lock-frame[data-active],
+  .vk-lock-stage:not([data-mode]) .vk-lock-frame:first-child {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--duration-base) var(--ease-standard);
   }
 
   .vk-lock-stage:not([data-mode]) .vk-lock-caption {
@@ -5886,4 +5878,13 @@ article.vk-hl-pane:is(:hover, :focus-within) > .vk-hl-glow {
       }
     }
   }
+}
+
+:root:is(:lang(zh-CN), :lang(ja)) :is(:lang(zh-CN), :lang(ja)),
+:root:is(:lang(zh-CN), :lang(ja)) :is(:lang(zh-CN), :lang(ja))::before,
+:root:is(:lang(zh-CN), :lang(ja)) :is(:lang(zh-CN), :lang(ja))::after {
+  /* biome-ignore lint/complexity/noImportantStyles: component rules and utilities set letter-spacing and text-transform at higher specificity, and Chinese and Japanese text has neither tracking nor case, so only an important declaration wins everywhere. */
+  letter-spacing: normal !important;
+  /* biome-ignore lint/complexity/noImportantStyles: component rules and utilities set letter-spacing and text-transform at higher specificity, and Chinese and Japanese text has neither tracking nor case, so only an important declaration wins everywhere. */
+  text-transform: none !important;
 }

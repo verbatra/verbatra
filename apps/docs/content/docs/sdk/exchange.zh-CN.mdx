@@ -77,6 +77,8 @@ function createLocalePathResolver(
 
 <SdkTypeTable name="LocalePathOwner" />
 
+当 `files.pattern` 是列表时，`pathsFor(locale)` 按配置顺序为每个模式返回一个绝对路径（只有一个模式时是一个路径，等于 `pathFor`），`ownerOf(path)` 对本项目拥有的路径返回 `{ locale, pattern }`，否则返回 `undefined`。此时 `pathFor` 会抛出 `LOCALE_LAYOUT_INVALID`，因为一个语言环境没有单一路径。
+
 ### formatPatterns
 
 <AvailableFrom version="0.15.0" />

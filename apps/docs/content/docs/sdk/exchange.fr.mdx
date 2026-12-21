@@ -86,6 +86,8 @@ correcte, lèvent `LOCALE_LAYOUT_INVALID`, et deux locales qui résolvent vers l
 
 <SdkTypeTable name="LocalePathOwner" />
 
+Avec une liste dans `files.pattern`, `pathsFor(locale)` renvoie un chemin absolu par motif dans l'ordre de la config (avec un seul motif, un chemin, égal à `pathFor`), et `ownerOf(path)` renvoie `{ locale, pattern }` pour un chemin que le projet possède, ou `undefined`. `pathFor` lève alors `LOCALE_LAYOUT_INVALID`, car une locale n'a pas de chemin unique.
+
 ### formatPatterns
 
 <AvailableFrom version="0.15.0" />

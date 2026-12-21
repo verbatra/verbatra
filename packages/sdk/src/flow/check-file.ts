@@ -16,7 +16,6 @@ import { formatPatterns } from "../locale-path/format-patterns.js";
 import {
   type LayoutContext,
   readSourceLayout,
-  readTargetLayout,
   type SourceLayout,
   type SourcePatternRead,
 } from "../locale-path/layout-index.js";
@@ -24,7 +23,7 @@ import { createLocalePathResolver, type LocalePathResolver } from "../locale-pat
 import { isSharedCatalogueFormat } from "../locale-path/shared-catalogue-format.js";
 import { projectRelativeMessage } from "../project-relative.js";
 import { selectAdapter } from "../selection/select-adapter.js";
-import { layoutReportOf, type MisplacedKeyReport } from "./layout-report.js";
+import type { MisplacedKeyReport } from "./layout-report.js";
 import { type LimitsFileNotice, limitsIgnoredNotice } from "./limits-notice.js";
 import { findIncompletePlurals, type IncompletePlural } from "./plural-completeness.js";
 import {
@@ -328,7 +327,7 @@ async function checkTargetFile(
   const qa = qaContextFor(context, own.invalidIcuKeys);
   const checked = checkAgainstSource(context, qa, own.resource, read.result.resource);
   const misplaced = isMultiPattern(context)
-    ? await misplacedIn(context, layoutContext, sourceLayout, locale)
+    ? await misplacedIn(context, sourceLayout, named, read.result.resource)
     : [];
   return summary(
     context,
@@ -338,17 +337,44 @@ async function checkTargetFile(
   );
 }
 
+async function keysHeldIn(
+  context: FileCheckContext,
+  locale: string,
+  path: string,
+): Promise<ReadonlySet<string>> {
+  try {
+    if (!(await context.fs.fileExists(path))) {
+      return new Set();
+    }
+    return new Set((await context.adapter.read(path, locale)).resource.entries.keys());
+  } catch {
+    return new Set();
+  }
+}
+
 async function misplacedIn(
   context: FileCheckContext,
-  layoutContext: LayoutContext,
-  source: SourceLayout,
-  locale: string,
+  layout: SourceLayout,
+  named: NamedFile,
+  target: LocaleResource,
 ): Promise<readonly MisplacedKeyReport[]> {
-  const target = await readTargetLayout({ ...layoutContext, source, locale });
+  const paths = context.resolver.pathsFor(named.locale);
+  const strayOwners = new Map<number, ReadonlySet<string>>();
+  const owned = [...target.entries.keys()].flatMap((key) => {
+    const owner = layout.ownerOfKey(key);
+    return owner !== undefined && owner !== named.patternIndex ? [{ key, owner }] : [];
+  });
+  for (const owner of new Set(owned.map((entry) => entry.owner))) {
+    strayOwners.set(owner, await keysHeldIn(context, named.locale, paths[owner] ?? ""));
+  }
   const here = displayPath(context.path, context.cwd);
-  return layoutReportOf(target, context.cwd).misplaced.filter((entry) =>
-    entry.foundIn.includes(here),
-  );
+  return owned
+    .filter(({ key, owner }) => strayOwners.get(owner)?.has(key) !== true)
+    .map(({ key, owner }) => ({
+      key,
+      expectedIn: displayPath(paths[owner] ?? "", context.cwd),
+      foundIn: [here],
+    }));
 }
 
 async function checkCatalogue(

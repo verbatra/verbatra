@@ -88,6 +88,8 @@ cannot be combined, or a locale the style has no correct spelling for, throws
 
 <SdkTypeTable name="LocalePathOwner" />
 
+With a list in `files.pattern`, `pathsFor(locale)` returns one absolute path per pattern in config order (one path for a single pattern, equal to `pathFor`), and `ownerOf(path)` returns `{ locale, pattern }` for a path the project owns, or `undefined`. `pathFor` then throws `LOCALE_LAYOUT_INVALID`, because a locale has no single path.
+
 ### formatPatterns
 
 <AvailableFrom version="0.15.0" />

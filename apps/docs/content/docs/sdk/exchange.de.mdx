@@ -91,6 +91,8 @@ werfen `LOCALE_PATH_COLLISION`.
 
 <SdkTypeTable name="LocalePathOwner" />
 
+Bei einer Liste in `files.pattern` gibt `pathsFor(locale)` einen absoluten Pfad pro Muster in Konfigurationsreihenfolge zurück (bei einem einzigen Muster einen Pfad, gleich `pathFor`), und `ownerOf(path)` liefert `{ locale, pattern }` für einen Pfad, den das Projekt besitzt, sonst `undefined`. `pathFor` wirft dann `LOCALE_LAYOUT_INVALID`, weil eine Locale keinen einzelnen Pfad hat.
+
 ### formatPatterns
 
 <AvailableFrom version="0.15.0" />
