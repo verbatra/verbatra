@@ -110,7 +110,7 @@ describe("a key that only some revisions give away", () => {
   it("scrubs the removed diff segment too, not only the stored value", async () => {
     const fx = await repoWith([
       { value: `${UUID} stays` },
-      { value: "api_key=" + UUID + " stays" },
+      { value: `api_key=${UUID} stays` },
       { value: "gone stays" },
     ]);
 
