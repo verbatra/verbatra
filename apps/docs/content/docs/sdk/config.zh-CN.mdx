@@ -369,7 +369,7 @@ const format = detection.format?.id;          // for example "yaml"
 const pattern = detection.layout?.pattern;    // for example "config/locales/{locale}.yml"
 ```
 
-结果包含 `format`（带 `from`：`input`、`files` 或 `dependencies`）、`layout`（`pattern`、`localeStyle`、`locales`、`sourceLocale`、`files`、`unqualifiedSourceFile`）、`ambiguities`（每项带 `subject`，取 `format` 或 `layout`，以及它的 `candidates`）、取值为 `high`、`medium`、`low` 或 `none` 的 `confidence`，以及 `reasons`，每个决定一句话。势均力敌的情况报告为歧义，绝不猜测。可选的 `format`、`pattern` 和 `sourceLocale` 输入会缩小搜索范围，`deps.fs` 和 `deps.adapterRegistry` 替换文件系统和适配器，因此第三方适配器的文件也能被检测到。缺失、不可读或格式错误的文件绝不会抛出错误，只会让报告变得单薄。`layout.unqualifiedSourceFile` 指出布局旁边一个文件，其中的字符串不属于任何语言环境名称，例如 `messages.properties` 或 gettext 的 `.pot` 模板；此时不确定源语言环境，因为源是从模式为它指定的文件中读取的。
+结果包含 `format`（带 `from`：`input`、`files` 或 `dependencies`）、`layout`（`pattern`、`localeStyle`、`locales`、`sourceLocale`、`files`、`unqualifiedSourceFile`）、`ambiguities`（每项带 `subject`，取 `format` 或 `layout`，以及它的 `candidates`）、取值为 `high`、`medium`、`low` 或 `none` 的 `confidence`，以及 `reasons`，每个决定一句话。势均力敌的情况报告为歧义，绝不猜测。 `layout.pattern` 始终是单个字符串。如果你把一个语言环境拆到多个文件中，可以在配置的 `files.pattern` 里列出它们，但只有 `i18next-json` 格式接受这种写法。可选的 `format`、`pattern` 和 `sourceLocale` 输入会缩小搜索范围，`deps.fs` 和 `deps.adapterRegistry` 替换文件系统和适配器，因此第三方适配器的文件也能被检测到。缺失、不可读或格式错误的文件绝不会抛出错误，只会让报告变得单薄。`layout.unqualifiedSourceFile` 指出布局旁边一个文件，其中的字符串不属于任何语言环境名称，例如 `messages.properties` 或 gettext 的 `.pot` 模板；此时不确定源语言环境，因为源是从模式为它指定的文件中读取的。
 
 ### isMachineTranslationEnabled
 

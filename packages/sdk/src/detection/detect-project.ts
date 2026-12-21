@@ -241,7 +241,7 @@ function chooseLayoutFor(files: readonly string[], context: ScanContext): Layout
   const choice = chooseLayout(buildLayoutGroups(files, sharedCataloguePredicate(context)));
   if (choice.kind === "ambiguous") {
     context.findings.note(
-      `Several file patterns fit equally well (${list(choice.candidates)}); verbatra reads one pattern per config.`,
+      `Several file patterns fit equally well (${list(choice.candidates)}); init proposes one pattern string, and only the i18next-json format accepts a list of patterns in files.pattern.`,
     );
     context.findings.ambiguous("layout", choice.candidates);
   } else if (choice.kind === "none") {
