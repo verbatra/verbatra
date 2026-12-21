@@ -129,6 +129,9 @@ beforeEach(async () => {
   await writeFile(join(projectDir, "locales", "de.json"), DE, "utf8");
   await writeFile(join(projectDir, ".verbatrarc.json"), JSON.stringify(CONFIG), "utf8");
   vi.stubEnv("ANTHROPIC_API_KEY", "i1-golden-key");
+  vi.stubEnv("ANTHROPIC_BASE_URL", undefined);
+  vi.stubEnv("VERBATRA_NETWORK_POLICY", undefined);
+  vi.stubEnv("VERBATRA_NETWORK_ALLOWED_HOSTS", undefined);
 });
 
 afterEach(async () => {

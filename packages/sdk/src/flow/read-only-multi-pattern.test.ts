@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createI18nextJsonAdapter } from "@verbatra/format-adapters";
 import { describe, expect, it } from "vitest";
@@ -216,6 +216,16 @@ describe("checkFile over several patterns", () => {
 
     const summary = await checkFile({ config: multiConfig(), cwd, file: ADMIN_DE });
 
+    expect(summary.locales[0]).not.toHaveProperty("misplaced");
+  });
+
+  it("still checks a file when a sibling target file is malformed", async () => {
+    const cwd = await project({ common: { alpha: "A", beta: "B" }, admin: { gamma: "G" } });
+    await writeFile(join(cwd, ADMIN_DE), "{ not json", "utf8");
+
+    const summary = await checkFile({ config: multiConfig(), cwd, file: COMMON_DE });
+
+    expect(summary.qa.errors).toBe(0);
     expect(summary.locales[0]).not.toHaveProperty("misplaced");
   });
 

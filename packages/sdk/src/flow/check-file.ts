@@ -16,7 +16,6 @@ import { formatPatterns } from "../locale-path/format-patterns.js";
 import {
   type LayoutContext,
   readSourceLayout,
-  readTargetLayout,
   type SourceLayout,
 } from "../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
@@ -325,7 +324,9 @@ async function checkTargetFile(
   const own = layout.patterns[named.patternIndex]?.read ?? layout.merged;
   const qa = qaContextFor(context, own.invalidIcuKeys);
   const checked = checkAgainstSource(context, qa, own.resource, read.result.resource);
-  const misplaced = isMultiPattern(context) ? await misplacedIn(context, layout, named) : [];
+  const misplaced = isMultiPattern(context)
+    ? await misplacedIn(context, layout, named, read.result.resource)
+    : [];
   return summary(
     context,
     "target",
@@ -334,22 +335,42 @@ async function checkTargetFile(
   );
 }
 
+async function keysHeldIn(
+  context: FileCheckContext,
+  locale: string,
+  path: string,
+): Promise<ReadonlySet<string>> {
+  try {
+    if (!(await context.fs.fileExists(path))) {
+      return new Set();
+    }
+    return new Set((await context.adapter.read(path, locale)).resource.entries.keys());
+  } catch {
+    return new Set();
+  }
+}
+
 async function misplacedIn(
   context: FileCheckContext,
   layout: SourceLayout,
   named: NamedFile,
+  target: LocaleResource,
 ): Promise<readonly MisplacedKeyReport[]> {
-  const target = await readTargetLayout({
-    ...layoutContextOf(context),
-    locale: named.locale,
-    source: layout,
+  const paths = context.resolver.pathsFor(named.locale);
+  const strayOwners = new Map<number, ReadonlySet<string>>();
+  const owned = [...target.entries.keys()].flatMap((key) => {
+    const owner = layout.ownerOfKey(key);
+    return owner !== undefined && owner !== named.patternIndex ? [{ key, owner }] : [];
   });
+  for (const owner of new Set(owned.map((entry) => entry.owner))) {
+    strayOwners.set(owner, await keysHeldIn(context, named.locale, paths[owner] ?? ""));
+  }
   const here = displayPath(context.path, context.cwd);
-  return target.findings.misplaced
-    .filter((misplaced) => misplaced.heldBy.includes(named.patternIndex))
-    .map((misplaced) => ({
-      key: misplaced.key,
-      expectedIn: displayPath(target.patterns[misplaced.ownerIndex]?.path ?? "", context.cwd),
+  return owned
+    .filter(({ key, owner }) => strayOwners.get(owner)?.has(key) !== true)
+    .map(({ key, owner }) => ({
+      key,
+      expectedIn: displayPath(paths[owner] ?? "", context.cwd),
       foundIn: [here],
     }));
 }
