@@ -639,8 +639,10 @@ export {
   renderOutputJsonSchema,
   SDK_JSON_SCHEMAS,
 } from "./json-schema/documents.js";
+export { formatPatterns } from "./locale-path/format-patterns.js";
 export {
   createLocalePathResolver,
+  type LocalePathOwner,
   type LocalePathResolver,
   type LocalePathResolverConfig,
 } from "./locale-path/resolver.js";

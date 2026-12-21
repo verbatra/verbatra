@@ -80,6 +80,20 @@ pattern et un style incompatibles, ou une locale pour laquelle le style n'a pas 
 correcte, lèvent `LOCALE_LAYOUT_INVALID`, et deux locales qui résolvent vers le même chemin lèvent
 `LOCALE_PATH_COLLISION`.
 
+Avec une liste dans `files.pattern`, `pathsFor(locale)` renvoie un chemin absolu par motif dans l'ordre de la config (avec un seul motif, un chemin, égal à `pathFor`), et `ownerOf(path)` renvoie `{ locale, pattern }` pour un chemin que le projet possède, ou `undefined`. `pathFor` lève alors `LOCALE_LAYOUT_INVALID`, car une locale n'a pas de chemin unique.
+
+### formatPatterns
+
+<AvailableFrom version="0.15.0" />
+
+Met en forme `files.pattern` pour un message : le motif lui-même quand une seule chaîne est configurée, ou les motifs joints par une virgule et une espace, dans l'ordre de la configuration, quand `files.pattern` est une liste. Utilise-le plutôt que d'interpoler `files.pattern`, qui affiche une liste sans l'espace.
+
+```ts title="Signature"
+function formatPatterns(pattern: string | readonly string[]): string;
+```
+
+**Renvoie :** `string`
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

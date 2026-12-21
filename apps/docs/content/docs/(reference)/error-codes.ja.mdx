@@ -71,6 +71,7 @@ verbatra が報告するすべての失敗には、安定したコードが付�
 | [`LIMITS_FILE_UNWRITABLE`](#limits_file_unwritable) | SDK | なし |
 | [`LOCALE_LAYOUT_INVALID`](#locale_layout_invalid) | SDK | `2` |
 | [`LOCALE_PATH_COLLISION`](#locale_path_collision) | SDK | `2` |
+| [`SOURCE_KEY_CONFLICT`](#source_key_conflict) | SDK | `2` |
 | [`CONCURRENCY_INVALID`](#concurrency_invalid) | SDK | なし |
 | [`CONCURRENCY_BUDGET_CONFLICT`](#concurrency_budget_conflict) | SDK | `2` |
 | [`MAX_TOKENS_INVALID`](#max_tokens_invalid) | SDK | なし |
@@ -493,6 +494,13 @@ CLI 自身がこれらのコードを報告します。同じ一覧は、`@verba
 
 - **発生元**：ロケールファイルを読み込むすべてのコマンド、Studio、MCP サーバー
 - **次の手順**：Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
+
+### SOURCE_KEY_CONFLICT
+
+複数の `files.pattern` エントリを列挙した設定で、同じソースキー、または複数形ファミリーの各形式が、2 つ以上のソースファイルに含まれています。メッセージにはキーと両方のファイルが示されます。 <AvailableFrom version="0.15.0" />
+
+- **発生元**：ロケールファイルを読み込むすべてのコマンド、Studio、MCP サーバー
+- **次の手順**：Keep each key, and each plural family, in exactly one source file, or move the files that share keys into separate configs.
 
 ### CONCURRENCY_INVALID
 

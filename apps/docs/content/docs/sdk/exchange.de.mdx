@@ -85,6 +85,20 @@ ein Style, die sich nicht kombinieren lassen, oder eine Locale, für die der Sty
 Schreibweise hat, werfen `LOCALE_LAYOUT_INVALID`; zwei Locales, die auf denselben Pfad auflösen,
 werfen `LOCALE_PATH_COLLISION`.
 
+Bei einer Liste in `files.pattern` gibt `pathsFor(locale)` einen absoluten Pfad pro Muster in Konfigurationsreihenfolge zurück (bei einem einzigen Muster einen Pfad, gleich `pathFor`), und `ownerOf(path)` liefert `{ locale, pattern }` für einen Pfad, den das Projekt besitzt, sonst `undefined`. `pathFor` wirft dann `LOCALE_LAYOUT_INVALID`, weil eine Locale keinen einzelnen Pfad hat.
+
+### formatPatterns
+
+<AvailableFrom version="0.15.0" />
+
+Gibt `files.pattern` für eine Meldung aus: das Muster selbst, wenn eine einzelne Zeichenkette konfiguriert ist, oder die Muster in Konfigurationsreihenfolge mit Komma und Leerzeichen verbunden, wenn `files.pattern` eine Liste ist. Nutze es, statt `files.pattern` direkt einzusetzen, denn eine Liste würde ohne Leerzeichen ausgegeben.
+
+```ts title="Signatur"
+function formatPatterns(pattern: string | readonly string[]): string;
+```
+
+**Rückgabe:** `string`
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

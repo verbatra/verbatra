@@ -345,7 +345,7 @@ const scaffoldingMetadata: {
 
 <AvailableFrom version="0.12.0" />
 
-根据项目的文件检测其语言文件的格式和布局，方式与 `verbatra init` 在写入配置之前相同。它不写入任何内容，也不调用提供商。它扫描目录（跳过隐藏目录、`node_modules` 和构建输出，深度和条目数有上限），找出已注册的适配器认领的文件，找到每个文件中拼写出语言环境的路径段，并保留覆盖语言环境最多的文件路径模式。格式取其适配器的 `canHandle` 在给定内容时认领每个匹配文件的那一个；对 JSON，所有 JSON 适配器都会认领，此时由 `package.json` 中唯一匹配的 i18n 库决定。
+根据项目的文件检测其语言文件的格式和布局。它不写入任何内容，也不调用提供商。它扫描目录（跳过隐藏目录、`node_modules` 和构建输出），找出已注册的适配器认领的文件，找到每个文件中拼写出语言环境的路径段，并保留覆盖语言环境最多的文件路径模式。格式取其适配器的 `canHandle` 在给定内容时认领每个匹配文件的那一个；对 JSON，所有 JSON 适配器都会认领，此时由 `package.json` 中唯一匹配的 i18n 库决定。
 
 ```ts title="签名"
 function detectProject(
@@ -369,7 +369,7 @@ const format = detection.format?.id;          // for example "yaml"
 const pattern = detection.layout?.pattern;    // for example "config/locales/{locale}.yml"
 ```
 
-结果包含 `format`（带 `from`：`input`、`files` 或 `dependencies`）、`layout`（`pattern`、`localeStyle`、`locales`、`sourceLocale`、`files`、`unqualifiedSourceFile`）、`ambiguities`（每项带 `subject`，取 `format` 或 `layout`，以及它的 `candidates`）、取值为 `high`、`medium`、`low` 或 `none` 的 `confidence`，以及 `reasons`，每个决定一句话。势均力敌的情况报告为歧义，绝不猜测。可选的 `format`、`pattern` 和 `sourceLocale` 输入会缩小搜索范围，`deps.fs` 和 `deps.adapterRegistry` 替换文件系统和适配器，因此第三方适配器的文件也能被检测到。缺失、不可读或格式错误的文件绝不会抛出错误，只会让报告变得单薄。`layout.unqualifiedSourceFile` 指出布局旁边一个文件，其中的字符串不属于任何语言环境名称，例如 `messages.properties` 或 gettext 的 `.pot` 模板；此时不确定源语言环境，因为源是从模式为它指定的文件中读取的。
+结果包含 `format`（带 `from`：`input`、`files` 或 `dependencies`）、`layout`（`pattern`、`localeStyle`、`locales`、`sourceLocale`、`files`、`unqualifiedSourceFile`）、`ambiguities`（每项带 `subject`，取 `format` 或 `layout`，以及它的 `candidates`）、取值为 `high`、`medium`、`low` 或 `none` 的 `confidence`，以及 `reasons`，每个决定一句话。势均力敌的情况报告为歧义，绝不猜测。`layout.pattern` 是单个字符串；对 `i18next-json`，`files.pattern` 还接受列表，每个文件组一个模式。可选的 `format`、`pattern` 和 `sourceLocale` 输入会缩小搜索范围，`deps.fs` 和 `deps.adapterRegistry` 替换文件系统和适配器，因此第三方适配器的文件也能被检测到。缺失、不可读或格式错误的文件绝不会抛出错误，只会让报告变得单薄。`layout.unqualifiedSourceFile` 指出布局旁边一个文件，其中的字符串不属于任何语言环境名称，例如 `messages.properties` 或 gettext 的 `.pot` 模板；此时不确定源语言环境，因为源是从模式为它指定的文件中读取的。
 
 ### isMachineTranslationEnabled
 

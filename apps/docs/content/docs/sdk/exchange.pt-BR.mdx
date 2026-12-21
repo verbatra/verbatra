@@ -71,6 +71,20 @@ function createLocalePathResolver(
 
 Toda verificação é feita quando o resolvedor é criado, antes de qualquer arquivo ser lido: um padrão e um estilo que não podem ser combinados, ou um locale para o qual o estilo não tem grafia correta, lançam `LOCALE_LAYOUT_INVALID`, e dois locales que resolvem para o mesmo caminho lançam `LOCALE_PATH_COLLISION`.
 
+Com uma lista em `files.pattern`, `pathsFor(locale)` retorna um caminho absoluto por padrão, na ordem da config (com um único padrão, um caminho, igual a `pathFor`), e `ownerOf(path)` retorna `{ locale, pattern }` para um caminho que o projeto possui, ou `undefined`. Nesse caso `pathFor` lança `LOCALE_LAYOUT_INVALID`, porque um locale não tem um único caminho.
+
+### formatPatterns
+
+<AvailableFrom version="0.15.0" />
+
+Formata `files.pattern` para uma mensagem: o próprio padrão quando uma única string está configurada, ou os padrões unidos por vírgula e espaço, na ordem da configuração, quando `files.pattern` é uma lista. Use-o em vez de interpolar `files.pattern`, que imprime uma lista sem o espaço.
+
+```ts title="Assinatura"
+function formatPatterns(pattern: string | readonly string[]): string;
+```
+
+**Retorna:** `string`
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

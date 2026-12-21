@@ -62,7 +62,7 @@ export { icuStructureChanges } from "./icu/structure.js";
 export { createIniAdapter } from "./ini/ini-adapter.js";
 export type { DeriveEntry, KeyMode } from "./json/flatten.js";
 export type { JsonLeaf, JsonRecord, JsonTree } from "./json/json-tree.js";
-export { decodePathKey } from "./json/key-encoding.js";
+export { decodeKeyToSegments, decodePathKey } from "./json/key-encoding.js";
 export type { OrderedRecord, OrderedValue } from "./json/ordered-json.js";
 export {
   type BuildWriteTree,

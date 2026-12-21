@@ -5,6 +5,7 @@ import { LOCALE_TOKEN } from "../locale-path/pattern.js";
 import { LOCALE_STYLES } from "../locale-path/style.js";
 import { caseInsensitiveRepeats } from "./case-insensitive.js";
 import { extractionConfigSchema } from "./extraction-config.js";
+import { findFilesPatternIssues } from "./files-pattern.js";
 import { type GlossaryInput, glossaryDefinitionSchema } from "./glossary.js";
 import { humanEditsSchema, pinnedKeysSchema } from "./human-edits.js";
 import { localeCodeSchema } from "./locale-code.js";
@@ -14,6 +15,11 @@ import { findUnknownLocaleMapKeys } from "./provider-locale-map.js";
 import { rateCardSchema } from "./rate-card.js";
 import { sensitiveDataSchema } from "./sensitive-config.js";
 import { findToneMapIssues, toneConfigSchema } from "./tone.js";
+
+const filesPatternSchema = z
+  .string()
+  .min(1)
+  .regex(/\{locale\}/, { message: `files.pattern must contain the ${LOCALE_TOKEN} token` });
 
 export const DEFAULT_MAX_BATCH_SIZE = 50;
 
@@ -86,7 +92,8 @@ const fuzzyCacheSchema = z.strictObject({
  * must be `sourceLocale` or one of `targetLocales`, and every key of a `tone` map must be `default`
  * or one of `targetLocales`, with no two keys that differ only in case, each spelled exactly as
  * configured. The `{locale}`
- * token requirement is a per-field check on `files.pattern`.
+ * token requirement is a per-field check on `files.pattern`, which may also be a non-empty list of
+ * patterns for a format that accepts several, with no two of them naming the same path.
  */
 export const verbatraConfigSchema = z
   .strictObject({
@@ -95,10 +102,15 @@ export const verbatraConfigSchema = z
     targetLocales: z.array(localeCodeSchema).min(1),
     format: formatIdSchema,
     files: z.strictObject({
-      pattern: z
-        .string()
-        .min(1)
-        .regex(/\{locale\}/, { message: `files.pattern must contain the ${LOCALE_TOKEN} token` }),
+      pattern: z.union(
+        [
+          filesPatternSchema,
+          z
+            .array(filesPatternSchema)
+            .min(1, { error: "files.pattern must list at least one pattern" }),
+        ],
+        { error: "files.pattern must be a pattern string or a non-empty list of pattern strings" },
+      ),
       localeStyle: z.enum(LOCALE_STYLES).optional(),
     }),
     provider: providerConfigSchema,
@@ -145,6 +157,9 @@ export const verbatraConfigSchema = z
     }
     for (const { path, message } of findToneMapIssues(config)) {
       ctx.addIssue({ code: "custom", message, path: ["tone", ...path] });
+    }
+    for (const { path, message } of findFilesPatternIssues(config)) {
+      ctx.addIssue({ code: "custom", message, path: ["files", "pattern", ...path] });
     }
   });
 

@@ -345,7 +345,7 @@ const scaffoldingMetadata: {
 
 <AvailableFrom version="0.12.0" />
 
-プロジェクトのロケールファイルのフォーマットとレイアウトを、そのファイルから検出します。`verbatra init` が設定ファイルを書き込む前に行うのと同じ方法です。何も書き込まず、プロバイダーも呼び出しません。ディレクトリをスキャンして（隠しディレクトリ、`node_modules`、ビルド出力を除き、深さとエントリ数には上限があります）、登録されたアダプターが引き受けるファイルを探し、それぞれでロケールを表すパスのセグメントを見つけ、最も多くのロケールをカバーするファイルパターンを残します。フォーマットは、一致したすべてのファイルの内容を見て、アダプターの `canHandle` がすべてを引き受けるものに決まります。JSON では、すべての JSON アダプターが引き受けるため、`package.json` に一致する i18n ライブラリが 1 つだけある場合に、それで決まります。
+プロジェクトのロケールファイルのフォーマットとレイアウトを、そのファイルから検出します。何も書き込まず、プロバイダーも呼び出しません。ディレクトリをスキャンして（隠しディレクトリ、`node_modules`、ビルド出力を除き）、登録されたアダプターが引き受けるファイルを探し、それぞれでロケールを表すパスのセグメントを見つけ、最も多くのロケールをカバーするファイルパターンを残します。フォーマットは、一致したすべてのファイルの内容を見て、アダプターの `canHandle` がすべてを引き受けるものに決まります。JSON では、すべての JSON アダプターが引き受けるため、`package.json` に一致する i18n ライブラリが 1 つだけある場合に、それで決まります。
 
 ```ts title="シグネチャ"
 function detectProject(
@@ -369,7 +369,7 @@ const format = detection.format?.id;          // for example "yaml"
 const pattern = detection.layout?.pattern;    // for example "config/locales/{locale}.yml"
 ```
 
-結果には、`format`（`from` は `input`、`files`、`dependencies` のいずれか）、`layout`（`pattern`、`localeStyle`、`locales`、`sourceLocale`、`files`、`unqualifiedSourceFile`）、`ambiguities`（それぞれ `format` または `layout` の `subject` と `candidates` を持ちます）、`high`、`medium`、`low`、`none` のいずれかの `confidence`、判断ごとに 1 文の `reasons` が含まれます。同点はあいまいさとして報告され、推測されることはありません。省略可能な `format`、`pattern`、`sourceLocale` の入力は探索を絞り込み、`deps.fs` と `deps.adapterRegistry` はファイルシステムとアダプターを差し替えます。そのため、サードパーティのアダプターのファイルも検出されます。存在しない、読み取れない、または壊れたファイルがあっても、スローはせず、レポートが薄くなるだけです。`layout.unqualifiedSourceFile` は、レイアウトの隣にある、ロケール名のない文字列を持つファイルを示します。たとえば `messages.properties` や gettext の `.pot` テンプレートです。この場合、ソースはパターンがソースに対して指すファイルから読み込まれるため、ソースロケールは未確定のままになります。
+結果には、`format`（`from` は `input`、`files`、`dependencies` のいずれか）、`layout`（`pattern`、`localeStyle`、`locales`、`sourceLocale`、`files`、`unqualifiedSourceFile`）、`ambiguities`（それぞれ `format` または `layout` の `subject` と `candidates` を持ちます）、`high`、`medium`、`low`、`none` のいずれかの `confidence`、判断ごとに 1 文の `reasons` が含まれます。同点はあいまいさとして報告され、推測されることはありません。`layout.pattern` は 1 つの文字列です。`i18next-json` では `files.pattern` にファイルグループごとに 1 つずつパターンを並べたリストも指定できます。省略可能な `format`、`pattern`、`sourceLocale` の入力は探索を絞り込み、`deps.fs` と `deps.adapterRegistry` はファイルシステムとアダプターを差し替えます。そのため、サードパーティのアダプターのファイルも検出されます。存在しない、読み取れない、または壊れたファイルがあっても、スローはせず、レポートが薄くなるだけです。`layout.unqualifiedSourceFile` は、レイアウトの隣にある、ロケール名のない文字列を持つファイルを示します。たとえば `messages.properties` や gettext の `.pot` テンプレートです。この場合、ソースはパターンがソースに対して指すファイルから読み込まれるため、ソースロケールは未確定のままになります。
 
 ### isMachineTranslationEnabled
 

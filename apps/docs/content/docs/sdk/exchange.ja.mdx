@@ -71,6 +71,20 @@ function createLocalePathResolver(
 
 すべてのチェックは、ファイルを読み込む前の、リゾルバーの作成時に行われます。組み合わせられないパターンとスタイル、またはスタイルに正しい表記がないロケールは `LOCALE_LAYOUT_INVALID` をスローします。2 つのロケールが 1 つのパスに解決される場合は `LOCALE_PATH_COLLISION` をスローします。
 
+`files.pattern` にリストを指定すると、`pathsFor(locale)` は設定順にパターンごとの絶対パスを 1 つずつ返します（パターンが 1 つなら `pathFor` と同じ 1 つのパス）。`ownerOf(path)` は、プロジェクトが持つパスには `{ locale, pattern }` を、それ以外には `undefined` を返します。このとき `pathFor` は、ロケールに単一のパスがないため `LOCALE_LAYOUT_INVALID` を投げます。
+
+### formatPatterns
+
+<AvailableFrom version="0.15.0" />
+
+メッセージ用に `files.pattern` を整形します。1 つの文字列が設定されていればそのパターン自体を、`files.pattern` がリストならば設定順にカンマとスペースで連結したものを返します。`files.pattern` を直接埋め込むとリストがスペースなしで出力されるため、代わりにこれを使います。
+
+```ts title="シグネチャ"
+function formatPatterns(pattern: string | readonly string[]): string;
+```
+
+**戻り値**： `string`
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

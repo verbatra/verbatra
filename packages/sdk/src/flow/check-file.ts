@@ -12,6 +12,7 @@ import { resolveMaxLengths } from "../config/resolve-max-lengths.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { formatPatterns } from "../locale-path/format-patterns.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import { isSharedCatalogueFormat } from "../locale-path/shared-catalogue-format.js";
 import { projectRelativeMessage } from "../project-relative.js";
@@ -177,13 +178,16 @@ function namedFileOf(context: FileCheckContext): NamedFile {
     if (resolver.pathFor(config.sourceLocale) === path) {
       return { role: "catalogue", locale: config.sourceLocale };
     }
-    throw notALocaleFile(context, `the ${config.format} catalogue is ${config.files.pattern}`);
+    throw notALocaleFile(
+      context,
+      `the ${config.format} catalogue is ${formatPatterns(config.files.pattern)}`,
+    );
   }
   const locale = resolver.localeFor(path);
   if (locale === undefined) {
     throw notALocaleFile(
       context,
-      `it is not the file of any configured locale under ${config.files.pattern}`,
+      `it is not the file of any configured locale under ${formatPatterns(config.files.pattern)}`,
     );
   }
   return { role: locale === config.sourceLocale ? "source" : "target", locale };

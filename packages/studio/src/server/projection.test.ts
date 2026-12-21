@@ -37,6 +37,20 @@ describe("buildProjectSnapshot", () => {
     expect(JSON.stringify(snapshot)).not.toContain("maxTokens");
   });
 
+  it("projects a pattern list as one joined string until the plural field exists", () => {
+    const loaded: LoadedConfig = {
+      config: baseStudioConfig({
+        files: { pattern: ["locales/{locale}/a.json", "locales/{locale}/b.json"] },
+      }),
+      source: { kind: "override" },
+      glossary: { source: "none" },
+    };
+
+    const snapshot = buildProjectSnapshot(loaded, PROJECT_ROOT, NO_CAPABILITIES, false);
+
+    expect(snapshot.files).toEqual({ pattern: "locales/{locale}/a.json, locales/{locale}/b.json" });
+  });
+
   it("relativizes a search-sourced config path against the project root", () => {
     const loaded: LoadedConfig = {
       config: baseStudioConfig(),

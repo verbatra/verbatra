@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { type FormatId, type ScriptConvention, scriptConventionOf } from "@verbatra/core";
 import { SdkError } from "../errors.js";
+import { formatPatterns } from "./format-patterns.js";
 import { expandPattern, LOCALE_TOKEN, tokenOccupiesWholeSegments } from "./pattern.js";
 import { isSharedCatalogueFormat } from "./shared-catalogue-format.js";
 import { isSafeSpelling, isSegmentStyle, type LocaleStyle, spellLocale } from "./style.js";
@@ -26,11 +27,23 @@ export interface LocalePathResolverConfig {
   readonly format: FormatId;
   /** The file layout. */
   readonly files: {
-    /** The path pattern, which must contain the `{locale}` token. */
-    readonly pattern: string;
+    /**
+     * The path pattern, which must contain the `{locale}` token, or a list of such patterns that
+     * together hold each locale's keys. A list is refused for a shared-catalogue format, and the
+     * resolver's `pathFor` throws for one with more than one pattern: use `pathsFor`.
+     */
+    readonly pattern: string | readonly string[];
     /** How a locale is spelled inside the path. Defaults to `literal`. */
     readonly localeStyle?: LocaleStyle | undefined;
   };
+}
+
+/** The configured locale and the configured pattern that own a file path. */
+export interface LocalePathOwner {
+  /** The configured locale whose file the path is. */
+  readonly locale: string;
+  /** The pattern string, exactly as configured, that produced the path. */
+  readonly pattern: string;
 }
 
 /** The two-way mapping between locales and their absolute file paths. */
@@ -40,9 +53,26 @@ export interface LocalePathResolver {
    * configured set, so it can be used for exploratory reads.
    *
    * @throws {@link SdkError} `LOCALE_LAYOUT_INVALID`: the locale is outside the configured set and
-   * has no valid single-segment spelling under the configured style.
+   * has no valid single-segment spelling under the configured style, or the resolver was built with
+   * more than one pattern, so a locale has no single path (use `pathsFor`).
    */
   pathFor(locale: string): string;
+  /**
+   * Every absolute path of a locale's files, one per configured pattern, in config order. A single
+   * pattern yields one path, equal to `pathFor(locale)`. Accepts any locale string, like `pathFor`.
+   *
+   * @throws {@link SdkError} `LOCALE_LAYOUT_INVALID`: the locale is outside the configured set and
+   * has no valid single-segment spelling under the configured style.
+   */
+  pathsFor(locale: string): readonly string[];
+  /**
+   * The configured locale and the configured pattern that own an absolute path, or `undefined` when
+   * the path belongs to no configured locale. The path is resolved against the resolver's `cwd` and
+   * normalized before lookup. The returned `pattern` is the pattern string as configured.
+   *
+   * Always `undefined` for a shared-catalogue format.
+   */
+  ownerOf(absolutePath: string): LocalePathOwner | undefined;
   /**
    * The configured locale owning an absolute path, or `undefined` when the path belongs to no
    * configured locale. The path is resolved against the resolver's `cwd` and normalized before
@@ -95,28 +125,57 @@ function safeSpelling(locale: string, context: SpellingContext): string {
   return spelling;
 }
 
+interface IndexedOwner extends LocalePathOwner {
+  readonly index: number;
+}
+
+function collisionMessage(claimed: IndexedOwner, next: IndexedOwner, path: string): string {
+  if (claimed.index === next.index || claimed.pattern === next.pattern) {
+    if (claimed.index !== next.index) {
+      return `The pattern "${claimed.pattern}" is listed at indexes ${claimed.index} and ${next.index}, so both resolve to ${path}.`;
+    }
+    return `The locales "${claimed.locale}" and "${next.locale}" both resolve to ${path}.`;
+  }
+  return `The pattern "${claimed.pattern}" (index ${claimed.index}) for the locale "${claimed.locale}" and the pattern "${next.pattern}" (index ${next.index}) for the locale "${next.locale}" both resolve to ${path}.`;
+}
+
 function buildForwardMap(
   config: LocalePathResolverConfig,
-  pathFor: (locale: string) => string,
-): ReadonlyMap<string, string> {
-  const forward = new Map<string, string>();
-  for (const locale of [config.sourceLocale, ...config.targetLocales]) {
-    const path = pathFor(locale);
-    const claimed = forward.get(path);
-    if (claimed !== undefined && claimed !== locale) {
-      throw new SdkError(
-        "LOCALE_PATH_COLLISION",
-        `The locales "${claimed}" and "${locale}" both resolve to ${path}.`,
-      );
+  patterns: readonly string[],
+  pathOf: (pattern: string, locale: string) => string,
+): ReadonlyMap<string, IndexedOwner> {
+  const forward = new Map<string, IndexedOwner>();
+  for (const [index, pattern] of patterns.entries()) {
+    for (const locale of [config.sourceLocale, ...config.targetLocales]) {
+      const path = pathOf(pattern, locale);
+      const next = { locale, pattern, index };
+      const claimed = forward.get(path);
+      if (claimed !== undefined && (claimed.locale !== locale || claimed.index !== index)) {
+        throw new SdkError("LOCALE_PATH_COLLISION", collisionMessage(claimed, next, path));
+      }
+      forward.set(path, next);
     }
-    forward.set(path, locale);
   }
   return forward;
 }
 
-function sharedCataloguePathFor(cwd: string, pattern: string): (locale: string) => string {
+function sharedCatalogueResolver(cwd: string, pattern: string): LocalePathResolver {
   const path = resolve(cwd, expandPattern(pattern, ""));
-  return () => path;
+  return {
+    pathFor: () => path,
+    pathsFor: () => [path],
+    localeFor: () => undefined,
+    ownerOf: () => undefined,
+  };
+}
+
+function multiPatternPathFor(patterns: readonly string[]): (locale: string) => string {
+  return () => {
+    throw new SdkError(
+      "LOCALE_LAYOUT_INVALID",
+      `This layout has ${patterns.length} files per locale (${formatPatterns(patterns)}), so a locale has no single path; use pathsFor.`,
+    );
+  };
 }
 
 /**
@@ -139,26 +198,44 @@ function sharedCataloguePathFor(cwd: string, pattern: string): (locale: string) 
  * reporting a collision: every configured locale sharing one path is the expected shape for these
  * formats, not a configuration mistake.
  *
+ * With several patterns (a list in `files.pattern`), every (pattern, locale) pair is mapped, `pathsFor`
+ * returns one path per pattern in config order, `ownerOf` names the locale and pattern owning a path,
+ * and `pathFor` throws because a locale has no single path.
+ *
  * @param cwd - Directory the pattern is resolved against.
  * @param config - The source locale, target locales, format, and file layout.
  * @returns A resolver mapping locales to paths and paths back to locales.
  *
  * @throws {@link SdkError} `LOCALE_LAYOUT_INVALID`: the pattern lacks the `{locale}` token, a
- * segment style's token does not stand alone between separators, or a configured locale has no
- * valid single-segment spelling under the declared style.
- * @throws {@link SdkError} `LOCALE_PATH_COLLISION`: two configured locales (the source locale
- * included) resolve to the same absolute path, for a format that is not a shared-catalogue format.
+ * segment style's token does not stand alone between separators, a configured locale has no
+ * valid single-segment spelling under the declared style, the pattern list is empty, or a list is
+ * given for a shared-catalogue format.
+ * @throws {@link SdkError} `LOCALE_PATH_COLLISION`: two configured locales or two patterns (the
+ * source locale included) resolve to the same absolute path, for a format that is not a shared-catalogue format.
  */
 export function createLocalePathResolver(
   cwd: string,
   config: LocalePathResolverConfig,
 ): LocalePathResolver {
   const style = config.files.localeStyle ?? DEFAULT_LOCALE_STYLE;
-  const pattern = config.files.pattern;
-  validatePattern(pattern, style);
+  const configured = config.files.pattern;
+  const patterns = typeof configured === "string" ? [configured] : [...configured];
+  const [first] = patterns;
+  if (first === undefined) {
+    throw new SdkError("LOCALE_LAYOUT_INVALID", "The files pattern list must not be empty.");
+  }
+  for (const pattern of patterns) {
+    validatePattern(pattern, style);
+  }
 
   if (isSharedCatalogueFormat(config.format)) {
-    return { pathFor: sharedCataloguePathFor(cwd, pattern), localeFor: () => undefined };
+    if (typeof configured !== "string") {
+      throw new SdkError(
+        "LOCALE_LAYOUT_INVALID",
+        `The ${config.format} format holds every locale in one file, so it takes a single files pattern, not a list.`,
+      );
+    }
+    return sharedCatalogueResolver(cwd, configured);
   }
 
   const context: SpellingContext = {
@@ -166,13 +243,22 @@ export function createLocalePathResolver(
     sourceLocale: config.sourceLocale,
     convention: scriptConventionOf(config.format),
   };
-  const pathFor = (locale: string): string =>
+  const pathOf = (pattern: string, locale: string): string =>
     resolve(cwd, expandPattern(pattern, safeSpelling(locale, context)));
-
-  const forward = buildForwardMap(config, pathFor);
+  const forward = buildForwardMap(config, patterns, pathOf);
+  const pathsFor = (locale: string): readonly string[] =>
+    patterns.map((pattern) => pathOf(pattern, locale));
+  const ownerOf = (absolutePath: string): LocalePathOwner | undefined => {
+    const owner = forward.get(resolve(cwd, absolutePath));
+    return owner === undefined ? undefined : { locale: owner.locale, pattern: owner.pattern };
+  };
   return {
-    pathFor,
-    localeFor: (absolutePath: string): string | undefined =>
-      forward.get(resolve(cwd, absolutePath)),
+    pathFor:
+      patterns.length > 1
+        ? multiPatternPathFor(patterns)
+        : (locale: string): string => pathOf(first, locale),
+    pathsFor,
+    localeFor: (absolutePath: string): string | undefined => ownerOf(absolutePath)?.locale,
+    ownerOf,
   };
 }

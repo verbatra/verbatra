@@ -1,4 +1,10 @@
-import type { VerbatraConfig, WatchController, WatchInput, WatchRunResult } from "@verbatra/sdk";
+import {
+  formatPatterns,
+  type VerbatraConfig,
+  type WatchController,
+  type WatchInput,
+  type WatchRunResult,
+} from "@verbatra/sdk";
 import { renderErrorEnvelope, renderRunResultEnvelope } from "./json-envelope.js";
 import { createProgressPresenter } from "./progress-presenter.js";
 import { renderHuman, renderLockWait, toRenderableError } from "./render.js";
@@ -38,7 +44,7 @@ export function runWatch(options: WatchOptions, deps: CliDeps, ui: Ui): Session 
     onRun,
     onReady: () => {
       streams.err(
-        `verbatra: watching ${options.config.sourceLocale} (${options.config.files.pattern}); running initial translation\n`,
+        `verbatra: watching ${options.config.sourceLocale} (${formatPatterns(options.config.files.pattern)}); running initial translation\n`,
       );
       if (ui.terminal.stdinIsTty) {
         ui.info(PRESS_CTRL_C);

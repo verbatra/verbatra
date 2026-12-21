@@ -432,6 +432,9 @@ describe("detectProject: layouts", () => {
       { subject: "layout", candidates: ["apps/web/i18n/{locale}.yaml", "locales/{locale}.yaml"] },
     ]);
     expect(detection.confidence).toBe("none");
+    expect(detection.reasons).toContain(
+      `Several file patterns fit equally well (apps/web/i18n/{locale}.yaml, locales/{locale}.yaml); choose one from the layout ambiguity's candidates, or rerun detection with an explicit pattern. For i18next-json, files.pattern also accepts a list: ["a/{locale}.json", "b/{locale}.json"].`,
+    );
   });
 
   it("does not add a missing-file doubt when the layout is ambiguous", async () => {
