@@ -16,12 +16,8 @@ function prng(seed: number): () => number {
   };
 }
 
-interface Scenario {
+interface Scenario extends MutableParts {
   readonly patterns: readonly string[];
-  readonly sources: readonly Record<string, string>[];
-  readonly targets: readonly Record<string, string>[];
-  readonly orphans: ReadonlySet<string>;
-  readonly prior: Readonly<Record<string, string>>;
   readonly prune: boolean;
 }
 
@@ -33,9 +29,16 @@ function slot(list: Record<string, string>[], index: number): Record<string, str
   return found;
 }
 
+interface MutableParts {
+  readonly sources: Record<string, string>[];
+  readonly targets: Record<string, string>[];
+  readonly orphans: Set<string>;
+  readonly prior: Record<string, string>;
+}
+
 function seedKey(
   next: () => number,
-  scenario: Omit<Scenario, "prune" | "patterns">,
+  scenario: MutableParts,
   count: number,
   key: string,
   priorHash: string,
@@ -55,7 +58,7 @@ function scenarioFor(seed: number): Scenario {
   const next = prng(seed);
   const count = 2 + Math.floor(next() * 2);
   const patterns = Array.from({ length: count }, (_, index) => `p${index}/{locale}/m.json`);
-  const parts = {
+  const parts: MutableParts = {
     sources: patterns.map(() => ({}) as Record<string, string>),
     targets: patterns.map(() => ({}) as Record<string, string>),
     orphans: new Set<string>(),
