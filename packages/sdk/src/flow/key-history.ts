@@ -1,9 +1,9 @@
-import { resolve as resolvePath } from "node:path";
+import { relative, resolve as resolvePath } from "node:path";
 import { contentHash, isCustomFormatId } from "@verbatra/core";
 import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { SdkError } from "../errors.js";
-import { defaultFs, type SdkFs } from "../fs.js";
+import { type LayoutContext, readSourceLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { type KeyOrigin, keyProvenance } from "../lock/key-provenance.js";
 import { parseLockFileRead } from "../lock/lock-file.js";
@@ -11,7 +11,7 @@ import { parseProvenanceRead } from "../lock/provenance-file.js";
 import { ownValue } from "../record-utils.js";
 import { redact } from "../redact.js";
 import { selectAdapter } from "../selection/select-adapter.js";
-import { readWorkingSide, type Side, type SideInput } from "./git-diff.js";
+import { boundedSourceFs, readWorkingSide, type Side, type SideInput } from "./git-diff.js";
 import { defaultGitExecFile, type GitExecFile } from "./git-exec.js";
 import {
   COMMIT_AUTHOR_MAX_CHARS,
@@ -29,7 +29,7 @@ import {
   readBlobBody,
   statBlobAtCommit,
 } from "./git-revision.js";
-import { localeLeavesProject, watchedFiles } from "./git-status.js";
+import { localeLeavesProject, toPosix, watchedFiles } from "./git-status.js";
 import {
   type GitWorkTree,
   type LocaleGitUnavailableReason,
@@ -45,8 +45,8 @@ import {
   type ReadDecision,
 } from "./key-history-limits.js";
 import { clipText, makeScrubber, type Scrubber } from "./key-scrub.js";
+import { readTargetFile } from "./read-target.js";
 import { assertTargetLocale } from "./select-locales.js";
-import { readSource } from "./source.js";
 import { diffValues, type KeyHistorySegment } from "./value-diff.js";
 
 /** The longest value {@link keyHistory} returns, in characters. A longer one is counted in `unreadableRevisions` instead. */
@@ -414,33 +414,20 @@ type SourceHash =
 
 const SOURCE_SKIPPED: SourceHash = { kind: "skipped" };
 
-function boundedSourceFs(totalBytes: number): SdkFs {
-  let remaining = totalBytes;
-  return {
-    ...defaultFs,
-    async readFileBounded(path, maxBytes) {
-      const outcome = await defaultFs.readFileBounded(path, Math.min(maxBytes, remaining));
-      if (outcome.kind === "ok") {
-        remaining -= Buffer.byteLength(outcome.content, "utf8");
-      }
-      return outcome;
-    },
-  };
-}
-
 async function currentSourceHash(scope: Scope, cwd: string): Promise<SourceHash> {
   if (scope.expired()) {
     return SOURCE_SKIPPED;
   }
   try {
-    const fs = boundedSourceFs(scope.limits.fileCap);
-    const source = await readSource(
-      scope.config,
+    const fs = boundedSourceFs(scope.limits.fileCap, Array.isArray(scope.config.files.pattern));
+    const source = await readSourceLayout({
+      config: scope.config,
       cwd,
+      resolver: createLocalePathResolver(cwd, scope.config),
       fs,
-      selectAdapter(scope.config.format, undefined, fs),
-    );
-    const entry = source.resource.entries.get(scope.key);
+      adapter: selectAdapter(scope.config.format, undefined, fs),
+    });
+    const entry = source.merged.resource.entries.get(scope.key);
     return { kind: "read", hash: entry === undefined ? undefined : contentHash(entry) };
   } catch {
     return SOURCE_SKIPPED;
@@ -879,6 +866,55 @@ function buildScope(
   };
 }
 
+async function owningPattern(
+  input: KeyHistoryInput,
+  cwd: string,
+  fileCap: number,
+): Promise<number | undefined> {
+  const { config, locale, key } = input;
+  const resolver = createLocalePathResolver(cwd, config);
+  const fs = boundedSourceFs(fileCap, true);
+  const adapter = selectAdapter(config.format, undefined, fs);
+  const owner = await sourceOwner({ config, cwd, resolver, fs, adapter }, key);
+  if (owner.kind === "owned") {
+    return owner.index;
+  }
+  const paths = resolver.pathsFor(locale);
+  let unreadable = owner.kind === "failed";
+  for (const [index, path] of paths.entries()) {
+    try {
+      const read = await readTargetFile({
+        path,
+        label: path,
+        format: config.format,
+        locale,
+        adapter,
+        fs,
+      });
+      if (read.resource.entries.has(key)) {
+        return index;
+      }
+    } catch {
+      unreadable = true;
+    }
+  }
+  return unreadable ? undefined : 0;
+}
+
+type SourceOwner =
+  | { readonly kind: "owned"; readonly index: number }
+  | { readonly kind: "unowned" }
+  | { readonly kind: "failed" };
+
+async function sourceOwner(context: LayoutContext, key: string): Promise<SourceOwner> {
+  try {
+    const index = (await readSourceLayout(context)).ownerOfKey(key);
+    return index === undefined ? { kind: "unowned" } : { kind: "owned", index };
+  } catch {
+    return { kind: "failed" };
+  }
+}
+
 /**
  * Lists the git commits in which one key's value changed in one target locale, newest first, each
  * with its author, date, subject, the value, where the value came from and a word-level
@@ -898,6 +934,14 @@ function buildScope(
  * {@link KEY_HISTORY_DEADLINE_MS} no further commit is examined and no commit file read starts (the file on disk is still read); the
  * `git log` call, a size listing and a read already running keep their own 10 second limit. A revision whose records were not read has no `origin` and `sourceChanged`
  * `"unknown"`.
+ *
+ * When `files.pattern` lists several patterns, the history follows the one file that owns the key
+ * now: the file whose source file holds the key, else the first target file that holds it, else
+ * the first pattern's file. When the source cannot be read to decide (an unreadable file, or
+ * `SOURCE_KEY_CONFLICT`), the target files are searched the same way, and if one of them cannot be
+ * read either and none holds the key the result is `working-file-unreadable`. It does not follow a key across a move between files: the commits
+ * before the move, when the key lived in another file, are not listed, the same limit as for
+ * renames.
  *
  * `truncated` is `true` whenever anything the call examined was skipped, unreadable, above a size
  * limit, past a budget or stopped by the deadline: older commits exist that were not examined, the
@@ -965,7 +1009,7 @@ export async function keyHistory(
   assertUsableKey(input.key);
   assertTargetLocale(input.config, input.locale);
   const cwd = resolvePath(projectCwd(input));
-  const absolutePath = createLocalePathResolver(cwd, input.config).pathFor(input.locale);
+  const paths = createLocalePathResolver(cwd, input.config).pathsFor(input.locale);
   const format = input.config.format;
   if (isCustomFormatId(format)) {
     return { available: false, reason: "custom-adapter" };
@@ -973,15 +1017,24 @@ export async function keyHistory(
   if (localeLeavesProject(cwd, input.config, [input.locale])) {
     return { available: false, reason: "outside-project" };
   }
+  const limits = localeLimits(format);
+  const owning = paths.length === 1 ? 0 : await owningPattern(input, cwd, limits.fileCap);
+  const absolutePath = owning === undefined ? undefined : paths[owning];
+  if (absolutePath === undefined) {
+    return { available: false, reason: "working-file-unreadable" };
+  }
   const watched = watchedFiles(cwd, input.config);
+  const mainPath = toPosix(relative(cwd, absolutePath));
   const file = watched.find(
-    (candidate) => candidate.siblingOf === undefined && candidate.locales.includes(input.locale),
+    (candidate) =>
+      candidate.siblingOf === undefined &&
+      candidate.path === mainPath &&
+      candidate.locales.includes(input.locale),
   );
   if (file === undefined) {
     return { available: false, reason: "working-file-unreadable" };
   }
   const siblings = watched.filter((candidate) => candidate.siblingOf === file.path);
-  const limits = localeLimits(format);
   const opened = await openGitWorkTree(deps.execFile ?? defaultGitExecFile, cwd);
   if (!opened.ok) {
     return { available: false, reason: opened.reason };

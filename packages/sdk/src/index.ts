@@ -289,6 +289,7 @@ export {
   type LocaleGitDiffChange,
   type LocaleGitDiffDeps,
   type LocaleGitDiffEntry,
+  type LocaleGitDiffFile,
   type LocaleGitDiffInput,
   type LocaleGitDiffResult,
   type LocaleGitDiffState,
