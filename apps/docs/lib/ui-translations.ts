@@ -27,11 +27,12 @@ const de: UiTranslation = {
   "Default(type table)": "Standard",
   "Edit on GitHub(edit page)": "Auf GitHub bearbeiten",
   "Hide Sidebar(sidebar)": "Seitenleiste ausblenden",
+  "Image Thumbnails(image zoom)(aria-label)": "Bildvorschauen",
   "Image Viewer(image zoom)(aria-label)": "Bildbetrachter",
+  "Images(image zoom)(aria-label)": "Bilder",
   "Last updated on(page footer)": "Zuletzt aktualisiert am",
   "Layout Tab(layout tab trigger)": "Bereich",
   "Light(theme switcher)(aria-label)": "Hell",
-  "Next Image(image zoom)(aria-label)": "Nächstes Bild",
   "Next Page(pagination)": "Nächste Seite",
   "No Headings(table of contents)": "Keine Überschriften",
   "No results found(search dialog)": "Keine Ergebnisse gefunden",
@@ -46,7 +47,6 @@ const de: UiTranslation = {
   "Open(page actions)": "Öffnen",
   "Page Not Found(404 not found page)": "Seite nicht gefunden",
   "Parameters(type table)": "Parameter",
-  "Previous Image(image zoom)(aria-label)": "Vorheriges Bild",
   "Previous Page(pagination)": "Vorherige Seite",
   "Prop(type table)": "Eigenschaft",
   "Read {url}, I want to ask questions about it.(page actions)":
@@ -67,6 +67,11 @@ const de: UiTranslation = {
   "Toggle Theme(theme switcher)(aria-label)": "Design wechseln",
   "Type(type table)": "Typ",
   "View as Markdown(page actions)": "Als Markdown ansehen",
+  "Zoom In(image zoom)(aria-label)": "Vergrößern",
+  "Zoom Out(image zoom)(aria-label)": "Verkleinern",
+  "carousel(image zoom)(aria-roledescription)": "Karussell",
+  "slide(image zoom)(aria-roledescription)": "Folie",
+  "{index} of {total}(image zoom)": "{index} von {total}",
 };
 
 const es: UiTranslation = {
@@ -92,11 +97,12 @@ const es: UiTranslation = {
   "Default(type table)": "Predeterminado",
   "Edit on GitHub(edit page)": "Editar en GitHub",
   "Hide Sidebar(sidebar)": "Ocultar barra lateral",
+  "Image Thumbnails(image zoom)(aria-label)": "Miniaturas de imágenes",
   "Image Viewer(image zoom)(aria-label)": "Visor de imágenes",
+  "Images(image zoom)(aria-label)": "Imágenes",
   "Last updated on(page footer)": "Última actualización el",
   "Layout Tab(layout tab trigger)": "Sección",
   "Light(theme switcher)(aria-label)": "Claro",
-  "Next Image(image zoom)(aria-label)": "Imagen siguiente",
   "Next Page(pagination)": "Página siguiente",
   "No Headings(table of contents)": "Sin encabezados",
   "No results found(search dialog)": "No hay resultados",
@@ -111,7 +117,6 @@ const es: UiTranslation = {
   "Open(page actions)": "Abrir",
   "Page Not Found(404 not found page)": "Página no encontrada",
   "Parameters(type table)": "Parámetros",
-  "Previous Image(image zoom)(aria-label)": "Imagen anterior",
   "Previous Page(pagination)": "Página anterior",
   "Prop(type table)": "Propiedad",
   "Read {url}, I want to ask questions about it.(page actions)":
@@ -132,6 +137,11 @@ const es: UiTranslation = {
   "Toggle Theme(theme switcher)(aria-label)": "Cambiar tema",
   "Type(type table)": "Tipo",
   "View as Markdown(page actions)": "Ver como Markdown",
+  "Zoom In(image zoom)(aria-label)": "Acercar",
+  "Zoom Out(image zoom)(aria-label)": "Alejar",
+  "carousel(image zoom)(aria-roledescription)": "carrusel",
+  "slide(image zoom)(aria-roledescription)": "diapositiva",
+  "{index} of {total}(image zoom)": "{index} de {total}",
 };
 
 const fr: UiTranslation = {
@@ -157,11 +167,12 @@ const fr: UiTranslation = {
   "Default(type table)": "Par défaut",
   "Edit on GitHub(edit page)": "Modifier sur GitHub",
   "Hide Sidebar(sidebar)": "Masquer la barre latérale",
+  "Image Thumbnails(image zoom)(aria-label)": "Miniatures des images",
   "Image Viewer(image zoom)(aria-label)": "Visionneuse d'images",
+  "Images(image zoom)(aria-label)": "Images",
   "Last updated on(page footer)": "Dernière mise à jour le",
   "Layout Tab(layout tab trigger)": "Section",
   "Light(theme switcher)(aria-label)": "Clair",
-  "Next Image(image zoom)(aria-label)": "Image suivante",
   "Next Page(pagination)": "Page suivante",
   "No Headings(table of contents)": "Aucun titre",
   "No results found(search dialog)": "Aucun résultat",
@@ -176,7 +187,6 @@ const fr: UiTranslation = {
   "Open(page actions)": "Ouvrir",
   "Page Not Found(404 not found page)": "Page introuvable",
   "Parameters(type table)": "Paramètres",
-  "Previous Image(image zoom)(aria-label)": "Image précédente",
   "Previous Page(pagination)": "Page précédente",
   "Prop(type table)": "Propriété",
   "Read {url}, I want to ask questions about it.(page actions)":
@@ -197,6 +207,11 @@ const fr: UiTranslation = {
   "Toggle Theme(theme switcher)(aria-label)": "Changer de thème",
   "Type(type table)": "Type",
   "View as Markdown(page actions)": "Voir en Markdown",
+  "Zoom In(image zoom)(aria-label)": "Zoom avant",
+  "Zoom Out(image zoom)(aria-label)": "Zoom arrière",
+  "carousel(image zoom)(aria-roledescription)": "carrousel",
+  "slide(image zoom)(aria-roledescription)": "diapositive",
+  "{index} of {total}(image zoom)": "{index} sur {total}",
 };
 
 const zhCN: UiTranslation = {
@@ -222,11 +237,12 @@ const zhCN: UiTranslation = {
   "Default(type table)": "默认值",
   "Edit on GitHub(edit page)": "在 GitHub 上编辑",
   "Hide Sidebar(sidebar)": "隐藏侧边栏",
+  "Image Thumbnails(image zoom)(aria-label)": "图片缩略图",
   "Image Viewer(image zoom)(aria-label)": "图片查看器",
+  "Images(image zoom)(aria-label)": "图片",
   "Last updated on(page footer)": "最后更新于",
   "Layout Tab(layout tab trigger)": "栏目",
   "Light(theme switcher)(aria-label)": "浅色",
-  "Next Image(image zoom)(aria-label)": "下一张",
   "Next Page(pagination)": "下一页",
   "No Headings(table of contents)": "没有标题",
   "No results found(search dialog)": "未找到结果",
@@ -241,7 +257,6 @@ const zhCN: UiTranslation = {
   "Open(page actions)": "打开",
   "Page Not Found(404 not found page)": "页面不存在",
   "Parameters(type table)": "参数",
-  "Previous Image(image zoom)(aria-label)": "上一张",
   "Previous Page(pagination)": "上一页",
   "Prop(type table)": "属性",
   "Read {url}, I want to ask questions about it.(page actions)": "阅读 {url}，我想就这个页面提问。",
@@ -260,6 +275,11 @@ const zhCN: UiTranslation = {
   "Toggle Theme(theme switcher)(aria-label)": "切换主题",
   "Type(type table)": "类型",
   "View as Markdown(page actions)": "以 Markdown 查看",
+  "Zoom In(image zoom)(aria-label)": "放大",
+  "Zoom Out(image zoom)(aria-label)": "缩小",
+  "carousel(image zoom)(aria-roledescription)": "轮播",
+  "slide(image zoom)(aria-roledescription)": "幻灯片",
+  "{index} of {total}(image zoom)": "第 {index} 张，共 {total} 张",
 };
 
 const ptBR: UiTranslation = {
@@ -285,11 +305,12 @@ const ptBR: UiTranslation = {
   "Default(type table)": "Padrão",
   "Edit on GitHub(edit page)": "Editar no GitHub",
   "Hide Sidebar(sidebar)": "Ocultar barra lateral",
+  "Image Thumbnails(image zoom)(aria-label)": "Miniaturas de imagens",
   "Image Viewer(image zoom)(aria-label)": "Visualizador de imagens",
+  "Images(image zoom)(aria-label)": "Imagens",
   "Last updated on(page footer)": "Última atualização em",
   "Layout Tab(layout tab trigger)": "Seção",
   "Light(theme switcher)(aria-label)": "Claro",
-  "Next Image(image zoom)(aria-label)": "Próxima imagem",
   "Next Page(pagination)": "Próxima página",
   "No Headings(table of contents)": "Sem títulos",
   "No results found(search dialog)": "Nenhum resultado encontrado",
@@ -304,7 +325,6 @@ const ptBR: UiTranslation = {
   "Open(page actions)": "Abrir",
   "Page Not Found(404 not found page)": "Página não encontrada",
   "Parameters(type table)": "Parâmetros",
-  "Previous Image(image zoom)(aria-label)": "Imagem anterior",
   "Previous Page(pagination)": "Página anterior",
   "Prop(type table)": "Propriedade",
   "Read {url}, I want to ask questions about it.(page actions)":
@@ -325,6 +345,11 @@ const ptBR: UiTranslation = {
   "Toggle Theme(theme switcher)(aria-label)": "Alternar tema",
   "Type(type table)": "Tipo",
   "View as Markdown(page actions)": "Ver como Markdown",
+  "Zoom In(image zoom)(aria-label)": "Aumentar zoom",
+  "Zoom Out(image zoom)(aria-label)": "Diminuir zoom",
+  "carousel(image zoom)(aria-roledescription)": "carrossel",
+  "slide(image zoom)(aria-roledescription)": "slide",
+  "{index} of {total}(image zoom)": "{index} de {total}",
 };
 
 const ja: UiTranslation = {
@@ -350,11 +375,12 @@ const ja: UiTranslation = {
   "Default(type table)": "デフォルト",
   "Edit on GitHub(edit page)": "GitHub で編集",
   "Hide Sidebar(sidebar)": "サイドバーを隠す",
+  "Image Thumbnails(image zoom)(aria-label)": "画像のサムネイル",
   "Image Viewer(image zoom)(aria-label)": "画像ビューアー",
+  "Images(image zoom)(aria-label)": "画像",
   "Last updated on(page footer)": "最終更新日",
   "Layout Tab(layout tab trigger)": "タブ",
   "Light(theme switcher)(aria-label)": "ライト",
-  "Next Image(image zoom)(aria-label)": "次の画像",
   "Next Page(pagination)": "次のページ",
   "No Headings(table of contents)": "見出しがありません",
   "No results found(search dialog)": "結果が見つかりません",
@@ -369,7 +395,6 @@ const ja: UiTranslation = {
   "Open(page actions)": "開く",
   "Page Not Found(404 not found page)": "ページが見つかりません",
   "Parameters(type table)": "パラメーター",
-  "Previous Image(image zoom)(aria-label)": "前の画像",
   "Previous Page(pagination)": "前のページ",
   "Prop(type table)": "プロパティ",
   "Read {url}, I want to ask questions about it.(page actions)":
@@ -390,6 +415,11 @@ const ja: UiTranslation = {
   "Toggle Theme(theme switcher)(aria-label)": "テーマを切り替え",
   "Type(type table)": "型",
   "View as Markdown(page actions)": "Markdown で表示",
+  "Zoom In(image zoom)(aria-label)": "拡大",
+  "Zoom Out(image zoom)(aria-label)": "縮小",
+  "carousel(image zoom)(aria-roledescription)": "カルーセル",
+  "slide(image zoom)(aria-roledescription)": "スライド",
+  "{index} of {total}(image zoom)": "{index} / {total}",
 };
 
 export const UI_TRANSLATIONS: Readonly<Record<TranslatedLocale, UiTranslation>> = {

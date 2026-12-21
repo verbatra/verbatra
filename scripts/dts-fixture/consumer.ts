@@ -7,7 +7,7 @@ export const anthropicConfig = defineConfig({
   files: { pattern: "locales/{locale}.json" },
   provider: {
     id: "anthropic",
-    options: { model: "claude-sonnet-4-5-20250929", maxTokens: 1024 },
+    options: { model: "claude-sonnet-4-6", maxTokens: 1024 },
   },
 });
 

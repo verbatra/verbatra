@@ -77,8 +77,9 @@ export async function diffLocalesWithSource(
     locales.map(async (locale) => {
       const { target, layout: targetLayout } = await readLocaleView(context, sourceLayout, locale);
       const baseline = baselineFor(lock, locale);
-      const layout = targetLayout === undefined ? undefined : layoutReportOf(targetLayout, cwd);
       const plain = diffResources(source.resource, target, { baseline });
+      const layout =
+        targetLayout === undefined ? undefined : layoutReportOf(targetLayout, cwd, plain.orphaned);
       const diff = layout === undefined ? plain : withoutMisplaced(plain, layout);
       return {
         locale,

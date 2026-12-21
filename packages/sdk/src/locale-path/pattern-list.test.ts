@@ -6,8 +6,12 @@ describe("toPatternList", () => {
     expect(toPatternList("locales/{locale}.json")).toEqual(["locales/{locale}.json"]);
   });
 
-  it("returns a list unchanged", () => {
+  it("returns a copy of a list, so later edits of the caller's array do not reach it", () => {
     const list = ["a/{locale}.json", "b/{locale}.json"];
-    expect(toPatternList(list)).toBe(list);
+
+    const copy = toPatternList(list);
+    list[0] = "c/{locale}.json";
+
+    expect(copy).toEqual(["a/{locale}.json", "b/{locale}.json"]);
   });
 });

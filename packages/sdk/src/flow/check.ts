@@ -111,7 +111,8 @@ export interface LocaleCheckSummary {
    * Translated keys that sit in a target file other than the one their source key belongs to,
    * with both files. Present only for a config with several `files.pattern` entries and only when
    * there are any. Any of them makes `inSync` false: a {@link translate} run moves them without a
-   * provider call. They count in neither `missing`, `stale` nor `upToDate`.
+   * provider call. They count in neither `missing` nor `upToDate`; one whose source value changed
+   * also counts in `stale`.
    */
   readonly misplaced?: readonly MisplacedKeyReport[];
 }
