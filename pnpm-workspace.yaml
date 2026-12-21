@@ -30,28 +30,28 @@ catalog:
   chokidar: 6.0.1
   clsx: 2.1.1
   jsdom: 31.3.0
-  knip: 6.56.0
+  knip: 6.57.0
   parse5: 8.1.1
-  playwright: 1.66.0
+  playwright: 1.66.1
   react: 19.3.1
   react-dom: 19.3.1
   tailwind-merge: 3.7.3
-  tsdown: 0.23.8
-  typescript: 7.0.2
+  tsdown: 0.23.11
+  typescript: 7.1.2
   vitest: 5.1.2
   zod: 4.6.7
 
 catalogs:
   bundled:
-    "@anthropic-ai/sdk": 1.20.0
+    "@anthropic-ai/sdk": 1.23.0
     "@formatjs/icu-messageformat-parser": 3.5.23
-    "@google/genai": 3.9.0
+    "@google/genai": 3.12.0
     "@xmldom/xmldom": 0.9.12
     deepl-node: 1.29.0
     exceljs: 4.4.0
     jszip: 3.10.2
     loglevel: 1.9.2
-    openai: 7.74.0
+    openai: 7.80.0
     yaml: 2.9.1
 
 overrides:
@@ -149,16 +149,6 @@ overrides:
   # ajv expects. The 3.1.8 copy is still vulnerable (GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr,
   # GHSA-xhq7-xmqj-769h, GHSA-333x-w4r6-6crp, all fixed in 3.1.9), so the floor is 3.1.9.
   "fast-uri@>=3.0.0 <3.1.9": ">=3.1.9 <4"
-  # GHSA-hxh3-vqpv-xpqv: hono/jsx renders plain strings unescaped in boundary components (XSS).
-  # Vulnerable <4.13.7; lifts the 4.13.5 copy @hono/node-server pulls through
-  # @google/genai > @modelcontextprotocol/sdk on the published sdk path. The <5 ceiling matches the
-  # hono ^4 peer range @hono/node-server declares.
-  hono@<4.13.7: ">=4.13.7 <5"
-  # GHSA-h3mg-xc3c-68pw (Address6 builds an unbounded parse diagnostic, stalling or crashing the
-  # process) and GHSA-j6r3-76f7-8jcv (isInSubnet compares addresses of different families, admitting
-  # an address outside an allowlist). Vulnerable <=10.7.0; lifts the copy express-rate-limit pulls
-  # through @google/genai > @modelcontextprotocol/sdk on the published sdk path, bounded to the v10 line.
-  ip-address@<10.7.1: ">=10.7.1 <11"
   # GHSA-f88m-g3jw-g9cj (high): sharp inherits libvips vulnerabilities. Vulnerable <0.35.0; lifts the
   # copy next pulls for image optimization (apps/docs only, private, not published to npm).
   sharp@<0.35.0: ">=0.35.0"
@@ -173,11 +163,6 @@ overrides:
   # The tree already resolves 3.3.18 for the other postcss copies, so this only dedupes onto it. The
   # <4 ceiling keeps it on the v3 API postcss declares, since v4 dropped the CommonJS entry point.
   nanoid@<3.3.17: ">=3.3.17 <4"
-  # GHSA-jqcg-44mw-7w3h (critical): proxy-addr IP spoofing via an IPv4-mapped IPv6 trust subnet.
-  # Vulnerable >=1.1.0 <2.0.8; lifts the 2.0.7 copy express pulls through
-  # @google/genai > @modelcontextprotocol/sdk on the published sdk path. The <3 ceiling matches the
-  # ^2.0.7 range express declares.
-  proxy-addr@<2.0.8: ">=2.0.8 <3"
   # GHSA-68fv-2mgg-jv7q (high): source-map-js event-loop DoS through indexed source-map section
   # offsets. Vulnerable >=1.0.0 <1.2.2; lifts the 1.2.1 copy postcss, tailwind and css-tree pull
   # (dev-only, and next in apps/docs), bounded to the v1 line they declare.
@@ -198,27 +183,7 @@ overrides:
   # Lifts the 1.16.0 copy axios pulls through deepl-node on the published ai-providers/sdk path, bounded
   # to the v1 line axios declares.
   follow-redirects@<1.16.1: ">=1.16.1 <2"
-  # @modelcontextprotocol/sdk advisories fixed in 1.32.0 (Dependabot alerts 59 to 64 and 67 to 68),
-  # vulnerable <1.32.0. This narrows the optional peer range of @google/genai (^1.25.2) so pnpm no
-  # longer installs a vulnerable copy, bounded to the v1 line genai declares.
-  "@modelcontextprotocol/sdk@<1.32.0": ">=1.32.0 <2"
 
-# GHSA-g3hv-75wg-m249: globparts amplification DoS in minimatch, patched only in 11.x. Reached through
-# exceljs 4.4.0 (latest) > archiver 5 / archiver-utils > glob@7 > minimatch 3, readdir-glob > minimatch 5.
-# No override: glob@7 needs minimatch 3 internals and breaks on 11
-# (TypeError in glob/sync.js). Unreachable: exceljs loads archiver only in its streaming
-# WorkbookWriter, which packages/exchange never uses, and no attacker-controlled glob
-# pattern reaches minimatch. Remove once an exceljs release above 4.4.0 drops archiver 5.
-# GHSA-c6wh-w8c3-cv3g: glob ignores an absolute `ignore` pattern when the root/cwd path contains braces,
-# patched only in 14.0.6. Reached through exceljs 4.4.0 (latest) > archiver 5 > archiver-utils 2 and 3 >
-# glob@7 and zip-stream > archiver-utils. No override: a cross-major lift to glob 14 breaks glob@7 callers.
-# Unreachable: the only glob call is the file.glob helper in archiver-utils/file.js, which archiver 5.3.2
-# never calls (its own glob uses readdir-glob), and exceljs only calls zip.append and zip.file. Remove once
-# an exceljs release above 4.4.0 drops archiver 5.
-auditConfig:
-  ignoreGhsas:
-    - GHSA-g3hv-75wg-m249
-    - GHSA-c6wh-w8c3-cv3g
 
 allowBuilds:
   '@google/genai': false
