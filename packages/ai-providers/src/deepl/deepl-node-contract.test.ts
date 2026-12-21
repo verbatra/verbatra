@@ -35,7 +35,7 @@ function respondJson(response: ServerResponse, status: number, body: unknown): v
   response.end(JSON.stringify(body));
 }
 
-async function captured(run: () => Promise<unknown>): Promise<unknown> {
+async function rejectionOf(run: () => Promise<unknown>): Promise<unknown> {
   try {
     await run();
   } catch (error) {
@@ -44,20 +44,15 @@ async function captured(run: () => Promise<unknown>): Promise<unknown> {
   throw new Error("expected the call to reject");
 }
 
-async function guarded(run: () => Promise<unknown>): Promise<unknown> {
-  try {
-    await guardProviderCall(run);
-  } catch (error) {
-    return error;
-  }
-  throw new Error("expected the call to reject");
+function guarded(run: () => Promise<unknown>): Promise<unknown> {
+  return rejectionOf(() => guardProviderCall(run));
 }
 
 describe("deepl-node wire contract", () => {
   it("sends the masked-wire options as a JSON body with ignore_tags as an array", async () => {
-    let captured: { contentType: string | undefined; body: Record<string, unknown> } | undefined;
+    let seen: { contentType: string | undefined; body: Record<string, unknown> } | undefined;
     handler = (request, body, response) => {
-      captured = {
+      seen = {
         contentType: request.headers["content-type"],
         body: JSON.parse(body) as Record<string, unknown>,
       };
@@ -76,8 +71,8 @@ describe("deepl-node wire contract", () => {
     });
 
     expect(result[0]?.text).toBe("<x>1</x> Hallo");
-    expect(captured?.contentType).toContain("application/json");
-    expect(captured?.body).toMatchObject({
+    expect(seen?.contentType).toContain("application/json");
+    expect(seen?.body).toMatchObject({
       text: ["{n} Hello"],
       target_lang: "de",
       tag_handling: "xml",
@@ -87,7 +82,7 @@ describe("deepl-node wire contract", () => {
       formality: "prefer_more",
       glossary_id: "g-1",
     });
-    expect(captured?.body).not.toHaveProperty("source_lang");
+    expect(seen?.body).not.toHaveProperty("source_lang");
   });
 
   it("exposes no Translator export, so the provider must construct a DeepLClient", async () => {
@@ -125,7 +120,7 @@ describe("deepl-node error failures reach guardProviderCall as structured Provid
   it("names the rate limit class and keeps the status the guard reads", async () => {
     handler = (_request, _body, response) => respondJson(response, 429, { message: "slow down" });
 
-    const error = await captured(() => clientFor().translateText("a", null, "de"));
+    const error = await rejectionOf(() => clientFor().translateText("a", null, "de"));
 
     expect(error).toBeInstanceOf(TooManyRequestsError);
     expect((error as { httpStatusCode?: number }).httpStatusCode).toBe(429);
@@ -146,8 +141,6 @@ describe("deepl-node error failures reach guardProviderCall as structured Provid
       serverUrl: `http://127.0.0.1:${unusedPort}`,
       maxRetries: 0,
     });
-    server = createServer();
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 
     const error = await guarded(() => refused.translateText("a", null, "de"));
 
