@@ -49,7 +49,7 @@ O `onProgress` recebe um `ProgressEvent`, uma união discriminada por `type`. Um
 | `repair` | um provedor de LLM pede de novo as chaves que sua primeira resposta deixou de fora | `locale`, `keys` |
 | `split-retry` | um lote cuja saída foi cortada é tentado de novo em duas metades | `locale`, `keys` |
 | `batch-finished` | um lote terminou, tenha dado certo ou não | `locale`, `batchIndex`, `totalBatches`, `durationMs`, `usage?` |
-| `writing` | logo antes de o arquivo de um locale ser gravado | `locale` |
+| `writing` | logo antes de o arquivo de um locale ser gravado | `locale`, `path?` |
 | `locale-finished` | o trabalho de um locale termina | `locale`, `status`, `translated`, `localeIndex`, `totalLocales` |
 | `run-finished` | todos os locales terminaram | `localesCompleted`, `localesFailed` |
 | `change-detected` | só no `watch`: uma alteração no arquivo de origem se estabilizou | `paths` |
