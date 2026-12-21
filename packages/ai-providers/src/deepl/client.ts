@@ -7,15 +7,15 @@ import type { DeepLClientBundle, DeepLTextResult, DeepLTranslateClient } from ".
 export function createDefaultClient(timeoutMs: number): DeepLClientBundle {
   const authKey = requireDeepLKey();
   const freeAccount = authKey.endsWith(":fx");
-  const loadTranslator = memoizeAsync(async () => {
+  const loadClient = memoizeAsync(async () => {
     await silenceSdkLogging();
-    const { Translator } = await loadSdkModule("deepl-node", () => import("deepl-node"));
-    return new Translator(authKey, { minTimeout: timeoutMs });
+    const { DeepLClient } = await loadSdkModule("deepl-node", () => import("deepl-node"));
+    return new DeepLClient(authKey, { minTimeout: timeoutMs });
   });
   const client: DeepLTranslateClient = {
     translateText: async (texts, sourceLang, targetLang, options): Promise<DeepLTextResult[]> =>
       (await (
-        await loadTranslator()
+        await loadClient()
       ).translateText(
         texts as string[],
         sourceLang as deepl.SourceLanguageCode | null,
