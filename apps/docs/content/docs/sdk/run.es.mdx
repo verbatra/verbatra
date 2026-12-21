@@ -56,7 +56,7 @@ queda como `status: "failed"` en la entrada de ese locale mientras la ejecución
 | `repair` | un proveedor LLM vuelve a pedir las claves que su primera respuesta omitió | `locale`, `keys` |
 | `split-retry` | un lote cuya salida se cortó se reintenta en dos mitades | `locale`, `keys` |
 | `batch-finished` | un lote ha terminado, con éxito o no | `locale`, `batchIndex`, `totalBatches`, `durationMs`, `usage?` |
-| `writing` | justo antes de escribir el archivo de un locale | `locale` |
+| `writing` | justo antes de escribir el archivo de un locale | `locale`, `path?` |
 | `locale-finished` | termina el trabajo de un locale | `locale`, `status`, `translated`, `localeIndex`, `totalLocales` |
 | `run-finished` | todos los locales han terminado | `localesCompleted`, `localesFailed` |
 | `change-detected` | solo `watch`: un cambio en el archivo de origen se ha asentado | `paths` |

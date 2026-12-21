@@ -701,6 +701,13 @@ export interface LocaleSummary {
    * run under `humanEdits: "overwrite"` with no `pinnedKeys`.
    */
   readonly protected: readonly ProtectedKey[];
+  /**
+   * Keys moved into the file that owns them without a provider call, because another target file
+   * of a multi-pattern config held their translation. Only present when at least one key moved, so a
+   * single-pattern config never carries it. A moved key whose source also changed is translated
+   * instead and appears in {@link LocaleSummary.translated}.
+   */
+  readonly relocated?: readonly string[];
   /** Unreadable rows from an imported handoff. Always empty for a {@link translate} run. */
   readonly malformedRows: readonly MalformedRowReport[];
   /** Repeated keys from an imported handoff. Always empty for a {@link translate} run. */

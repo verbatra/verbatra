@@ -176,6 +176,29 @@ describe("localeWatchPaths locale files", () => {
     ]);
   });
 
+  it("lists every pattern's file per locale for an array config, source locale first", async () => {
+    const fx = await committed();
+
+    const { locales } = await localeWatchPaths({
+      config: baseConfig({
+        targetLocales: ["de"],
+        files: { pattern: ["locales/{locale}.json", "extra/{locale}/app.json"] },
+      }),
+      cwd: fx.root,
+    });
+
+    expect(locales).toEqual([
+      {
+        locale: "en",
+        paths: [join(fx.root, "locales", "en.json"), join(fx.root, "extra", "en", "app.json")],
+      },
+      {
+        locale: "de",
+        paths: [join(fx.root, "locales", "de.json"), join(fx.root, "extra", "de", "app.json")],
+      },
+    ]);
+  });
+
   it("adds the stringsdict file next to an apple-strings file", async () => {
     const fx = await committed();
 

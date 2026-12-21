@@ -49,7 +49,7 @@ function translate(
 | `repair` | LLM プロバイダーが、最初のレスポンスで抜けたキーを再リクエストする | `locale`、`keys` |
 | `split-retry` | 出力が途中で切れたバッチを、2 つに分けて再試行する | `locale`、`keys` |
 | `batch-finished` | バッチが、成功したかどうかにかかわらず終了した | `locale`、`batchIndex`、`totalBatches`、`durationMs`、`usage?` |
-| `writing` | ロケールのファイルを書き込む直前 | `locale` |
+| `writing` | ロケールのファイルを書き込む直前 | `locale`, `path?` |
 | `locale-finished` | ロケールの処理が終わる | `locale`、`status`、`translated`、`localeIndex`、`totalLocales` |
 | `run-finished` | すべてのロケールが終了した | `localesCompleted`、`localesFailed` |
 | `change-detected` | `watch` のみ：ソースファイルの変更が落ち着いた | `paths` |

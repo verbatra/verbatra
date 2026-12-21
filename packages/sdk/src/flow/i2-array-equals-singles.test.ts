@@ -34,6 +34,7 @@ const CASES: readonly FlowCase[] = [
   { name: "diff", supported: true, flow: ({ config, cwd }) => diff({ config, cwd }) },
   {
     name: "translate",
+    supported: true,
     flow: ({ config, cwd }) =>
       translate({ config, cwd }, { createProvider: () => makeStubProvider().provider }),
   },
