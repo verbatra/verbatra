@@ -372,6 +372,7 @@ export {
 } from "./flow/key-value.js";
 export type {
   MisplacedKeyReport,
+  OrphanFilesReport,
   StrayCopyReport,
 } from "./flow/layout-report.js";
 export type { LimitsFileNotice } from "./flow/limits-notice.js";

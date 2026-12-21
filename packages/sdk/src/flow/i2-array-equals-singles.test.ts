@@ -10,7 +10,9 @@ import {
 import { makeStubProvider } from "../test-support.js";
 import { check } from "./check.js";
 import { diff } from "./diff.js";
+import { provenanceReport } from "./provenance-report.js";
 import { pseudolocalize } from "./pseudo.js";
+import { reviewQueue } from "./review-queue.js";
 import { translate } from "./translate-project.js";
 import { exportWorkbook } from "./workbook/export-workbook.js";
 import { importWorkbook } from "./workbook/import-workbook.js";
@@ -32,6 +34,16 @@ function handoffOf(context: HarnessContext): string {
 const CASES: readonly FlowCase[] = [
   { name: "check", supported: true, flow: ({ config, cwd }) => check({ config, cwd }) },
   { name: "diff", supported: true, flow: ({ config, cwd }) => diff({ config, cwd }) },
+  {
+    name: "provenance-report",
+    supported: true,
+    flow: ({ config, cwd }) => provenanceReport({ config, cwd }),
+  },
+  {
+    name: "review-queue",
+    supported: true,
+    flow: ({ config, cwd }) => reviewQueue({ config, cwd }),
+  },
   {
     name: "translate",
     supported: true,

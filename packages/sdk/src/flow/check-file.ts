@@ -16,13 +16,15 @@ import { formatPatterns } from "../locale-path/format-patterns.js";
 import {
   type LayoutContext,
   readSourceLayout,
+  readTargetLayout,
   type SourceLayout,
+  type SourcePatternRead,
 } from "../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import { isSharedCatalogueFormat } from "../locale-path/shared-catalogue-format.js";
 import { projectRelativeMessage } from "../project-relative.js";
 import { selectAdapter } from "../selection/select-adapter.js";
-import type { MisplacedKeyReport } from "./layout-report.js";
+import { layoutReportOf, type MisplacedKeyReport } from "./layout-report.js";
 import { type LimitsFileNotice, limitsIgnoredNotice } from "./limits-notice.js";
 import { findIncompletePlurals, type IncompletePlural } from "./plural-completeness.js";
 import {
@@ -320,12 +322,13 @@ async function checkTargetFile(
   if (read.kind === "syntax") {
     return summary(context, "target", [syntaxOnly(locale, read.finding)], []);
   }
-  const layout = await readSourceLayout(layoutContextOf(context));
-  const own = layout.patterns[named.patternIndex]?.read ?? layout.merged;
+  const layoutContext = layoutContextOf(context);
+  const sourceLayout = await readSourceLayout(layoutContext);
+  const own = (sourceLayout.patterns[named.patternIndex] as SourcePatternRead).read;
   const qa = qaContextFor(context, own.invalidIcuKeys);
   const checked = checkAgainstSource(context, qa, own.resource, read.result.resource);
   const misplaced = isMultiPattern(context)
-    ? misplacedIn(context, layout, named, read.result.resource)
+    ? await misplacedIn(context, layoutContext, sourceLayout, locale)
     : [];
   return summary(
     context,
@@ -335,26 +338,17 @@ async function checkTargetFile(
   );
 }
 
-function misplacedIn(
+async function misplacedIn(
   context: FileCheckContext,
-  layout: SourceLayout,
-  named: NamedFile,
-  target: LocaleResource,
-): readonly MisplacedKeyReport[] {
+  layoutContext: LayoutContext,
+  source: SourceLayout,
+  locale: string,
+): Promise<readonly MisplacedKeyReport[]> {
+  const target = await readTargetLayout({ ...layoutContext, source, locale });
   const here = displayPath(context.path, context.cwd);
-  const found: MisplacedKeyReport[] = [];
-  for (const key of target.entries.keys()) {
-    const owner = layout.ownerOfKey(key);
-    if (owner !== undefined && owner !== named.patternIndex) {
-      const ownerFile = layout.patterns[owner]?.path ?? "";
-      const expectedIn = displayPath(
-        context.resolver.pathsFor(named.locale)[owner] ?? ownerFile,
-        context.cwd,
-      );
-      found.push({ key, expectedIn, foundIn: [here] });
-    }
-  }
-  return found;
+  return layoutReportOf(target, context.cwd).misplaced.filter((entry) =>
+    entry.foundIn.includes(here),
+  );
 }
 
 async function checkCatalogue(
