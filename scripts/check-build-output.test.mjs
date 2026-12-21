@@ -712,6 +712,7 @@ describe("findNodeOnlyTokens by import form", () => {
 
   it.each([
     'const path = "node:path is a word in this string";',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: scanner fixture text holding a literal template placeholder, not a template literal.
     "const label = `nodes: ${count}`;",
     'import{useState}from"react";',
     'if(typeof process<"u")return process.versions.node;',
