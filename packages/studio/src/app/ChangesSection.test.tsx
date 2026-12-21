@@ -550,3 +550,39 @@ describe("ChangesSection key diff", () => {
     expect(view.query("[data-git-show-more]")).toBeNull();
   });
 });
+
+describe("ChangesSection over several patterns", () => {
+  const FILES: readonly GitFile[] = [
+    { path: "a/de.json", locales: ["de"], state: "modified", pattern: "a/{locale}.json" },
+    { path: "b/de.json", locales: ["de"], state: "added", pattern: "b/{locale}.json" },
+  ];
+
+  it("gives each file its own toggle and reports the file on click", () => {
+    const onToggle = vi.fn();
+    const view = render(section({ status: status(FILES), onToggle }));
+
+    const toggles = view.all("[data-git-toggle]");
+    click(toggles[1] as HTMLElement);
+
+    expect(toggles).toHaveLength(2);
+    expect(onToggle).toHaveBeenCalledWith({
+      locale: "de",
+      path: "b/de.json",
+      position: 1,
+      perFile: true,
+    });
+  });
+
+  it("opens the diff under the file it belongs to", () => {
+    const open: OpenDiff = { locale: "de", path: "b/de.json", position: 1, perFile: true };
+    const view = render(section({ status: status(FILES), open, diff: diffOf() }));
+
+    const rows = view.all("[data-git-file]");
+
+    expect(rows[0]?.querySelector("[data-git-diff]")).toBeNull();
+    expect(rows[1]?.querySelector("[data-git-diff]")).not.toBeNull();
+    expect(rows[1]?.querySelector("[data-git-diff]")?.getAttribute("data-git-scope")).toBe(
+      "b/de.json",
+    );
+  });
+});

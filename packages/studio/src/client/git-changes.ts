@@ -124,12 +124,14 @@ export interface ChangeRow {
   readonly state: GitFileState;
   readonly diffLocales: readonly string[];
   readonly clean: boolean;
+  readonly perFile?: true;
 }
 
 export function changeRows(files: readonly GitFile[]): readonly ChangeRow[] {
   const offered = new Set<string>();
   return files.map((file) => {
-    const diffLocales = file.locales.filter((locale) => !offered.has(locale));
+    const perFile = file.pattern !== undefined;
+    const diffLocales = file.locales.filter((locale) => perFile || !offered.has(locale));
     for (const locale of diffLocales) {
       offered.add(locale);
     }
@@ -139,6 +141,7 @@ export function changeRows(files: readonly GitFile[]): readonly ChangeRow[] {
       state: file.state,
       diffLocales,
       clean: false,
+      ...(perFile ? { perFile: true as const } : {}),
     };
   });
 }
@@ -147,6 +150,23 @@ export interface OpenDiff {
   readonly locale: string;
   readonly path: string;
   readonly position: number;
+  readonly perFile?: true;
+}
+
+export function isOpenRow(row: ChangeRow, open: OpenDiff | undefined): boolean {
+  return (
+    open !== undefined &&
+    row.diffLocales.includes(open.locale) &&
+    (open.perFile !== true || row.path === open.path)
+  );
+}
+
+export function sameDiff(first: OpenDiff, second: OpenDiff): boolean {
+  return first.locale === second.locale && (first.perFile !== true || first.path === second.path);
+}
+
+export function diffScopePath(open: OpenDiff | undefined): string | undefined {
+  return open?.perFile === true ? open.path : undefined;
 }
 
 export function withOpenRow(
@@ -154,7 +174,7 @@ export function withOpenRow(
   open: OpenDiff | undefined,
   diffState: GitFileState | "unchanged" | undefined,
 ): readonly ChangeRow[] {
-  if (open === undefined || rows.some((row) => row.diffLocales.includes(open.locale))) {
+  if (open === undefined || rows.some((row) => isOpenRow(row, open))) {
     return rows;
   }
   const clean = diffState === undefined || diffState === "unchanged";
@@ -167,6 +187,7 @@ export function withOpenRow(
       state: clean ? "modified" : diffState,
       diffLocales: [open.locale],
       clean,
+      ...(open.perFile === true ? { perFile: true as const } : {}),
     },
     ...rows.slice(at),
   ];

@@ -16,7 +16,12 @@ export const gitLocaleDiffHandler: RpcHandler<"git.localeDiff"> = async (params,
     );
   }
   return localeGitDiff(
-    { config: deps.config.config, cwd: deps.projectRoot, locale: params.locale },
+    {
+      config: deps.config.config,
+      cwd: deps.projectRoot,
+      locale: params.locale,
+      ...(params.path === undefined ? {} : { path: params.path }),
+    },
     {
       ...(deps.execFileImpl !== undefined ? { execFile: deps.execFileImpl } : {}),
       ...(deps.adapterRegistry !== undefined ? { adapterRegistry: deps.adapterRegistry } : {}),

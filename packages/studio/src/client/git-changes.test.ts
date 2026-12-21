@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   applyGitDiff,
   applyGitStatus,
+  type ChangeRow,
   canOpenInTranslations,
   changeRows,
+  diffScopePath,
   diffSummary,
   GIT_DIFF_MAX_ENTRIES,
   GIT_DIFF_MAX_VALUE_CHARS,
@@ -14,6 +16,8 @@ import {
   type GitFile,
   type GitStatusView,
   isCutText,
+  isOpenRow,
+  sameDiff,
   transientGitError,
   translationsHash,
   withOpenRow,
@@ -400,5 +404,65 @@ describe("applyGitDiff", () => {
     });
 
     expect(second).toMatchObject({ stale: true, error: { code: "GIT_FAILED" }, data: loaded.data });
+  });
+});
+
+describe("rows over several patterns", () => {
+  const first: GitFile = { ...file("a/de.json", ["de"]), pattern: "a/{locale}.json" };
+  const second: GitFile = { ...file("b/de.json", ["de"]), pattern: "b/{locale}.json" };
+
+  it("offers a diff toggle on every pattern file of the same locale", () => {
+    const rows = changeRows([first, second]);
+
+    expect(rows.map((row) => [row.path, row.diffLocales, row.perFile])).toEqual([
+      ["a/de.json", ["de"], true],
+      ["b/de.json", ["de"], true],
+    ]);
+  });
+
+  it("still offers a sibling file no toggle of its own", () => {
+    const rows = changeRows([first, file("a/de.stringsdict", ["de"])]);
+
+    expect(rows.map((row) => row.diffLocales)).toEqual([["de"], []]);
+  });
+
+  it("matches an open per-file diff to its own row only", () => {
+    const [one, two] = changeRows([first, second]);
+    const open = { locale: "de", path: "b/de.json", position: 1, perFile: true as const };
+
+    expect(isOpenRow(one as ChangeRow, open)).toBe(false);
+    expect(isOpenRow(two as ChangeRow, open)).toBe(true);
+    expect(isOpenRow(two as ChangeRow, undefined)).toBe(false);
+  });
+
+  it("matches a legacy open diff by locale alone", () => {
+    const [row] = changeRows([file("locales/de.json", ["de"])]);
+
+    expect(isOpenRow(row as ChangeRow, { locale: "de", path: "elsewhere", position: 0 })).toBe(
+      true,
+    );
+  });
+
+  it("tells two per-file opens of one locale apart, and asks the server for the path only then", () => {
+    const one = { locale: "de", path: "a/de.json", position: 0, perFile: true as const };
+    const two = { ...one, path: "b/de.json" };
+    const legacy = { locale: "de", path: "x", position: 0 };
+
+    expect(sameDiff(one, two)).toBe(false);
+    expect(sameDiff(one, one)).toBe(true);
+    expect(sameDiff(legacy, { ...legacy, path: "y" })).toBe(true);
+    expect(diffScopePath(two)).toBe("b/de.json");
+    expect(diffScopePath(legacy)).toBeUndefined();
+    expect(diffScopePath(undefined)).toBeUndefined();
+  });
+
+  it("keeps a closed per-file row as a clean per-file row", () => {
+    const rows = withOpenRow(
+      [],
+      { locale: "de", path: "b/de.json", position: 0, perFile: true },
+      "unchanged",
+    );
+
+    expect(rows).toMatchObject([{ path: "b/de.json", clean: true, perFile: true }]);
   });
 });
