@@ -789,6 +789,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
     ...protection.reasons.keys(),
   ]);
   const localeUsage = combineUsage(translation.usage, generation.usage);
+  const lockEntries = computeLockEntries(params, merged, withheld, generation.accepted);
   return {
     summary: withCancelledKeys(
       baseSummary({
@@ -820,10 +821,14 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
       }),
       [...cancelled, ...generation.cancelled],
     ),
-    lockEntries: computeLockEntries(params, merged, withheld, generation.accepted),
+    lockEntries,
     provenance: settleProvenance(pending, written, new Set(merged.keys())),
     cacheAdditions,
-    foreignLockKeys: foreignLockKeys(params.baseline, heldKeysOf(params.source, target)),
+    foreignLockKeys: foreignLockKeys(
+      params.baseline,
+      heldKeysOf(params.source, target),
+      lockEntries,
+    ),
     heldKeys: new Set(merged.keys()),
   };
 }
