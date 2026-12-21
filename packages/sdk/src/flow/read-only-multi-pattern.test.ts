@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createI18nextJsonAdapter } from "@verbatra/format-adapters";
 import { describe, expect, it } from "vitest";
@@ -194,6 +194,42 @@ describe("locale snapshot over several patterns", () => {
     expect(after.hashes.get("alpha")).not.toBe(before.hashes.get("alpha"));
     expect(after.hashes.get("gamma")).toBe(before.hashes.get("gamma"));
     expect([...after.hashes.keys()]).toEqual(["alpha", "gamma", "old"]);
+  });
+});
+
+describe("locale snapshot over several patterns without a readable source", () => {
+  it("still hashes the target files when a source file is missing", async () => {
+    const cwd = await messy();
+    await rm(join(cwd, "locales/en/admin.json"));
+
+    const snapshot = await readLocaleFileSnapshot({ config: multiConfig(), cwd, locale: "de" });
+
+    expect([...snapshot.hashes.keys()].sort()).toEqual(["alpha", "gamma", "old"]);
+    expect(snapshot.hashes.get("alpha")?.split("+")).toHaveLength(2);
+  });
+
+  it("reads an absent target file as an empty snapshot", async () => {
+    const cwd = await makeTempDir();
+
+    const snapshot = await readLocaleFileSnapshot({ config: multiConfig(), cwd, locale: "de" });
+
+    expect(snapshot.hashes.size).toBe(0);
+  });
+});
+
+describe("diff orphanedIn over several patterns", () => {
+  it("names the files of every orphaned key, an extra plural form included", async () => {
+    const dir = await makeTempDir();
+    await put(dir, "locales/en/common.json", { item_one: "one", item_other: "many" });
+    await put(dir, "locales/en/admin.json", { gamma: "Gamma" });
+    await put(dir, COMMON_DE, { item_one: "eins", item_other: "viele", item_few: "wenige" });
+    await put(dir, ADMIN_DE, { gamma: "G" });
+
+    const summary = await diff({ config: multiConfig(), cwd: dir });
+
+    const [de] = summary.locales;
+    expect(de?.orphaned).toEqual(["item_few"]);
+    expect(de?.orphanedIn).toEqual([{ key: "item_few", files: [COMMON_DE] }]);
   });
 });
 

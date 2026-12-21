@@ -11,6 +11,7 @@ import {
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import { readTarget } from "./diff-locales.js";
+import { readTargetFile } from "./read-target.js";
 
 /**
  * One locale file reduced to a per-key content hash. Holding hashes rather than values keeps a
@@ -93,11 +94,33 @@ export async function readLocaleFileSnapshot(
   return { locale: input.locale, hashes };
 }
 
+async function perFileHashes(context: LayoutContext, locale: string): Promise<Map<string, string>> {
+  const { config, resolver, fs, adapter } = context;
+  const held = new Map<string, string[]>();
+  for (const path of resolver.pathsFor(locale)) {
+    const { resource } = await readTargetFile({
+      path,
+      label: path,
+      format: config.format,
+      locale,
+      adapter,
+      fs,
+    });
+    for (const [key, entry] of resource.entries) {
+      held.set(key, [...(held.get(key) ?? []), contentHash(entry)]);
+    }
+  }
+  return new Map([...held].map(([key, hashes]) => [key, hashes.join("+")]));
+}
+
 async function multiPatternHashes(
   context: LayoutContext,
   locale: string,
 ): Promise<Map<string, string>> {
-  const source = await readSourceLayout(context);
+  const source = await readSourceLayout(context).catch(() => undefined);
+  if (source === undefined) {
+    return perFileHashes(context, locale);
+  }
   const target = await readTargetLayout({ ...context, source, locale });
   const hashes = new Map<string, string>();
   for (const [key, entry] of target.merged.entries) {

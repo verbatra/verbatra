@@ -42,7 +42,11 @@ export interface LocaleLayoutReport {
   readonly orphanFiles: readonly OrphanFilesReport[];
 }
 
-export function layoutReportOf(target: TargetLayout, cwd: string): LocaleLayoutReport {
+export function layoutReportOf(
+  target: TargetLayout,
+  cwd: string,
+  orphaned: readonly string[],
+): LocaleLayoutReport {
   const files = target.patterns.map((pattern) => displayPath(pattern.path, cwd));
   const fileOf = (index: number): string => files[index] ?? "";
   const { findings } = target;
@@ -57,9 +61,9 @@ export function layoutReportOf(target: TargetLayout, cwd: string): LocaleLayoutR
       keptIn: fileOf(entry.ownerIndex),
       copiesIn: entry.copies.map(fileOf),
     })),
-    orphanFiles: findings.orphans.map((entry) => ({
-      key: entry.key,
-      files: entry.heldBy.map(fileOf),
-    })),
+    orphanFiles: orphaned.flatMap((key) => {
+      const heldBy = target.holders.get(key);
+      return heldBy === undefined ? [] : [{ key, files: heldBy.map(fileOf) }];
+    }),
   };
 }
