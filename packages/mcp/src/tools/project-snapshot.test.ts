@@ -30,6 +30,23 @@ describe("project.snapshot", () => {
     });
   });
 
+  it("reports a pattern list as one joined string until the plural field exists", async () => {
+    const context = makeContext({
+      config: baseLoadedConfig({
+        config: baseVerbatraConfig({
+          files: { pattern: ["locales/{locale}/a.json", "locales/{locale}/b.json"] },
+        }),
+      }),
+    });
+
+    const outcome = await projectSnapshotTool.execute({}, context);
+
+    expect(outcome).toMatchObject({
+      kind: "ok",
+      result: { files: { pattern: "locales/{locale}/a.json, locales/{locale}/b.json" } },
+    });
+  });
+
   it("reports the configured humanEdits policy and prune setting", async () => {
     const context = makeContext({
       config: baseLoadedConfig({

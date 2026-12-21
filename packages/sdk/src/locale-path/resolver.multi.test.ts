@@ -111,15 +111,18 @@ describe("collisions across patterns", () => {
     );
     expect(error.code).toBe("LOCALE_PATH_COLLISION");
     expect(error.message).toBe(
-      `The pattern "a/{locale}.json" for the locale "en" and the pattern "a/../a/{locale}.json" for the locale "en" both resolve to ${resolve(CWD, "a/en.json")}.`,
+      `The pattern "a/{locale}.json" (index 0) for the locale "en" and the pattern "a/../a/{locale}.json" (index 1) for the locale "en" both resolve to ${resolve(CWD, "a/en.json")}.`,
     );
   });
 
-  it("catches a pattern repeated verbatim", () => {
+  it("catches a pattern repeated verbatim, naming both indexes", () => {
     const error = failure(() =>
       createLocalePathResolver(CWD, config(["x/{locale}.json", "x/{locale}.json"])),
     );
     expect(error.code).toBe("LOCALE_PATH_COLLISION");
+    expect(error.message).toBe(
+      `The pattern "x/{locale}.json" is listed at indexes 0 and 1, so both resolve to ${resolve(CWD, "x/en.json")}.`,
+    );
   });
 
   it("catches pattern B source equal to pattern A target, naming both pairs", () => {
@@ -128,11 +131,11 @@ describe("collisions across patterns", () => {
     );
     expect(error.code).toBe("LOCALE_PATH_COLLISION");
     expect(error.message).toBe(
-      `The pattern "a/{locale}.json" for the locale "de" and the pattern "a/{locale}/../de.json" for the locale "en" both resolve to ${resolve(CWD, "a/de.json")}.`,
+      `The pattern "a/{locale}.json" (index 0) for the locale "de" and the pattern "a/{locale}/../de.json" (index 1) for the locale "en" both resolve to ${resolve(CWD, "a/de.json")}.`,
     );
   });
 
-  it("catches a source of one pattern equal to a target of another", () => {
+  it("catches two differently spelled patterns that reach the same file", () => {
     const error = failure(() =>
       createLocalePathResolver(
         CWD,
@@ -142,9 +145,12 @@ describe("collisions across patterns", () => {
       ),
     );
     expect(error.code).toBe("LOCALE_PATH_COLLISION");
+    expect(error.message).toBe(
+      `The pattern "a/{locale}.json" (index 0) for the locale "en" and the pattern "b/{locale}/../../a/{locale}.json" (index 1) for the locale "en" both resolve to ${resolve(CWD, "a/en.json")}.`,
+    );
   });
 
-  it("compares resolved paths, so backslash patterns collide only where the platform reads them as separators", () => {
+  it("resolver collision for a backslash twin is win32 only, because POSIX reads the backslash as a file name character (the schema refuses the pair on every OS)", () => {
     const build = (): unknown =>
       createLocalePathResolver(CWD, config(["locales/{locale}.json", "locales\\{locale}.json"]));
     if (process.platform === "win32") {

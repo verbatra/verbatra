@@ -30,8 +30,36 @@ describe("files.pattern as a list", () => {
     ]);
   });
 
-  it("refuses an empty list", () => {
-    expect(parse([]).success).toBe(false);
+  it("refuses an empty list and names the reason", () => {
+    expect(messages([])).toEqual(["files.pattern must list at least one pattern"]);
+  });
+
+  it.each([
+    ["a missing pattern", undefined],
+    ["a number", 3],
+    ["an object", {}],
+  ])("refuses %s with the shape message", (_label, pattern) => {
+    expect(messages(pattern)).toEqual([
+      "files.pattern must be a pattern string or a non-empty list of pattern strings",
+    ]);
+  });
+
+  it("names the typo key and the missing pattern for a misspelt files key", () => {
+    const result = verbatraConfigSchema.safeParse({
+      sourceLocale: "en",
+      targetLocales: ["de"],
+      format: "i18next-json",
+      files: { patern: "locales/{locale}.json" },
+      provider: { id: "none" },
+    });
+    expect(!result.success && result.error.issues.map((issue) => issue.message)).toEqual([
+      "files.pattern must be a pattern string or a non-empty list of pattern strings",
+      'Unrecognized key: "patern"',
+    ]);
+  });
+
+  it("keeps the single-string token message", () => {
+    expect(messages("locales/en.json")).toEqual(["files.pattern must contain the {locale} token"]);
   });
 
   it("refuses an item without the locale token", () => {
@@ -41,7 +69,10 @@ describe("files.pattern as a list", () => {
   });
 
   it("refuses an empty item", () => {
-    expect(parse(["a/{locale}.json", ""]).success).toBe(false);
+    expect(messages(["a/{locale}.json", ""])).toEqual([
+      "Too small: expected string to have >=1 characters",
+      "files.pattern must contain the {locale} token",
+    ]);
   });
 
   it("refuses a list for a format that is not on the allowlist, naming the format", () => {
@@ -56,15 +87,29 @@ describe("files.pattern as a list", () => {
     ]);
   });
 
-  it("refuses a repeated pattern", () => {
+  const SAME = "files.pattern entry";
+
+  it("refuses a repeated pattern, quoting both spellings with their indexes", () => {
     expect(messages(["a/{locale}.json", "a/{locale}.json"])).toEqual([
-      'files.pattern repeats the pattern at index 0: "a/{locale}.json"',
+      `${SAME} 1 ("a/{locale}.json") names the same path as entry 0 ("a/{locale}.json"), ignoring case and separator spelling`,
     ]);
   });
 
   it("refuses two spellings that normalize to the same path, including backslashes", () => {
     expect(messages(["a/{locale}.json", ".\\a\\{locale}.json"])).toEqual([
-      'files.pattern repeats the pattern at index 0: ".\\a\\{locale}.json"',
+      `${SAME} 1 (".\\a\\{locale}.json") names the same path as entry 0 ("a/{locale}.json"), ignoring case and separator spelling`,
+    ]);
+  });
+
+  it("refuses patterns that differ only by a trailing separator", () => {
+    expect(messages(["a/{locale}/", "a/{locale}"])).toEqual([
+      `${SAME} 1 ("a/{locale}") names the same path as entry 0 ("a/{locale}/"), ignoring case and separator spelling`,
+    ]);
+  });
+
+  it("refuses patterns that differ only in case", () => {
+    expect(messages(["Locales/{locale}.json", "locales/{locale}.json"])).toEqual([
+      `${SAME} 1 ("locales/{locale}.json") names the same path as entry 0 ("Locales/{locale}.json"), ignoring case and separator spelling`,
     ]);
   });
 

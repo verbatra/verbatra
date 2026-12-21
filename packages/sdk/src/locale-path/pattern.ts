@@ -15,5 +15,5 @@ export function expandPattern(pattern: string, spelling: string): string {
 }
 
 export function normalizePattern(pattern: string): string {
-  return posix.normalize(pattern.replaceAll("\\", "/"));
+  return posix.normalize(pattern.replaceAll("\\", "/")).replace(/\/+$/, "");
 }

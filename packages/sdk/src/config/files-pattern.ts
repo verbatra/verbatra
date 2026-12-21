@@ -29,15 +29,15 @@ export function findFilesPatternIssues(scope: FilesPatternScope): readonly Files
   const firstSeen = new Map<string, number>();
   const issues: FilesPatternIssue[] = [];
   patterns.forEach((pattern, index) => {
-    const normalized = normalizePattern(pattern);
-    const first = firstSeen.get(normalized);
+    const key = normalizePattern(pattern).toLowerCase();
+    const first = firstSeen.get(key);
     if (first === undefined) {
-      firstSeen.set(normalized, index);
+      firstSeen.set(key, index);
       return;
     }
     issues.push({
       path: [index],
-      message: `files.pattern repeats the pattern at index ${first}: "${pattern}"`,
+      message: `files.pattern entry ${index} ("${pattern}") names the same path as entry ${first} ("${patterns[first]}"), ignoring case and separator spelling`,
     });
   });
   return issues;

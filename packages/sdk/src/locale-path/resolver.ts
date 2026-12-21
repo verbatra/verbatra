@@ -38,6 +38,14 @@ export interface LocalePathResolverConfig {
   };
 }
 
+/** The configured locale and the configured pattern that own a file path. */
+export interface LocalePathOwner {
+  /** The configured locale whose file the path is. */
+  readonly locale: string;
+  /** The pattern string, exactly as configured, that produced the path. */
+  readonly pattern: string;
+}
+
 /** The two-way mapping between locales and their absolute file paths. */
 export interface LocalePathResolver {
   /**
@@ -64,7 +72,7 @@ export interface LocalePathResolver {
    *
    * Always `undefined` for a shared-catalogue format.
    */
-  ownerOf(absolutePath: string): { readonly locale: string; readonly pattern: string } | undefined;
+  ownerOf(absolutePath: string): LocalePathOwner | undefined;
   /**
    * The configured locale owning an absolute path, or `undefined` when the path belongs to no
    * configured locale. The path is resolved against the resolver's `cwd` and normalized before
@@ -117,25 +125,18 @@ function safeSpelling(locale: string, context: SpellingContext): string {
   return spelling;
 }
 
-interface PathOwner {
-  readonly locale: string;
-  readonly pattern: string;
-}
-
-interface IndexedOwner extends PathOwner {
+interface IndexedOwner extends LocalePathOwner {
   readonly index: number;
 }
 
-function collisionMessage(
-  claimed: PathOwner,
-  next: PathOwner,
-  path: string,
-  several: boolean,
-): string {
-  if (!several) {
+function collisionMessage(claimed: IndexedOwner, next: IndexedOwner, path: string): string {
+  if (claimed.index === next.index || claimed.pattern === next.pattern) {
+    if (claimed.index !== next.index) {
+      return `The pattern "${claimed.pattern}" is listed at indexes ${claimed.index} and ${next.index}, so both resolve to ${path}.`;
+    }
     return `The locales "${claimed.locale}" and "${next.locale}" both resolve to ${path}.`;
   }
-  return `The pattern "${claimed.pattern}" for the locale "${claimed.locale}" and the pattern "${next.pattern}" for the locale "${next.locale}" both resolve to ${path}.`;
+  return `The pattern "${claimed.pattern}" (index ${claimed.index}) for the locale "${claimed.locale}" and the pattern "${next.pattern}" (index ${next.index}) for the locale "${next.locale}" both resolve to ${path}.`;
 }
 
 function buildForwardMap(
@@ -150,10 +151,7 @@ function buildForwardMap(
       const next = { locale, pattern, index };
       const claimed = forward.get(path);
       if (claimed !== undefined && (claimed.locale !== locale || claimed.index !== index)) {
-        throw new SdkError(
-          "LOCALE_PATH_COLLISION",
-          collisionMessage(claimed, next, path, patterns.length > 1),
-        );
+        throw new SdkError("LOCALE_PATH_COLLISION", collisionMessage(claimed, next, path));
       }
       forward.set(path, next);
     }
@@ -250,7 +248,7 @@ export function createLocalePathResolver(
   const forward = buildForwardMap(config, patterns, pathOf);
   const pathsFor = (locale: string): readonly string[] =>
     patterns.map((pattern) => pathOf(pattern, locale));
-  const ownerOf = (absolutePath: string): PathOwner | undefined => {
+  const ownerOf = (absolutePath: string): LocalePathOwner | undefined => {
     const owner = forward.get(resolve(cwd, absolutePath));
     return owner === undefined ? undefined : { locale: owner.locale, pattern: owner.pattern };
   };

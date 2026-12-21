@@ -16,6 +16,30 @@ function options(): WatchOptions {
   return { config: makeConfig(), cwd: "/proj", json: false };
 }
 
+describe("runWatch: banner", () => {
+  it("names every configured pattern, joined with a comma and a space", async () => {
+    const { streams, err } = captureStreams();
+    const { deps } = recordingDeps({
+      watch: async (input) => {
+        input.onReady?.();
+        return { stop: async () => {} } satisfies WatchController;
+      },
+    });
+    const config = makeConfig({
+      files: { pattern: ["locales/{locale}/a.json", "locales/{locale}/b.json"] },
+    });
+
+    const session = runWatch({ config, cwd: "/proj", json: false }, deps, plainUi(streams));
+    await flush();
+    session.requestStop();
+    await session.done;
+
+    expect(err()).toContain(
+      "verbatra: watching en (locales/{locale}/a.json, locales/{locale}/b.json); running initial translation",
+    );
+  });
+});
+
 describe("runWatch: stop handling", () => {
   let unhandled: unknown[];
   const onUnhandled = (reason: unknown): void => {

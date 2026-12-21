@@ -642,6 +642,7 @@ export {
 export { formatPatterns } from "./locale-path/format-patterns.js";
 export {
   createLocalePathResolver,
+  type LocalePathOwner,
   type LocalePathResolver,
   type LocalePathResolverConfig,
 } from "./locale-path/resolver.js";

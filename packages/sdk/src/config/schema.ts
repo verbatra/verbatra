@@ -102,7 +102,15 @@ export const verbatraConfigSchema = z
     targetLocales: z.array(localeCodeSchema).min(1),
     format: formatIdSchema,
     files: z.strictObject({
-      pattern: z.union([filesPatternSchema, z.array(filesPatternSchema).min(1)]),
+      pattern: z.union(
+        [
+          filesPatternSchema,
+          z
+            .array(filesPatternSchema)
+            .min(1, { error: "files.pattern must list at least one pattern" }),
+        ],
+        { error: "files.pattern must be a pattern string or a non-empty list of pattern strings" },
+      ),
       localeStyle: z.enum(LOCALE_STYLES).optional(),
     }),
     provider: providerConfigSchema,
