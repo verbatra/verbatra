@@ -434,7 +434,7 @@ const scaffoldingMetadata: {
 
 <AvailableFrom version="0.12.0" />
 
-Detects a project's locale file format and layout from its files, the way `verbatra init` does before writing a config. It writes nothing and calls no provider. It scans the directory (skipping hidden directories, `node_modules`, and build output, within a bounded depth and entry count) for files a registered adapter claims, finds the path segment that spells a locale in each, and keeps the file pattern covering the most locales. The format is the one whose adapter `canHandle` claims every matched file given its content; for JSON, where every JSON adapter does, a single matching i18n library in `package.json` decides.
+Detects a project's locale file format and layout from its files. It writes nothing and calls no provider. It scans the directory (skipping hidden directories, `node_modules`, and build output) for files a registered adapter claims, finds the path segment that spells a locale in each, and keeps the file pattern covering the most locales. The format is the one whose adapter `canHandle` claims every matched file given its content; for JSON, where every JSON adapter does, a single matching i18n library in `package.json` decides.
 
 ```ts title="Signature"
 function detectProject(
@@ -458,7 +458,7 @@ const format = detection.format?.id;          // for example "yaml"
 const pattern = detection.layout?.pattern;    // for example "config/locales/{locale}.yml"
 ```
 
-The result carries `format` (with `from`: `input`, `files`, or `dependencies`), `layout` (`pattern`, `localeStyle`, `locales`, `sourceLocale`, `files`, `unqualifiedSourceFile`), `ambiguities` (each with a `subject` of `format` or `layout` and its `candidates`), a `confidence` of `high`, `medium`, `low`, or `none`, and `reasons`, one sentence per decision. Ties are reported as ambiguities, never guessed. The optional `format`, `pattern`, and `sourceLocale` inputs narrow the search, and `deps.fs` and `deps.adapterRegistry` swap the file system and the adapters, so a third-party adapter's files are detected too. A missing, unreadable, or malformed file never throws; it makes the report thinner. `layout.unqualifiedSourceFile` names a file beside the layout holding strings under no locale name, such as `messages.properties` or a gettext `.pot` template; the source locale is then left open, since the source is read from the file the pattern names for it.
+The result carries `format` (with `from`: `input`, `files`, or `dependencies`), `layout` (`pattern`, `localeStyle`, `locales`, `sourceLocale`, `files`, `unqualifiedSourceFile`), `ambiguities` (each with a `subject` of `format` or `layout` and its `candidates`), a `confidence` of `high`, `medium`, `low`, or `none`, and `reasons`, one sentence per decision. Ties are reported as ambiguities, never guessed. `layout.pattern` is one string; for `i18next-json`, `files.pattern` also accepts a list, one pattern per file group. The optional `format`, `pattern`, and `sourceLocale` inputs narrow the search, and `deps.fs` and `deps.adapterRegistry` swap the file system and the adapters, so a third-party adapter's files are detected too. A missing, unreadable, or malformed file never throws; it makes the report thinner. `layout.unqualifiedSourceFile` names a file beside the layout holding strings under no locale name, such as `messages.properties` or a gettext `.pot` template; the source locale is then left open, since the source is read from the file the pattern names for it.
 
 ### isMachineTranslationEnabled
 

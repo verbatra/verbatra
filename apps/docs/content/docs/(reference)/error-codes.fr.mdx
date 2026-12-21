@@ -71,6 +71,7 @@ Chaque code d'erreur avec sa famille et les codes de sortie avec lesquels il peu
 | [`LIMITS_FILE_UNWRITABLE`](#limits_file_unwritable) | SDK | aucun |
 | [`LOCALE_LAYOUT_INVALID`](#locale_layout_invalid) | SDK | `2` |
 | [`LOCALE_PATH_COLLISION`](#locale_path_collision) | SDK | `2` |
+| [`SOURCE_KEY_CONFLICT`](#source_key_conflict) | SDK | `2` |
 | [`CONCURRENCY_INVALID`](#concurrency_invalid) | SDK | aucun |
 | [`CONCURRENCY_BUDGET_CONFLICT`](#concurrency_budget_conflict) | SDK | `2` |
 | [`MAX_TOKENS_INVALID`](#max_tokens_invalid) | SDK | aucun |
@@ -500,6 +501,13 @@ Deux locales configurées résolvent vers le même chemin absolu.
 
 - **Levé par** : toute commande qui lit des fichiers de locale ; Studio et le serveur MCP
 - **Étape suivante** : Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
+
+### SOURCE_KEY_CONFLICT
+
+La même clé source, ou les formes d'une famille de pluriels, apparaissent dans plus d'un fichier source d'une configuration qui liste plusieurs entrées `files.pattern`. Le message nomme la clé et les deux fichiers. <AvailableFrom version="0.15.0" />
+
+- **Levé par** : toute commande qui lit des fichiers de locale ; Studio et le serveur MCP
+- **Étape suivante** : Keep each key, and each plural family, in exactly one source file, or move the files that share keys into separate configs.
 
 ### CONCURRENCY_INVALID
 

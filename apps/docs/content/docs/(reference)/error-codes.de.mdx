@@ -71,6 +71,7 @@ Jeder Fehlercode mit seiner Familie und den Exit-Codes, mit denen er einen CLI-L
 | [`LIMITS_FILE_UNWRITABLE`](#limits_file_unwritable) | SDK | keiner |
 | [`LOCALE_LAYOUT_INVALID`](#locale_layout_invalid) | SDK | `2` |
 | [`LOCALE_PATH_COLLISION`](#locale_path_collision) | SDK | `2` |
+| [`SOURCE_KEY_CONFLICT`](#source_key_conflict) | SDK | `2` |
 | [`CONCURRENCY_INVALID`](#concurrency_invalid) | SDK | keiner |
 | [`CONCURRENCY_BUDGET_CONFLICT`](#concurrency_budget_conflict) | SDK | `2` |
 | [`MAX_TOKENS_INVALID`](#max_tokens_invalid) | SDK | keiner |
@@ -500,6 +501,13 @@ Zwei konfigurierte Locales lösen auf denselben absoluten Dateipfad auf.
 
 - **Ausgelöst von**: jeder Befehl, der Locale-Dateien liest; Studio und der MCP-Server
 - **Nächster Schritt**: Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
+
+### SOURCE_KEY_CONFLICT
+
+Derselbe Quell-Key oder die Formen einer Plural-Familie kommen in mehr als einer Quelldatei einer Konfiguration vor, die mehrere `files.pattern`-Einträge auflistet. Die Meldung nennt den Key und beide Dateien. <AvailableFrom version="0.15.0" />
+
+- **Ausgelöst von**: jeder Befehl, der Locale-Dateien liest; Studio und der MCP-Server
+- **Nächster Schritt**: Keep each key, and each plural family, in exactly one source file, or move the files that share keys into separate configs.
 
 ### CONCURRENCY_INVALID
 

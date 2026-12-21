@@ -71,6 +71,7 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 | [`LIMITS_FILE_UNWRITABLE`](#limits_file_unwritable) | SDK | 无 |
 | [`LOCALE_LAYOUT_INVALID`](#locale_layout_invalid) | SDK | `2` |
 | [`LOCALE_PATH_COLLISION`](#locale_path_collision) | SDK | `2` |
+| [`SOURCE_KEY_CONFLICT`](#source_key_conflict) | SDK | `2` |
 | [`CONCURRENCY_INVALID`](#concurrency_invalid) | SDK | 无 |
 | [`CONCURRENCY_BUDGET_CONFLICT`](#concurrency_budget_conflict) | SDK | `2` |
 | [`MAX_TOKENS_INVALID`](#max_tokens_invalid) | SDK | 无 |
@@ -500,6 +501,13 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 - **触发来源**：每个读取语言文件的命令；Studio 和 MCP 服务器
 - **下一步**：Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
+
+### SOURCE_KEY_CONFLICT
+
+在列出多个 `files.pattern` 条目的配置中，同一个源键或同一复数族的各个形式出现在多个源文件中。消息会给出该键和两个文件。 <AvailableFrom version="0.15.0" />
+
+- **触发来源**：每个读取语言文件的命令；Studio 和 MCP 服务器
+- **下一步**：Keep each key, and each plural family, in exactly one source file, or move the files that share keys into separate configs.
 
 ### CONCURRENCY_INVALID
 

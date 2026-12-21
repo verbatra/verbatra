@@ -71,6 +71,7 @@ Every error code with its family and the exit codes it can end a CLI run with; i
 | [`LIMITS_FILE_UNWRITABLE`](#limits_file_unwritable) | SDK | none |
 | [`LOCALE_LAYOUT_INVALID`](#locale_layout_invalid) | SDK | `2` |
 | [`LOCALE_PATH_COLLISION`](#locale_path_collision) | SDK | `2` |
+| [`SOURCE_KEY_CONFLICT`](#source_key_conflict) | SDK | `2` |
 | [`CONCURRENCY_INVALID`](#concurrency_invalid) | SDK | none |
 | [`CONCURRENCY_BUDGET_CONFLICT`](#concurrency_budget_conflict) | SDK | `2` |
 | [`MAX_TOKENS_INVALID`](#max_tokens_invalid) | SDK | none |
@@ -500,6 +501,13 @@ Two configured locales resolve to the same absolute file path.
 
 - **Raised by**: every command that reads locale files; Studio and the MCP server
 - **Next step**: Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
+
+### SOURCE_KEY_CONFLICT
+
+The same source key, or the forms of one plural family, appear in more than one source file of a config that lists several `files.pattern` entries. The message names the key and both files. <AvailableFrom version="0.15.0" />
+
+- **Raised by**: every command that reads locale files; Studio and the MCP server
+- **Next step**: Keep each key, and each plural family, in exactly one source file, or move the files that share keys into separate configs.
 
 ### CONCURRENCY_INVALID
 

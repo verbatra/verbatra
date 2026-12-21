@@ -1,0 +1,26 @@
+{
+  "sourceLocale": "en",
+  "targetLocales": [
+    "de",
+    "fr"
+  ],
+  "format": "i18next-json",
+  "files": {
+    "pattern": "locales/{locale}.json"
+  },
+  "provider": {
+    "id": "anthropic"
+  },
+  "configSource": "override",
+  "glossary": {
+    "source": "none"
+  },
+  "capabilities": {
+    "spend": false,
+    "spendWithheld": "flag",
+    "writeToDisk": true
+  },
+  "exposeAgentTools": false,
+  "icuPreview": false,
+  "prune": true
+}
