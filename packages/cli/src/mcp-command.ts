@@ -3,6 +3,7 @@ import type { McpServerHandle, McpStopCause } from "@verbatra/mcp";
 import { z } from "zod";
 import { CliUsageError } from "./cli-usage-error.js";
 import { loadEnvFiles, loadEnvFilesIn } from "./env.js";
+import { hasSeveralPatterns, multiPatternUnsupported } from "./multi-pattern-guard.js";
 import { renderError, toRenderableError } from "./render.js";
 import {
   failedSession,
@@ -82,6 +83,26 @@ function redactionUnsupported(): CliUsageError {
   );
 }
 
+async function mcpLacksMultiPattern(
+  mcpModule: McpModule,
+  deps: CliDeps,
+  cwd: string,
+  configPath: string | undefined,
+): Promise<boolean> {
+  if (mcpModule.MCP_CAPABILITIES?.multiPattern === true) {
+    return false;
+  }
+  try {
+    const loaded = await deps.loadConfigWithMeta({
+      cwd,
+      ...(configPath !== undefined ? { configPath } : {}),
+    });
+    return hasSeveralPatterns(loaded.config);
+  } catch {
+    return false;
+  }
+}
+
 function parseMcpOpts(rawOpts: unknown): McpOpts {
   const result = mcpOptsSchema.safeParse(rawOpts);
   if (!result.success) {
@@ -133,6 +154,11 @@ export async function runMcp(
   const redactValues = resolveBooleanFlag(opts.redactValues, REDACT_VALUES_ENV_VAR);
   if (redactValues && mcpModule.MCP_CAPABILITIES?.valuesRedaction !== true) {
     ui.error(toRenderableError(redactionUnsupported()));
+    return failedSession(2);
+  }
+
+  if (await mcpLacksMultiPattern(mcpModule, deps, cwd, opts.config)) {
+    ui.error(toRenderableError(multiPatternUnsupported("@verbatra/mcp")));
     return failedSession(2);
   }
 

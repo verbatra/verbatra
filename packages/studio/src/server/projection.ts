@@ -1,5 +1,5 @@
 import { relative } from "node:path";
-import { formatPatterns, type LoadedConfig, previewIcuMessage, redact } from "@verbatra/sdk";
+import { type LoadedConfig, previewIcuMessage, redact } from "@verbatra/sdk";
 import type { GlossaryIndicator } from "../shared/rpc/glossary.js";
 import type { ProjectSnapshotResult, StudioCapabilities } from "../shared/rpc/snapshot.js";
 
@@ -37,6 +37,14 @@ function projectTone(
   };
 }
 
+function projectFiles(pattern: string | readonly string[]): ProjectSnapshotResult["files"] {
+  const patterns = (typeof pattern === "string" ? [pattern] : pattern).map((entry) =>
+    redact(entry),
+  );
+  const [first = ""] = patterns;
+  return patterns.length > 1 ? { pattern: first, patterns } : { pattern: first };
+}
+
 export function buildProjectSnapshot(
   loaded: LoadedConfig,
   projectRoot: string,
@@ -48,7 +56,7 @@ export function buildProjectSnapshot(
     sourceLocale: redact(config.sourceLocale),
     targetLocales: config.targetLocales.map((locale) => redact(locale)),
     format: config.format,
-    files: { pattern: redact(formatPatterns(config.files.pattern)) },
+    files: projectFiles(config.files.pattern),
     provider: { id: config.provider.id },
     configSource: projectConfigSource(loaded.source, projectRoot),
     glossary: projectGlossaryIndicator(loaded.glossary, projectRoot),

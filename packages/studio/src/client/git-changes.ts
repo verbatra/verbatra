@@ -70,7 +70,7 @@ export const GIT_UNAVAILABLE_MESSAGES: Readonly<Record<GitUnavailableReason, str
   "working-file-unreadable":
     "The file on disk could not be read or parsed, or it sits behind a symbolic link.",
   "outside-project":
-    "A locale file of this project lies outside the project folder (a files pattern that starts with ../), so changes cannot be listed here.",
+    "A locale file of this project lies outside the project folder (a files pattern that starts with ../, in any of the configured patterns), so changes cannot be listed here.",
 };
 
 const TRANSIENT_REASONS: ReadonlySet<GitUnavailableReason> = new Set(["timeout", "git-failed"]);

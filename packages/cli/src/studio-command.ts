@@ -3,6 +3,7 @@ import { isMachineTranslationEnabled, resolveProjectRoot } from "@verbatra/sdk";
 import { z } from "zod";
 import { CliUsageError } from "./cli-usage-error.js";
 import { loadEnvFiles } from "./env.js";
+import { hasSeveralPatterns, multiPatternUnsupported } from "./multi-pattern-guard.js";
 import { renderError, toRenderableError } from "./render.js";
 import { PRESS_CTRL_C, studioAgentToolsLine, studioSpendLine } from "./session-banners.js";
 import {
@@ -145,6 +146,11 @@ export async function runStudio(
     (error) => (isModuleMissing(error, STUDIO_SPECIFIER_PATTERN) ? NOT_INSTALLED_HINT : undefined),
   );
   if (studioModule === undefined) {
+    return failedSession(2);
+  }
+
+  if (studioModule.SUPPORTS_MULTI_PATTERN !== true && hasSeveralPatterns(config.config)) {
+    streams.err(`${renderError(toRenderableError(multiPatternUnsupported("@verbatra/studio")))}\n`);
     return failedSession(2);
   }
 

@@ -90,7 +90,7 @@ function isAgentMethod(method: RpcMethodName): method is AgentMethodName {
 const TOOL_DESCRIPTORS: Record<AgentMethodName, ToolDescriptor> = {
   [PROJECT_SNAPSHOT_METHOD]: {
     description:
-      "Reads the loaded project configuration: source locale, target locales, file format and pattern, provider id, glossary provenance, and the server capability flags. " +
+      "Reads the loaded project configuration: source locale, target locales, file format, the file pattern (files.pattern, the first pattern) and every pattern in files.patterns when the config lists several, provider id, glossary provenance, and the server capability flags. " +
       "Call it first to learn which locales and provider every other tool acts on, and to see whether the spend capability is granted. " +
       "Do not use it to read translated text, and do not expect it to change between calls: the projection is resolved once when the server starts. " +
       "Takes no parameters, calls no provider, and writes nothing.",

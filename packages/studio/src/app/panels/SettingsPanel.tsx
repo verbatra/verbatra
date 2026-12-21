@@ -149,14 +149,31 @@ function sessionItems(snapshot: ProjectSnapshotResult): Array<readonly [string, 
   return items;
 }
 
-function ProjectDetails({ snapshot }: { readonly snapshot: ProjectSnapshotResult }): ReactNode {
-  const items: Array<readonly [string, ReactNode]> = [
-    [
+function filePatternItem(files: ProjectSnapshotResult["files"]): readonly [string, ReactNode] {
+  const { patterns } = files;
+  if (patterns === undefined) {
+    return [
       "File pattern",
       <MonoValue key="file-pattern" breakAnywhere>
-        {breakAfterSlashes(snapshot.files.pattern)}
+        {breakAfterSlashes(files.pattern)}
       </MonoValue>,
-    ],
+    ];
+  }
+  return [
+    "File patterns",
+    <ul key="file-patterns" className="m-0 list-none space-y-1 p-0">
+      {patterns.map((pattern, index) => (
+        <li key={index}>
+          <MonoValue breakAnywhere>{breakAfterSlashes(pattern)}</MonoValue>
+        </li>
+      ))}
+    </ul>,
+  ];
+}
+
+function ProjectDetails({ snapshot }: { readonly snapshot: ProjectSnapshotResult }): ReactNode {
+  const items: Array<readonly [string, ReactNode]> = [
+    filePatternItem(snapshot.files),
     [
       "Glossary",
       <span key="glossary" className="wrap-anywhere">

@@ -1,4 +1,4 @@
-import { formatPatterns, type HumanEditsPolicy, redact, SdkError } from "@verbatra/sdk";
+import { type HumanEditsPolicy, redact, SdkError } from "@verbatra/sdk";
 import { z } from "zod";
 import type { McpToolContext, McpUnconfiguredContext } from "../types.js";
 import {
@@ -25,7 +25,9 @@ const projectSnapshotResultSchema = z.object({
   sourceLocale: z.string().optional(),
   targetLocales: z.array(z.string()).readonly().optional(),
   format: z.string().optional(),
-  files: z.object({ pattern: z.string() }).optional(),
+  files: z
+    .object({ pattern: z.string(), patterns: z.array(z.string()).readonly().optional() })
+    .optional(),
   provider: z.object({ id: z.string() }).optional(),
   configSource: z.string().optional(),
   glossary: glossaryProvenanceSchema.optional(),
@@ -38,6 +40,17 @@ const projectSnapshotResultSchema = z.object({
 
 type ProjectSnapshotResult = z.infer<typeof projectSnapshotResultSchema>;
 
+function projectFiles(pattern: string | readonly string[]): {
+  pattern: string;
+  patterns?: string[];
+} {
+  const patterns = (typeof pattern === "string" ? [pattern] : pattern).map((entry) =>
+    redact(entry),
+  );
+  const [first = ""] = patterns;
+  return patterns.length > 1 ? { pattern: first, patterns } : { pattern: first };
+}
+
 async function projectSnapshot(
   _params: z.infer<typeof paramsSchema>,
   context: McpToolContext,
@@ -48,7 +61,7 @@ async function projectSnapshot(
     sourceLocale: redact(config.sourceLocale),
     targetLocales: config.targetLocales.map((locale) => redact(locale)),
     format: config.format,
-    files: { pattern: redact(formatPatterns(config.files.pattern)) },
+    files: projectFiles(config.files.pattern),
     provider: { id: config.provider.id },
     configSource: resolveConfigSource(context.config.source, context.cwd),
     glossary: resolveGlossaryProvenance(context.config.glossary, context.cwd),
@@ -80,7 +93,8 @@ export const projectSnapshotTool = defineTool({
   description:
     "Reads the resolved project configuration: whether a usable config is loaded (configured), " +
     "source locale, target locales, file format, " +
-    "the locale-file path pattern, the configured provider id, where the config was loaded " +
+    "the locale-file path pattern (files.pattern, the first pattern), every pattern in " +
+    "files.patterns when the config lists several and absent otherwise, the configured provider id, where the config was loaded " +
     "from, where the glossary comes from, the humanEdits policy (protect, suggest, or " +
     "overwrite; protect when unset), and whether a translate run prunes orphaned keys " +
     "(prune, false when unset), and whether this server replaces translation values with " +
