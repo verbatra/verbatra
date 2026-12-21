@@ -14,10 +14,10 @@ import { assertProvenanceReadable } from "../lock/provenance-notice.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import { applyEntryEdit } from "./apply-entry-edits.js";
 import type { IntegrityGateReason } from "./integrity-gate.js";
+import { readSourceMerged } from "./layout-source.js";
 import { carryOverBeforeWrite } from "./locale-carry-over.js";
 import { assertNotPinned, protectionPolicy } from "./protection.js";
 import { selectLocales } from "./select-locales.js";
-import { readSource } from "./source.js";
 
 /** Input for {@link editEntry}. */
 export interface EditEntryInput {
@@ -189,7 +189,7 @@ export async function editEntry(
     throw new SdkError("UNKNOWN_LOCALE", `Locale "${input.locale}" could not be resolved.`);
   }
 
-  const source = await readSource(config, cwd, fs, adapter);
+  const source = await readSourceMerged(config, cwd, fs, adapter);
   const sourceEntry = source.resource.entries.get(input.key);
   if (sourceEntry === undefined) {
     throw new SdkError(

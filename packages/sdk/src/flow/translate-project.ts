@@ -95,7 +95,12 @@ import {
   partition,
   withProjectRelativeMessages,
 } from "./locale-failure.js";
-import { type FileCommit, type FileCommitted, runLocaleFiles } from "./locale-files.js";
+import {
+  entriesRetained,
+  type FileCommit,
+  type FileCommitted,
+  runLocaleFiles,
+} from "./locale-files.js";
 import {
   type LocaleFile,
   type LocaleRunMode,
@@ -447,15 +452,6 @@ async function runDryLocale(
     run: runLocale,
   });
   return summary;
-}
-
-function entriesRetained(
-  baseline: ReadonlyMap<string, string>,
-  retain: ReadonlySet<string>,
-  owned: Record<string, string>,
-): Record<string, string> {
-  const kept = [...baseline].filter(([key]) => retain.has(key));
-  return { ...Object.fromEntries(kept), ...owned };
 }
 
 async function commitLocaleFile(

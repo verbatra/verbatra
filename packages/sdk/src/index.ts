@@ -606,6 +606,7 @@ export {
   previewValueReplace,
   type ValueReplaceDeps,
   type ValueReplaceEntryRef,
+  type ValueReplaceFileStatus,
   type ValueReplaceLocaleFailure,
   type ValueReplaceOutcome,
   type ValueReplacePreview,

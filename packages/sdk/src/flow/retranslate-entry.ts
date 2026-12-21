@@ -17,7 +17,6 @@ import type { VerbatraConfig } from "../config/schema.js";
 import { toneForLocale } from "../config/tone.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
-import { createLocalePathResolver } from "../locale-path/resolver.js";
 import {
   assertLockAcquireTimeout,
   type LocaleWriteLockOptions,
@@ -44,6 +43,8 @@ import { throwIfCancelled, unlessCancelled } from "./cancellation.js";
 import { readTarget } from "./diff-locales.js";
 import { withForeignPlaceholderReason } from "./foreign-placeholders.js";
 import { gateCandidateValue, type IntegrityGateReason } from "./integrity-gate.js";
+import { planKeyedWrites, writeKeyedFile } from "./keyed-write.js";
+import { readSourceMerged } from "./layout-source.js";
 import { type LimitsFileNotice, limitsNoticeField } from "./limits-notice.js";
 import { assertConfiguredLocalesSupported } from "./locale-capabilities.js";
 import { carryOverBeforeWrite } from "./locale-carry-over.js";
@@ -56,11 +57,9 @@ import {
   readProvenanceView,
 } from "./protection.js";
 import { selectLocales } from "./select-locales.js";
-import { readSource } from "./source.js";
 import type { UsageSummary } from "./summary.js";
 import { buildTranslateRequest } from "./translate-request.js";
 import { countableUsage } from "./usage.js";
-import { writeTargetResource } from "./write-target.js";
 
 /** Input for {@link retranslateEntry}. */
 export interface RetranslateEntryInput {
@@ -280,17 +279,13 @@ async function saveAccepted(
   value: string,
 ): Promise<void> {
   const { config, cwd, fs, adapter, locale, key, sourceEntry } = context;
-  const merged = new Map(target.entries);
-  merged.set(key, { ...sourceEntry, value, namespace: target.namespace });
-  const resolver = createLocalePathResolver(cwd, config);
   await assertLockFileReadable(cwd, fs);
-  await writeTargetResource(
-    adapter,
-    { locale, namespace: target.namespace, format: config.format, entries: merged },
-    resolver.pathFor(locale),
-    cwd,
-    { sourcePath: resolver.pathFor(config.sourceLocale) },
-  );
+  const { files } = await planKeyedWrites(context, target, [
+    { key, entry: { ...sourceEntry, value } },
+  ]);
+  for (const file of files) {
+    await writeKeyedFile(context, file);
+  }
   const hash = contentHash(sourceEntry);
   await updateLockFileLocale(
     cwd,
@@ -483,7 +478,7 @@ export async function retranslateEntryTracked(
   }
   assertConfiguredLocalesSupported(config, [locale]);
 
-  const source = await readSource(config, cwd, fs, adapter);
+  const source = await readSourceMerged(config, cwd, fs, adapter);
   const sourceEntry = source.resource.entries.get(input.key);
   if (sourceEntry === undefined) {
     throw new SdkError(

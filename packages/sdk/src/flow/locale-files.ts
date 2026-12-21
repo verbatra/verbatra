@@ -88,7 +88,7 @@ function deferredPrunes(
   return deferred;
 }
 
-function unionOf(held: ReadonlyMap<number, ReadonlySet<string>>): Set<string> {
+export function unionOf(held: ReadonlyMap<number, ReadonlySet<string>>): Set<string> {
   const all = new Set<string>();
   for (const keys of held.values()) {
     for (const key of keys) {
@@ -96,6 +96,15 @@ function unionOf(held: ReadonlyMap<number, ReadonlySet<string>>): Set<string> {
     }
   }
   return all;
+}
+
+export function entriesRetained(
+  baseline: ReadonlyMap<string, string>,
+  retain: ReadonlySet<string>,
+  owned: Record<string, string>,
+): Record<string, string> {
+  const kept = [...baseline].filter(([key]) => retain.has(key));
+  return { ...Object.fromEntries(kept), ...owned };
 }
 
 function sortedUnique(lists: readonly (readonly string[])[]): string[] {

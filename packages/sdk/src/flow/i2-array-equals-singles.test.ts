@@ -40,6 +40,7 @@ const CASES: readonly FlowCase[] = [
   },
   {
     name: "import",
+    supported: true,
     handoff: true,
     flow: (context) =>
       importWorkbook({
@@ -50,6 +51,7 @@ const CASES: readonly FlowCase[] = [
   },
   {
     name: "export",
+    supported: true,
     flow: ({ config, cwd }) =>
       exportWorkbook({ config, cwd, format: "csv", includeUnchanged: true, out: "export" }),
   },
