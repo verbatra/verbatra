@@ -28,18 +28,9 @@ export interface StrayCopyReport {
   readonly copiesIn: readonly string[];
 }
 
-/** The target files, relative to the project root, that hold an orphaned key. */
-export interface OrphanFilesReport {
-  /** The orphaned key. */
-  readonly key: string;
-  /** The files that hold it. */
-  readonly files: readonly string[];
-}
-
 export interface LocaleLayoutReport {
   readonly misplaced: readonly MisplacedKeyReport[];
   readonly strayCopies: readonly StrayCopyReport[];
-  readonly orphanFiles: readonly OrphanFilesReport[];
 }
 
 export function layoutReportOf(target: TargetLayout, cwd: string): LocaleLayoutReport {
@@ -56,10 +47,6 @@ export function layoutReportOf(target: TargetLayout, cwd: string): LocaleLayoutR
       key: entry.key,
       keptIn: fileOf(entry.ownerIndex),
       copiesIn: entry.copies.map(fileOf),
-    })),
-    orphanFiles: findings.orphans.map((entry) => ({
-      key: entry.key,
-      files: entry.heldBy.map(fileOf),
     })),
   };
 }

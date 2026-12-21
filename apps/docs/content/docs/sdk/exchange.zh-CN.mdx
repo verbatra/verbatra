@@ -83,6 +83,22 @@ function formatPatterns(pattern: string | readonly string[]): string;
 
 **返回**： `string`
 
+### projectFilePatterns
+
+<AvailableFrom version="0.15.0" />
+
+把 `files.pattern` 映射为输出所报告的形式：`pattern` 是第一个模式，只有当 `files.pattern` 是包含两个或更多项的列表时，`patterns` 才列出全部模式。单个字符串或只有一项的列表不会产生 `patterns` 字段。可选的 `transform` 会作用于每个模式，例如用于脱敏。
+
+```ts title="签名"
+function projectFilePatterns(
+  pattern: string | readonly string[],
+  transform?: (entry: string) => string,
+): ProjectedFilePatterns;
+```
+
+**返回**： `ProjectedFilePatterns`
+
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

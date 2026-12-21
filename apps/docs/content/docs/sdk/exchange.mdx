@@ -94,6 +94,22 @@ function formatPatterns(pattern: string | readonly string[]): string;
 
 **Returns:** `string`
 
+### projectFilePatterns
+
+<AvailableFrom version="0.15.0" />
+
+Projects `files.pattern` into the shape an output reports: `pattern` is the first pattern, and `patterns` lists every pattern only when `files.pattern` is a list of two or more. A single string or a one-item list yields no `patterns` field. An optional `transform` runs on every pattern, for example to redact it.
+
+```ts title="Signature"
+function projectFilePatterns(
+  pattern: string | readonly string[],
+  transform?: (entry: string) => string,
+): ProjectedFilePatterns;
+```
+
+**Returns:** `ProjectedFilePatterns`
+
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

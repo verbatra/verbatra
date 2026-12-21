@@ -848,15 +848,11 @@ function renderDiffFiles(locale: LocaleDiff): readonly string[] {
   const misplaced = (locale.misplaced ?? []).map(
     (entry) => `    misplaced:   ${renderMisplacedLine(entry)}`,
   );
-  const orphanFiles = (locale.orphanedIn ?? []).map(
-    (entry) =>
-      `    orphaned in: ${neutralizeControlCharacters(entry.key)} (${entry.files.map(neutralizeControlCharacters).join(", ")})`,
-  );
   const strays = (locale.strayCopies ?? []).map(
     (entry) =>
       `    stray copy:  ${neutralizeControlCharacters(entry.key)} also in ${entry.copiesIn.map(neutralizeControlCharacters).join(", ")}, ${neutralizeControlCharacters(entry.keptIn)} wins`,
   );
-  return [...misplaced, ...strays, ...orphanFiles];
+  return [...misplaced, ...strays];
 }
 
 function renderDiffLocale(locale: LocaleDiff): readonly string[] {

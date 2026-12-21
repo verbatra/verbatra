@@ -55,9 +55,9 @@ const REACHABLE_CODE_COPY: Readonly<Record<string, string>> = {
   GLOSSARY_UNWRITABLE:
     "The glossary file could not be written. Check that it still exists and that it is writable.",
   LOCALE_LAYOUT_INVALID:
-    "The files pattern and locale style in the verbatra config cannot produce a path for every configured locale. Check the files section of the config.",
+    "The file patterns and locale style in the verbatra config cannot produce a path for every configured locale. Check the files section of the config.",
   LOCALE_PATH_COLLISION:
-    "Two configured locales resolve to the same file path. Check the locales and the files pattern in the verbatra config.",
+    "Two configured locales resolve to the same file path. Check the locales and the file patterns in the verbatra config.",
   INVALID_JSON: "A target locale file is not valid JSON.",
   INVALID_YAML: "A target locale file is not valid YAML.",
   INVALID_XML: "A target locale file is not valid XML.",
