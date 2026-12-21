@@ -89,6 +89,12 @@ t<string>("nav.next");                      // explicit type argument
 
 `xliff` 和 `apple-xcstrings` 消息目录从不凭空创建：先创建源消息目录（`.xcstrings` 文件在 Xcode 中创建），之后 `extract` 会向其中追加。
 
+### 多个文件模式 [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+当 `files.pattern` 有多个条目时，在代码中发现的新键没有所属文件，因此 `extract` 拒绝写入：在读取任何源码根目录之前，它就以退出码 `2` 和 [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/zh-CN/docs/error-codes#extract_multi_pattern_unsupported) 结束。`--dry-run` 是允许的，它会把代码与所有源文件合在一起比较。要写入，请按位置分别运行 `extract`，每次使用各自的配置并加上 `--cwd`。
+
 ### 它报告而不是猜测的内容
 
 扫描无法解析的内容都会作为数据返回，所以一个有问题的文件不会中止整个运行。这些情况都不会改变退出码。
@@ -154,7 +160,7 @@ next: verbatra translate (translate the new keys)
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 扫描已运行，无论发现了什么 |
-| `2` | 无法运行：用法错误、没有 `extract` 块、无法解析格式、源消息目录无法解析，或源消息目录无法写入 |
+| `2` | 无法运行：用法错误、没有 `extract` 块、无法解析格式、源消息目录无法解析，或源消息目录无法写入；`files.pattern` 有多个条目时的写入运行 |
 
 没有退出码 `1`：动态调用点和相互冲突的默认值是检查结果，不是失败。每个命令都遵循的约定见[退出码](/zh-CN/docs/cli/output#退出码)。
 

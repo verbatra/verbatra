@@ -65,6 +65,22 @@ verbatra check
 out of sync (run verbatra translate to update)
 ```
 
+### Several file patterns
+
+<AvailableFrom version="0.15.0" />
+
+With several `files.pattern` entries, `check` also lists each translated key that sits in a target file other than the one its source key belongs to. It is neither missing nor stale, but its locale is out of sync and the command exits `1` until [`verbatra translate`](/docs/cli/translate) moves it, without a provider call:
+
+```text output
+  en: 0 missing, 0 stale, 4 up-to-date (out of sync)
+out of sync (run verbatra translate to update)
+misplaced keys (verbatra translate moves them without a provider call)
+  en: 1 key in the wrong file
+    foot is in a/en/mail.json, belongs in b/en/mail.json
+```
+
+With `--json`, the locale carries `misplaced: { key, expectedIn, foundIn }[]`, with paths relative to the project root; a single pattern never has the field. `--file` reports the same for its locale. [`verbatra diff`](/docs/cli/diff#several-file-patterns) also lists stray copies and the files holding each orphaned key.
+
 ### Consistency report
 
 <AvailableFrom version="0.11.0" />
@@ -228,6 +244,7 @@ interface LocaleCheckSummary {
   upToDate: number;
   inSync: boolean;              // missing === 0 && stale === 0
   emptySource?: number;         // source value empty: never missing or stale
+  misplaced?: MisplacedKey[];  // several patterns only
   provenance?: ProvenanceSummary; // counts by origin and review state
   protected?: number;
   incompletePlurals?: IncompletePlural[];
@@ -250,7 +267,7 @@ A source key whose value is empty or whitespace only, such as one `extract` adde
 | Code | Meaning |
 | --- | --- |
 | `0` | in sync, and no finding the flags given turn into a failure |
-| `1` | a locale has a missing or stale key, `--qa` or `--file` found an error (or a warning or incomplete plural under `--strict`), `--require-reviewed` found an unapproved translation, or `--sensitive` found sensitive content |
+| `1` | a locale has a missing or stale key, `--qa` or `--file` found an error (or a warning or incomplete plural under `--strict`), `--require-reviewed` found an unapproved translation, or `--sensitive` found sensitive content; with several `files.pattern` entries, also a misplaced key |
 | `2` | could not run: a whole-run error such as `SOURCE_UNREADABLE` or `NOT_A_LOCALE_FILE`, or a usage error such as `INVALID_QA_OPTION`, `INVALID_SEVERITY`, or `INVALID_OPTION` for an empty `--file` or one combined with `--locales`, `--consistency`, `--require-reviewed` or `--sensitive` |
 
 Exit `1` means the result is not clean, not that the run failed; the report is still printed. On a project whose source file is not in place yet, [`verbatra doctor`](/docs/cli/doctor) still reports. See [Exit codes](/docs/cli/output#exit-codes) for the contract.

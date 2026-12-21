@@ -89,6 +89,12 @@ Só o arquivo de locale de origem, e só chaves realmente novas:
 
 Catálogos `xliff` e `apple-xcstrings` nunca são criados do zero: crie primeiro o catálogo de origem (o `.xcstrings` no Xcode), e o `extract` passa a acrescentar a ele.
 
+### Vários padrões de arquivo [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Com várias entradas em `files.pattern`, uma chave nova encontrada no código não tem arquivo dono, então o `extract` se recusa a gravar: termina com `2` e [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/pt-BR/docs/error-codes#extract_multi_pattern_unsupported) antes de ler qualquer raiz de código. O `--dry-run` é aceito e compara o código com todos os arquivos de origem juntos. Para gravar, execute o `extract` uma vez por local, com a configuração própria e `--cwd`.
+
 ### O que ele relata em vez de adivinhar
 
 Tudo o que a varredura não consegue resolver volta como dados, então um arquivo problemático nunca interrompe uma execução. Nenhum destes casos altera o código de saída.
@@ -154,7 +160,7 @@ Veja [Saída no terminal](/pt-BR/docs/cli/output#saída-no-terminal) para cor, o
 | Código | Significado |
 | --- | --- |
 | `0` | a varredura foi executada, qualquer que fosse o resultado |
-| `2` | não foi possível executar: um erro de uso, nenhum bloco `extract`, um formato que não pôde ser resolvido, um catálogo de origem que não pôde ser analisado ou um catálogo de origem que não pôde ser gravado |
+| `2` | não foi possível executar: um erro de uso, nenhum bloco `extract`, um formato que não pôde ser resolvido, um catálogo de origem que não pôde ser analisado ou um catálogo de origem que não pôde ser gravado; com várias entradas em `files.pattern`, uma execução que grava |
 
 Não existe código de saída `1`: pontos de chamada dinâmicos e valores padrão em conflito são ocorrências, não falhas. Veja [Códigos de saída](/pt-BR/docs/cli/output#códigos-de-saída) para o contrato que todo comando segue.
 

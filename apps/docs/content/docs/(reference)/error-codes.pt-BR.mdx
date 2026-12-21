@@ -491,14 +491,14 @@ O arquivo de limites existe, mas não pôde ser lido (um problema de permissões
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` e `files.localeStyle` não podem ser combinados, ou o estilo não tem grafia de caminho válida para um locale configurado.
+`files.pattern` e `files.localeStyle` não podem ser combinados, o estilo não tem grafia de caminho válida para um locale configurado, ou `files.pattern` é uma lista vazia ou uma lista para um formato de catálogo único.
 
 - **Gerado por**: todo comando que lê arquivos de locale; o Studio e o servidor MCP
 - **Próximo passo**: Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-Dois locales configurados resolvem para o mesmo caminho absoluto de arquivo.
+Dois locales, ou duas entradas de `files.pattern` de um locale, resolvem para um caminho absoluto de arquivo.
 
 - **Gerado por**: todo comando que lê arquivos de locale; o Studio e o servidor MCP
 - **Próximo passo**: Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -1201,7 +1201,7 @@ O `verbatra.limits.json` não pôde ser usado (ilegível, não é um arquivo reg
 
 ### LOCK_ENTRIES_DROPPED
 
-O `verbatra.lock.json` tinha entradas de chaves que não estão nem no arquivo de origem nem no arquivo deste locale, e a execução as substituiu. As chaves foram apagadas dos dois arquivos ou pertencem a outra configuração do mesmo diretório, que compartilha com esta o arquivo de bloqueio e o `verbatra.provenance.json`. As entradas de bloqueio e os registros de proveniência delas se foram. A mensagem informa a quantidade. As chaves podadas por esta execução não contam. Uma simulação não gera o aviso, e a próxima execução não encontra mais nada a descartar. O `verbatra doctor` avisa em Locale state antes que uma execução as apague. <AvailableFrom version="0.14.1" />
+O `verbatra.lock.json` tinha entradas de chaves que não estão em nenhum arquivo de origem nem de locale, e a execução as removeu junto com seus registros de proveniência. As chaves foram apagadas de todos os arquivos, pertenciam a um padrão removido ou pertencem a outra configuração do mesmo diretório. A mensagem informa a quantidade. As chaves podadas por esta execução não contam. Uma simulação não gera o aviso. O `verbatra doctor` avisa em Locale state antes que uma execução as apague. <AvailableFrom version="0.15.0" />
 
 - **Gerado por**: `translate`, `watch`, `import`
 - **Código de saída**: nenhum

@@ -95,6 +95,27 @@ verbatra diff --unused
 
 `translate` が人に任せる欠落しているキーと変更されたキー（人が値を書いた、インポートした、または verbatra の外で変更した場合、あるいはキーが `pinnedKeys` に一致する場合）は、`protected` の下にも一覧表示されます。詳しくは[人手翻訳を保護する](/ja/docs/protecting-human-translations)を参照してください。これらはまだ未処理なので、`add` と `re-translate` にも残ります。`verbatra.provenance.json` が壊れている場合や、より新しい verbatra のものである場合は、固定されたキーだけが一覧表示されます。
 
+### 複数のファイルパターン [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` に複数のエントリがある場合、ロケールはファイル単位の 3 種類の検出も一覧にできます。いずれも読み取り専用です。
+
+| リスト | 意味 |
+| --- | --- |
+| `misplaced` | 翻訳済みキーが、ソースキーの属するファイルとは別のターゲットファイルにある。[`verbatra translate`](/ja/docs/cli/translate) の実行がプロバイダーを呼ばずに移動するため、保留として数えられる |
+| `strayCopies`（表示名 `stray copy`） | 所有するファイルと別のファイルの両方にキーがある。所有するファイルの値が使われ、もう一方のコピーはそのファイル自身の孤立キーになる |
+| `orphanedIn`（表示名 `orphaned in`） | 孤立した各キーを持つターゲットファイル |
+
+```text output
+  en: 0 to add, 0 to re-translate, 1 orphaned
+    orphaned:     gone
+    misplaced:    foot is in a/en/mail.json, belongs in b/en/mail.json
+    orphaned in:  gone (c/en/mail.json)
+```
+
+`--json` では、それぞれ `misplaced: { key, expectedIn, foundIn }[]`、`strayCopies: { key, keptIn, copiesIn }[]`、`orphanedIn: { key, files }[]` で、パスはプロジェクトルートからの相対です。パターンが 1 つのときはこれらのフィールドはありません。
+
 ### JSON 出力
 
 スキーマ：[`diff-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/diff-envelope.json) がエンベロープ全体を検証します。ほかのスキーマは[スキーマ](/ja/docs/cli/output#スキーマ)に一覧があります。
@@ -117,6 +138,9 @@ interface LocaleDiff {
   hasPendingChanges: boolean;  // missing.length > 0 || changed.length > 0
   changedOrigins?: Record<string, KeyOrigin>; // 来歴ファイルが読めない場合は存在しない
   protected?: string[];        // translate が手をつけない未処理キー
+  misplaced?: MisplacedKey[];  // 複数パターンのときのみ
+  strayCopies?: StrayCopy[];
+  orphanedIn?: OrphanFiles[];
 }
 ```
 
@@ -138,7 +162,7 @@ next: verbatra translate (send the pending keys to your provider)
 | 終了コード | 意味 |
 | --- | --- |
 | `0` | どのロケールにも追加または再翻訳するキーがなく、`complete` の `--unused` スキャンでも使われていないキーが見つからなかった |
-| `1` | 少なくとも 1 つのロケールに欠落または変更されたキーがある、または `complete` の `--unused` スキャンで使われていないキーが見つかった |
+| `1` | 少なくとも 1 つのロケールに欠落または変更されたキーがある、または `complete` の `--unused` スキャンで使われていないキーが見つかった。`files.pattern` が複数のエントリのときは、誤ったファイルにあるキーも含む |
 | `2` | 実行できなかった：実行全体のエラー、設定されていない `--locales` の値（`UNKNOWN_LOCALE`）、または空の `--locales` リスト（`INVALID_LOCALES`）のような使い方の誤り |
 
 孤立したキー、動的な可能性のあるキー、無視されたキー、および `unreliable` や `not-run` のレポートが、それだけで `1` の原因になることはありません。[終了コード](/ja/docs/cli/output#終了コード)の仕様を参照してください。

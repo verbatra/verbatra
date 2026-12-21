@@ -93,6 +93,12 @@ verbatra pseudo --json
 
 `xliff` 和 `apple-xcstrings` 的写入器会修补目标文档中已有的单元，所以伪语言环境的文件在每次写入时都会从你的源文件重新复制，之后添加到源文件中的键也会出现在伪语言环境的文件中。复制出的 XLIFF 的 `target-language` 会被改写为该伪语言环境。
 
+### 多个文件模式 [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+当 `files.pattern` 有多个条目时，每个模式都会在输出目录内展开，并为每个模式写出一个伪语言文件。每个文件单独报告，显示为 `wrote` 或 `unchanged`。使用 `--json` 时，`path` 是第一个文件，`paths` 列出所有文件，`writtenPaths` 是本次运行改动过的文件。
+
 ### JSON 输出
 
 Schema：[`pseudo-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/pseudo-envelope.json) 校验整个信封（envelope）；其他 schema 见 [Schema](/zh-CN/docs/cli/output#schema)。

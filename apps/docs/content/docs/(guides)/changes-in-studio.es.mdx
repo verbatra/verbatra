@@ -33,6 +33,12 @@ Se listan tus archivos de locale de origen y de destino, y también `verbatra.lo
 - **Conflictos:** un archivo con conflictos de merge sin resolver muestra su estado y ningún cambio de claves. Resuelve primero los conflictos en git.
 - **Texto seguro:** las claves y los valores se muestran como texto plano, en el idioma y la dirección del locale, nunca como marcado.
 
+## Varios patrones de archivo [#several-file-patterns]
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+Cuando `files.pattern` es una lista, un locale repartido en varios archivos tiene un botón **Key changes** por archivo, con el nombre de la ruta del archivo, y cada uno compara solo ese archivo.
+
 ## Cuando no hay nada que mostrar
 
 Studio lo explica en lugar de mostrar un error cuando no puede comparar, por ejemplo cuando:

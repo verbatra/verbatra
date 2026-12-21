@@ -491,14 +491,14 @@ El archivo de límites existe pero no se pudo leer (un problema de permisos), o 
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` y `files.localeStyle` no se pueden combinar, o el estilo no tiene una escritura de ruta válida para un locale configurado.
+`files.pattern` y `files.localeStyle` no se pueden combinar, el estilo no tiene una escritura de ruta válida para un locale configurado, o `files.pattern` es una lista vacía o una lista para un formato de catálogo único.
 
 - **Lo lanza**: todo comando que lee archivos de locale; Studio y el servidor MCP
 - **Siguiente paso**: Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-Dos locales configurados resuelven al mismo archivo absoluto.
+Dos locales, o dos entradas de `files.pattern` de un locale, resuelven a un archivo absoluto.
 
 - **Lo lanza**: todo comando que lee archivos de locale; Studio y el servidor MCP
 - **Siguiente paso**: Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -1216,7 +1216,7 @@ Registrar este locale habría hecho crecer `verbatra.provenance.json` por encima
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` tenía entradas de claves que no están ni en el archivo de origen ni en el archivo de este locale, y la ejecución las reemplazó. Las claves se borraron de ambos archivos o pertenecen a otra configuración del mismo directorio, que comparte con esta el archivo de bloqueo y `verbatra.provenance.json`. Sus entradas de bloqueo y sus registros de procedencia ya no están. El mensaje da la cantidad. Las claves que esta ejecución podó no cuentan. Una simulación no lo lanza, y la siguiente ejecución ya no encuentra nada que descartar. `verbatra doctor` avisa en Locale state antes de que una ejecución las borre. <AvailableFrom version="0.14.1" />
+`verbatra.lock.json` tenía entradas de claves que no están en ningún archivo de origen ni de locale, y la ejecución las quitó junto con sus registros de procedencia. Las claves se borraron de todos los archivos, pertenecían a un patrón quitado o pertenecen a otra configuración del mismo directorio. El mensaje da la cantidad. Las claves que esta ejecución podó no cuentan. Una simulación no lo lanza. `verbatra doctor` avisa en Locale state antes de que una ejecución las borre. <AvailableFrom version="0.15.0" />
 
 - **Lo lanza**: `translate`, `watch`, `import`
 - **Código de salida**: ninguno

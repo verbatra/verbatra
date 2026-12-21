@@ -491,14 +491,14 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` 和 `files.localeStyle` 无法组合，或样式对某个已配置的语言环境没有有效的路径写法。
+`files.pattern` 和 `files.localeStyle` 无法组合，样式对某个已配置的语言环境没有有效的路径写法，或 `files.pattern` 是空列表，或是用于单一目录格式的列表。
 
 - **触发来源**：每个读取语言文件的命令；Studio 和 MCP 服务器
 - **下一步**：Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-两个已配置的语言环境解析到同一个绝对文件路径。
+两个语言环境，或同一语言环境的两个 `files.pattern` 条目，解析到一个绝对文件路径。
 
 - **触发来源**：每个读取语言文件的命令；Studio 和 MCP 服务器
 - **下一步**：Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -1098,7 +1098,7 @@ XLIFF 交接把一些键标记为已审校或最终，它们在 `verbatra.proven
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` 中有一些键的条目，这些键既不在源文件中，也不在该语言环境的文件中，而这次运行把它们替换掉了。这些键要么已从两个文件中删除，要么属于同一目录中的另一个配置（它与本配置共用锁文件和 `verbatra.provenance.json`）。它们的锁条目和来源记录已经没有了。消息会给出数量。本次运行已清理（prune）的键不计入。试运行不会触发，下一次运行也不会再有可丢弃的内容。`verbatra doctor` 会在运行删除它们之前，于 Locale state（语言环境状态）下发出警告。<AvailableFrom version="0.14.1" />
+`verbatra.lock.json` 中有一些键的条目，这些键不在任何源文件或语言环境文件中，而这次运行把它们连同来源记录一起移除了。这些键已从所有文件中删除，或属于已移除的模式，或属于同一目录中的另一个配置。消息会给出数量。本次运行已清理（prune）的键不计入。试运行不会触发。`verbatra doctor` 会在运行删除它们之前，于 Locale state（语言环境状态）下发出警告。<AvailableFrom version="0.15.0" />
 
 - **触发来源**：`translate`、`watch`、`import`
 - **退出码**：无

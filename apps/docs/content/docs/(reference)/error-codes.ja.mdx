@@ -492,14 +492,14 @@ CLI 自身がこれらのコードを報告します。同じ一覧は、`@verba
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` と `files.localeStyle` を組み合わせられないか、スタイルが、設定されたロケールに対して有効なパスの表記を持っていません。
+`files.pattern` と `files.localeStyle` を組み合わせられないか、スタイルが、設定されたロケールに対して有効なパスの表記を持っていないか、`files.pattern` が空のリスト、または単一カタログ形式に対するリストです。
 
 - **発生元**：ロケールファイルを読み込むすべてのコマンド、Studio、MCP サーバー
 - **次の手順**：Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-設定された 2 つのロケールが、同じ絶対ファイルパスに解決されます。
+2 つのロケール、または 1 つのロケールの 2 つの `files.pattern` エントリが、同じ絶対ファイルパスに解決されます。
 
 - **発生元**：ロケールファイルを読み込むすべてのコマンド、Studio、MCP サーバー
 - **次の手順**：Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -1099,7 +1099,7 @@ XLIFF の受け渡しでキーが reviewed または final とされ、`verbatra
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` に、ソースファイルにもこのロケールのファイルにも存在しないキーのエントリがあり、実行がそれらを置き換えました。そのキーは、両方のファイルから削除されたか、同じディレクトリにある別の設定のものです（その設定はロックファイルと `verbatra.provenance.json` をこの設定と共有します）。ロックエントリと来歴レコードは失われています。メッセージには件数が入ります。この実行で削除（prune）されたキーは数えません。ドライランでは通知されず、次の実行では破棄するものが残っていません。`verbatra doctor` は、実行がそれらを消す前に Locale state（ロケールの状態）で警告します。<AvailableFrom version="0.14.1" />
+`verbatra.lock.json` に、どのソースファイルにもロケールファイルにも存在しないキーのエントリがあり、実行がそれらを来歴レコードごと削除しました。そのキーは、すべてのファイルから削除されたか、外されたパターンのものか、同じディレクトリにある別の設定のものです。メッセージには件数が入ります。この実行で削除（prune）されたキーは数えません。ドライランでは通知されません。`verbatra doctor` は、実行がそれらを消す前に Locale state（ロケールの状態）で警告します。<AvailableFrom version="0.15.0" />
 
 - **発生元**：`translate`、`watch`、`import`
 - **終了コード**：なし

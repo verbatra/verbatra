@@ -95,6 +95,27 @@ Chaque clé listée montre sa forme décodée (une entrée `msgctxt` gettext com
 
 Les clés manquantes et modifiées que `translate` laisserait à une personne (une personne a écrit, importé ou modifié la valeur hors de verbatra, ou la clé correspond à `pinnedKeys`) sont listées en plus sous `protected` ; voir [Protéger les traductions humaines](/fr/docs/protecting-human-translations). Elles restent sous `add` et `re-translate`, puisqu'elles sont toujours en attente. Si `verbatra.provenance.json` est corrompu ou vient d'un verbatra plus récent, seules les clés épinglées sont listées.
 
+### Plusieurs motifs de fichier [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Avec plusieurs entrées `files.pattern`, une locale peut aussi lister trois constats au niveau des fichiers, tous en lecture seule :
+
+| Liste | Signification |
+| --- | --- |
+| `misplaced` | une clé traduite se trouve dans un autre fichier cible que celui auquel appartient sa clé source ; elle compte comme en attente, car une exécution de [`verbatra translate`](/fr/docs/cli/translate) la déplace sans appel au fournisseur |
+| `strayCopies` (affichée comme `stray copy`) | le fichier propriétaire et un autre fichier contiennent la clé ; la valeur du propriétaire l'emporte et l'autre copie est une orpheline de son propre fichier |
+| `orphanedIn` (affichée comme `orphaned in`) | les fichiers cibles qui contiennent chaque clé orpheline |
+
+```text output
+  en: 0 to add, 0 to re-translate, 1 orphaned
+    orphaned:     gone
+    misplaced:    foot is in a/en/mail.json, belongs in b/en/mail.json
+    orphaned in:  gone (c/en/mail.json)
+```
+
+Avec `--json`, ce sont `misplaced: { key, expectedIn, foundIn }[]`, `strayCopies: { key, keptIn, copiesIn }[]` et `orphanedIn: { key, files }[]`, avec des chemins relatifs à la racine du projet. Avec un seul motif, ces champs n'existent pas.
+
 ### Sortie JSON
 
 Schéma : [`diff-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/diff-envelope.json) valide l'enveloppe entière ; [Schémas](/fr/docs/cli/output#schémas) liste les autres.
@@ -117,6 +138,9 @@ interface LocaleDiff {
   hasPendingChanges: boolean;  // missing.length > 0 || changed.length > 0
   changedOrigins?: Record<string, KeyOrigin>; // absent si le fichier de provenance est illisible
   protected?: string[];        // clés en attente que translate laisse intactes
+  misplaced?: MisplacedKey[];  // seulement avec plusieurs motifs
+  strayCopies?: StrayCopy[];
+  orphanedIn?: OrphanFiles[];
 }
 ```
 
@@ -138,7 +162,7 @@ Quand toutes les clés en attente sont protégées, il suggère plutôt `verbatr
 | Code | Signification |
 | --- | --- |
 | `0` | aucune locale n'a de clé à ajouter ou à retraduire, et aucune analyse complète avec `--unused` n'a trouvé de clé inutilisée |
-| `1` | au moins une locale a une clé manquante ou modifiée, ou une analyse `complete` avec `--unused` a trouvé une clé inutilisée |
+| `1` | au moins une locale a une clé manquante ou modifiée, ou une analyse `complete` avec `--unused` a trouvé une clé inutilisée; avec plusieurs entrées `files.pattern`, aussi une clé dans le mauvais fichier |
 | `2` | impossible de s'exécuter : une erreur globale, une valeur `--locales` non configurée (`UNKNOWN_LOCALE`) ou une erreur d'utilisation, comme une liste `--locales` vide (`INVALID_LOCALES`) |
 
 Les clés orphelines, possiblement dynamiques et ignorées, ainsi qu'un rapport `unreliable` ou `not-run`, ne produisent jamais `1` à eux seuls. Consulte [le contrat des codes de sortie](/fr/docs/cli/output#codes-de-sortie).

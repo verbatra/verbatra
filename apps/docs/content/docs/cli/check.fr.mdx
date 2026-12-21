@@ -65,6 +65,22 @@ verbatra check
 out of sync (run verbatra translate to update)
 ```
 
+### Plusieurs motifs de fichier [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Avec plusieurs entrées `files.pattern`, `check` liste aussi chaque clé traduite qui se trouve dans un autre fichier cible que celui auquel appartient sa clé source. Elle n'est ni manquante ni obsolète, mais sa locale est désynchronisée et la commande se termine par `1` tant que [`verbatra translate`](/fr/docs/cli/translate) ne l'a pas déplacée, sans appel au fournisseur :
+
+```text output
+  en: 0 missing, 0 stale, 4 up-to-date (out of sync)
+out of sync (run verbatra translate to update)
+misplaced keys (verbatra translate moves them without a provider call)
+  en: 1 key in the wrong file
+    foot is in a/en/mail.json, belongs in b/en/mail.json
+```
+
+Avec `--json`, la locale porte `misplaced: { key, expectedIn, foundIn }[]`, avec des chemins relatifs à la racine du projet ; avec un seul motif, le champ n'existe pas. `--file` signale la même chose pour sa locale. [`verbatra diff`](/fr/docs/cli/diff#several-file-patterns) liste aussi les copies égarées et les fichiers de chaque clé orpheline.
+
 ### Rapport de cohérence
 
 <AvailableFrom version="0.11.0" />
@@ -228,6 +244,7 @@ interface LocaleCheckSummary {
   upToDate: number;
   inSync: boolean;              // missing === 0 && stale === 0
   emptySource?: number;         // valeur source vide : jamais manquante ni obsolète
+  misplaced?: MisplacedKey[];  // seulement avec plusieurs motifs
   provenance?: ProvenanceSummary; // décomptes par origine et état de relecture
   protected?: number;
   incompletePlurals?: IncompletePlural[];
@@ -250,7 +267,7 @@ Une clé source dont la valeur est vide ou ne contient que des espaces, comme un
 | Code | Signification |
 | --- | --- |
 | `0` | synchronisé, et aucun constat que les options passées transforment en échec |
-| `1` | une locale a une clé manquante ou obsolète, `--qa` ou `--file` a trouvé une erreur (ou, avec `--strict`, un avertissement ou un pluriel incomplet), `--require-reviewed` a trouvé une traduction non approuvée, ou `--sensitive` a trouvé du contenu sensible |
+| `1` | une locale a une clé manquante ou obsolète, `--qa` ou `--file` a trouvé une erreur (ou, avec `--strict`, un avertissement ou un pluriel incomplet), `--require-reviewed` a trouvé une traduction non approuvée, ou `--sensitive` a trouvé du contenu sensible; avec plusieurs entrées `files.pattern`, aussi une clé dans le mauvais fichier |
 | `2` | exécution impossible : une erreur sur toute l'exécution comme `SOURCE_UNREADABLE` ou `NOT_A_LOCALE_FILE`, ou une erreur d'usage comme `INVALID_QA_OPTION`, `INVALID_SEVERITY` ou `INVALID_OPTION` pour un `--file` vide ou combiné avec `--locales`, `--consistency`, `--require-reviewed` ou `--sensitive` |
 
 La sortie `1` signifie que le résultat n'est pas propre, pas que l'exécution a échoué ; le rapport est quand même affiché. Sur un projet dont le fichier source n'est pas encore en place, [`verbatra doctor`](/fr/docs/cli/doctor) continue de signaler. Le contrat est dans [Codes de sortie](/fr/docs/cli/output#codes-de-sortie).

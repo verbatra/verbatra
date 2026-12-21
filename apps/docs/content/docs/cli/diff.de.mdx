@@ -95,6 +95,27 @@ Jeder gelistete Key zeigt seine dekodierte Schreibweise (einen gettext-`msgctxt`
 
 Fehlende und geänderte Keys, die `translate` einer Person überlassen würde (eine Person hat den Wert außerhalb von verbatra geschrieben, importiert oder geändert, oder der Key passt auf `pinnedKeys`), erscheinen zusätzlich unter `protected`; siehe [Menschliche Übersetzungen schützen](/de/docs/protecting-human-translations). Sie bleiben auch in `add` und `re-translate`, weil sie weiter ausstehen. Ist `verbatra.provenance.json` beschädigt oder stammt von einer neueren verbatra-Version, werden nur gepinnte Keys gelistet.
 
+### Mehrere Datei-Pattern [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Bei mehreren `files.pattern`-Einträgen kann eine Locale zusätzlich drei Befunde auf Dateiebene listen, alle nur lesend:
+
+| Liste | Bedeutung |
+| --- | --- |
+| `misplaced` | ein übersetzter Key liegt in einer anderen Ziel-Datei als der, zu der sein Quell-Key gehört; er zählt als ausstehend, weil ein Lauf von [`verbatra translate`](/de/docs/cli/translate) ihn ohne Provider-Aufruf verschiebt |
+| `strayCopies` (angezeigt als `stray copy`) | die zuständige Datei und eine weitere Datei halten den Key; der Wert der zuständigen Datei gilt, und die andere Kopie ist ein verwaister Key ihrer eigenen Datei |
+| `orphanedIn` (angezeigt als `orphaned in`) | die Ziel-Dateien, die jeden verwaisten Key halten |
+
+```text output
+  en: 0 to add, 0 to re-translate, 1 orphaned
+    orphaned:     gone
+    misplaced:    foot is in a/en/mail.json, belongs in b/en/mail.json
+    orphaned in:  gone (c/en/mail.json)
+```
+
+Mit `--json` sind das `misplaced: { key, expectedIn, foundIn }[]`, `strayCopies: { key, keptIn, copiesIn }[]` und `orphanedIn: { key, files }[]`, mit Pfaden relativ zur Projektwurzel. Bei einem einzelnen Pattern fehlen diese Felder.
+
 ### JSON-Ausgabe
 
 Schema: [`diff-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/diff-envelope.json) validiert den ganzen Envelope; [Schemas](/de/docs/cli/output#schemas) listet die übrigen auf.
@@ -117,6 +138,9 @@ interface LocaleDiff {
   hasPendingChanges: boolean;  // missing.length > 0 || changed.length > 0
   changedOrigins?: Record<string, KeyOrigin>; // fehlt, wenn die Herkunftsdatei unlesbar ist
   protected?: string[];        // ausstehende Keys, die translate stehen lässt
+  misplaced?: MisplacedKey[];  // nur bei mehreren Patterns
+  strayCopies?: StrayCopy[];
+  orphanedIn?: OrphanFiles[];
 }
 ```
 
@@ -138,7 +162,7 @@ Sind alle ausstehenden Keys geschützt, schlägt es stattdessen `verbatra studio
 | Code | Bedeutung |
 | --- | --- |
 | `0` | keine Locale hat einen Key zum Hinzufügen oder Neuübersetzen, und kein vollständiger `--unused`-Scan hat einen ungenutzten Key gefunden |
-| `1` | mindestens eine Locale hat einen fehlenden oder geänderten Key, oder ein `complete`-Scan mit `--unused` hat einen ungenutzten Key gefunden |
+| `1` | mindestens eine Locale hat einen fehlenden oder geänderten Key, oder ein `complete`-Scan mit `--unused` hat einen ungenutzten Key gefunden; bei mehreren `files.pattern`-Einträgen auch ein falsch abgelegter Key |
 | `2` | konnte nicht laufen: ein Fehler für den ganzen Lauf, ein nicht konfigurierter `--locales`-Wert (`UNKNOWN_LOCALE`) oder ein Verwendungsfehler wie eine leere `--locales`-Liste (`INVALID_LOCALES`) |
 
 Verwaiste, möglicherweise dynamische und ignorierte Keys sowie ein Bericht mit `unreliable` oder `not-run` führen nie allein zu `1`. Siehe [den Exit-Code-Vertrag](/de/docs/cli/output#exit-codes).

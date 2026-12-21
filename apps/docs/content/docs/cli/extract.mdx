@@ -89,6 +89,12 @@ Only the source locale file, and only keys that are genuinely new:
 
 `xliff` and `apple-xcstrings` catalogs are never created from nothing: create the source catalog first (the `.xcstrings` one in Xcode), and `extract` then appends to it.
 
+### Several file patterns
+
+<AvailableFrom version="0.15.0" />
+
+With several `files.pattern` entries, a new key found in code has no owning file, so `extract` refuses to write: it exits `2` with [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/docs/error-codes#extract_multi_pattern_unsupported) before any source root is read. `--dry-run` is accepted and compares the code with every source file together. To write, run `extract` once per location with its own config, using `--cwd`.
+
 ### What it reports instead of guessing
 
 Everything the scan cannot resolve comes back as data, so one awkward file never aborts a run. None of these change the exit code.
@@ -154,7 +160,7 @@ See [Terminal output](/docs/cli/output#terminal-output) for color, the spinner a
 | Code | Meaning |
 | --- | --- |
 | `0` | the scan ran, whatever it found |
-| `2` | could not run: a usage error, no `extract` block, an unresolvable format, an unparseable source catalog, or a source catalog that could not be written |
+| `2` | could not run: a usage error, no `extract` block, an unresolvable format, an unparseable source catalog, or a source catalog that could not be written; with several `files.pattern` entries, a write run |
 
 There is no exit `1`: dynamic call sites and conflicting defaults are findings, not failures. See [Exit codes](/docs/cli/output#exit-codes) for the contract every command follows.
 

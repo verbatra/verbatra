@@ -93,6 +93,12 @@ Como o arquivo fica fora de `files.pattern`, o [`translate`](/pt-BR/docs/cli/tra
 
 Os gravadores de `xliff` e `apple-xcstrings` aplicam patch nas unidades que já estão no documento de destino, então o arquivo do pseudolocale é copiado de novo do seu arquivo de origem a cada gravação, e uma chave adicionada depois à origem ainda chega. Um XLIFF copiado tem o `target-language` reescrito para o pseudolocale.
 
+### Vários padrões de arquivo [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Com várias entradas em `files.pattern`, cada padrão é expandido dentro do diretório de saída e um arquivo de pseudolocale é gravado por padrão. Cada arquivo é informado separadamente, como `wrote` ou `unchanged`. Com `--json`, `path` é o primeiro arquivo, `paths` lista todos os arquivos e `writtenPaths` os que esta execução alterou.
+
 ### Saída JSON
 
 Schema: [`pseudo-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/pseudo-envelope.json) valida o envelope inteiro (o objeto JSON da resposta); [Schemas](/pt-BR/docs/cli/output#schemas) lista os outros.

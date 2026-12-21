@@ -65,6 +65,22 @@ verbatra check
 out of sync (run verbatra translate to update)
 ```
 
+### 多个文件模式 [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+当 `files.pattern` 有多个条目时，`check` 还会列出每个位于目标文件中、但不是其源键所属文件的已翻译键。它既不缺失也不过期，但其语言环境会不同步，命令以退出码 `1` 结束，直到 [`verbatra translate`](/zh-CN/docs/cli/translate) 在不调用提供商的情况下把它移走：
+
+```text output
+  en: 0 missing, 0 stale, 4 up-to-date (out of sync)
+out of sync (run verbatra translate to update)
+misplaced keys (verbatra translate moves them without a provider call)
+  en: 1 key in the wrong file
+    foot is in a/en/mail.json, belongs in b/en/mail.json
+```
+
+使用 `--json` 时，语言环境带有 `misplaced: { key, expectedIn, foundIn }[]`，路径相对于项目根目录；单个模式时没有该字段。`--file` 为其语言环境报告同样的内容。[`verbatra diff`](/zh-CN/docs/cli/diff#several-file-patterns) 还会列出多余副本和每个孤立键所在的文件。
+
 ### 一致性报告
 
 <AvailableFrom version="0.11.0" />
@@ -228,6 +244,7 @@ interface LocaleCheckSummary {
   upToDate: number;
   inSync: boolean;              // missing === 0 && stale === 0
   emptySource?: number;         // 源值为空：从不算缺失或过期
+  misplaced?: MisplacedKey[];  // 仅在有多个模式时
   provenance?: ProvenanceSummary; // 按来源和审校状态的计数
   protected?: number;
   incompletePlurals?: IncompletePlural[];
@@ -250,7 +267,7 @@ interface LocaleCheckSummary {
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 已同步，且所给选项没有把任何检查结果变成失败 |
-| `1` | 某个语言环境有缺失或过期的键，`--qa` 或 `--file` 发现了错误（在 `--strict` 下还包括警告或不完整的复数），`--require-reviewed` 发现了未获批准的译文，或 `--sensitive` 发现了敏感内容 |
+| `1` | 某个语言环境有缺失或过期的键，`--qa` 或 `--file` 发现了错误（在 `--strict` 下还包括警告或不完整的复数），`--require-reviewed` 发现了未获批准的译文，或 `--sensitive` 发现了敏感内容；`files.pattern` 有多个条目时，还包括位于错误文件中的键 |
 | `2` | 无法运行：整个运行的错误，例如 `SOURCE_UNREADABLE` 或 `NOT_A_LOCALE_FILE`，或用法错误，例如 `INVALID_QA_OPTION`、`INVALID_SEVERITY`，以及 `--file` 为空或与 `--locales`、`--consistency`、`--require-reviewed` 或 `--sensitive` 同用时的 `INVALID_OPTION` |
 
 退出码 `1` 表示结果不干净，不表示运行失败；报告仍会输出。在源文件尚未就位的项目上，[`verbatra doctor`](/zh-CN/docs/cli/doctor) 仍会给出报告。约定见[退出码](/zh-CN/docs/cli/output#退出码)。

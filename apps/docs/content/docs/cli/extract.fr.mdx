@@ -89,6 +89,12 @@ Uniquement le fichier de la locale source, et uniquement des clés vraiment nouv
 
 Les catalogues `xliff` et `apple-xcstrings` ne sont jamais créés à partir de rien : crée d'abord le catalogue source (celui en `.xcstrings` dans Xcode), puis `extract` le complète.
 
+### Plusieurs motifs de fichier [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Avec plusieurs entrées `files.pattern`, une nouvelle clé trouvée dans le code n'a pas de fichier propriétaire ; `extract` refuse donc d'écrire : il se termine par `2` avec [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/fr/docs/error-codes#extract_multi_pattern_unsupported) avant de lire une racine de sources. `--dry-run` est accepté et compare le code à tous les fichiers source ensemble. Pour écrire, lance `extract` une fois par emplacement, avec sa propre configuration et `--cwd`.
+
 ### Ce qu'elle signale plutôt que de deviner
 
 Tout ce que l'analyse ne peut pas résoudre revient sous forme de données, donc un fichier récalcitrant n'interrompt jamais une exécution. Rien de tout cela ne change le code de sortie.
@@ -154,7 +160,7 @@ Consulte [Sortie dans le terminal](/fr/docs/cli/output#sortie-dans-le-terminal) 
 | Code | Signification |
 | --- | --- |
 | `0` | l'analyse s'est exécutée, quoi qu'elle ait trouvé |
-| `2` | exécution impossible : une erreur d'utilisation, aucun bloc `extract`, un format impossible à résoudre, un catalogue source impossible à analyser ou un catalogue source qui n'a pas pu être écrit |
+| `2` | exécution impossible : une erreur d'utilisation, aucun bloc `extract`, un format impossible à résoudre, un catalogue source impossible à analyser ou un catalogue source qui n'a pas pu être écrit; avec plusieurs entrées `files.pattern`, une exécution qui écrit |
 
 Il n'y a pas de sortie `1` : les appels dynamiques et les valeurs par défaut en conflit sont des constats, pas des échecs. Consulte [Codes de sortie](/fr/docs/cli/output#codes-de-sortie) pour le contrat que suit chaque commande.
 
