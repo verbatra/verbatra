@@ -239,10 +239,6 @@ describe("watch: startup and wiring", () => {
     expect(w.paths).toEqual([]);
   });
 
-  it.todo(
-    "a change in pattern 2's source runs the real multi-pattern translate end to end (complete after ticket 07)",
-  );
-
   it("reports every distinct path changed inside one debounce window", async () => {
     const w = watcherHarness();
     const r = runHarness();
