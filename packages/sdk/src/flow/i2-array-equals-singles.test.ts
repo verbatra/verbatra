@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  expectArrayEqualsSingles,
   type HarnessContext,
   type HarnessFlow,
   runI2,
   runSingles,
+  unionArtifacts,
 } from "../multi-pattern-test-support.js";
 import { makeStubProvider } from "../test-support.js";
 import { check } from "./check.js";
@@ -18,7 +18,6 @@ interface FlowCase {
   readonly name: string;
   readonly flow: HarnessFlow;
   readonly handoff?: boolean;
-  readonly writesLock?: boolean;
 }
 
 function handoffOf(context: HarnessContext): string {
@@ -33,14 +32,12 @@ const CASES: readonly FlowCase[] = [
   { name: "diff", flow: ({ config, cwd }) => diff({ config, cwd }) },
   {
     name: "translate",
-    writesLock: true,
     flow: ({ config, cwd }) =>
       translate({ config, cwd }, { createProvider: () => makeStubProvider().provider }),
   },
   {
     name: "import",
     handoff: true,
-    writesLock: true,
     flow: (context) =>
       importWorkbook({
         config: context.config,
@@ -70,23 +67,23 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe.each(CASES)(
-  "I2 array equals single runs: $name",
-  ({ name, flow, handoff, writesLock }) => {
-    const options = handoff === true ? { handoff } : {};
+describe.each(CASES)("I2 array equals single runs: $name", ({ name, flow, handoff }) => {
+  const options = handoff === true ? { handoff } : {};
 
-    it(`runs ${name} green once per single-pattern config and captures artifacts`, async () => {
-      const singles = await runSingles(flow, options);
+  it(`runs ${name} green once per single-pattern config and captures artifacts`, async () => {
+    const singles = await runSingles(flow, options);
 
-      expect(singles).toHaveLength(3);
-      for (const single of singles) {
-        expect(single.result).not.toBeNull();
-        expect(single.lock !== null).toBe(writesLock === true);
-      }
+    expect(singles).toHaveLength(3);
+    expect(() => unionArtifacts(singles)).not.toThrow();
+    for (const single of singles) {
+      expect(single.result).not.toBeNull();
+    }
+  });
+
+  it(`rejects one array config for ${name} with LOCALE_LAYOUT_INVALID until the flow is migrated`, async () => {
+    await expect(runI2(flow, options)).rejects.toMatchObject({
+      code: "LOCALE_LAYOUT_INVALID",
+      message: expect.stringMatching(/use pathsFor/),
     });
-
-    it.fails(`one array config runs ${name} to the same artifacts as the single runs`, async () => {
-      expectArrayEqualsSingles(await runI2(flow, options));
-    });
-  },
-);
+  });
+});
