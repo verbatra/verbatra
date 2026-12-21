@@ -71,6 +71,18 @@ function createLocalePathResolver(
 
 所有检查都在创建解析器时、读取任何文件之前执行：无法组合的模式和样式，或样式中没有正确写法的语言环境，会抛出 `LOCALE_LAYOUT_INVALID`；两个语言环境解析到同一个路径，会抛出 `LOCALE_PATH_COLLISION`。
 
+### formatPatterns
+
+<AvailableFrom version="0.15.0" />
+
+为消息输出 `files.pattern`：配置为单个字符串时输出该模式本身，`files.pattern` 为列表时按配置顺序用逗号加空格连接各模式。请用它代替直接插值 `files.pattern`，后者输出的列表没有空格。
+
+```ts title="签名"
+function formatPatterns(pattern: string | readonly string[]): string;
+```
+
+**返回**： `string`
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

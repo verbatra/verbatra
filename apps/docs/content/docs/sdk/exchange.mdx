@@ -82,6 +82,18 @@ Every check runs when the resolver is created, before any file is read: a patter
 cannot be combined, or a locale the style has no correct spelling for, throws
 `LOCALE_LAYOUT_INVALID`, and two locales resolving to one path throws `LOCALE_PATH_COLLISION`.
 
+### formatPatterns
+
+<AvailableFrom version="0.15.0" />
+
+Renders `files.pattern` for a message: the pattern itself when one string is configured, or the patterns joined with a comma and a space in config order when `files.pattern` is a list. Use it instead of interpolating `files.pattern`, which prints a list without the space.
+
+```ts title="Signature"
+function formatPatterns(pattern: string | readonly string[]): string;
+```
+
+**Returns:** `string`
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

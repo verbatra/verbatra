@@ -1,0 +1,10 @@
+---
+"@verbatra/sdk": minor
+"@verbatra/cli": minor
+---
+
+Several file patterns per locale in one config
+
+- **Config:** `files.pattern` accepts a list of patterns for the `i18next-json` format, so a project that splits one locale across several files can describe all of them. A single string works exactly as before.
+- **Validation:** an empty list, a list for another format, and two entries that name the same path are refused with a clear error.
+- **SDK:** the locale path resolver gains `pathsFor(locale)` and `ownerOf(path)`, and refuses two patterns that resolve to the same file. `pathFor` throws for a resolver with several patterns. `formatPatterns` renders one or several patterns for messages.

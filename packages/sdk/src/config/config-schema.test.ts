@@ -171,13 +171,16 @@ describe("the config JSON Schema document: the locale code rule", () => {
 
 describe("the config JSON Schema document: the {locale} token rule", () => {
   const pattern = propertyOf(propertyOf(document, "files"), "pattern");
+  const single = { type: "string", minLength: 1, pattern: "\\{locale\\}" };
 
-  it("emits the token rule as a string pattern, not as an invisible refinement", () => {
-    expect(pattern).toEqual({ type: "string", minLength: 1, pattern: "\\{locale\\}" });
+  it("emits the token rule as a string pattern in both the single and the list branch", () => {
+    expect(pattern).toEqual({
+      anyOf: [single, { type: "array", minItems: 1, items: single }],
+    });
   });
 
   it("accepts and rejects the same patterns the runtime does", () => {
-    const expression = new RegExp(String(pattern?.pattern));
+    const expression = new RegExp(String(single.pattern));
 
     expect(expression.test("src/locales/{locale}.json")).toBe(true);
     expect(expression.test("res/{locale}/strings.xml")).toBe(true);

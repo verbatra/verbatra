@@ -1,4 +1,4 @@
-import { type HumanEditsPolicy, redact, SdkError } from "@verbatra/sdk";
+import { formatPatterns, type HumanEditsPolicy, redact, SdkError } from "@verbatra/sdk";
 import { z } from "zod";
 import type { McpToolContext, McpUnconfiguredContext } from "../types.js";
 import {
@@ -48,7 +48,7 @@ async function projectSnapshot(
     sourceLocale: redact(config.sourceLocale),
     targetLocales: config.targetLocales.map((locale) => redact(locale)),
     format: config.format,
-    files: { pattern: redact(config.files.pattern) },
+    files: { pattern: redact(formatPatterns(config.files.pattern)) },
     provider: { id: config.provider.id },
     configSource: resolveConfigSource(context.config.source, context.cwd),
     glossary: resolveGlossaryProvenance(context.config.glossary, context.cwd),

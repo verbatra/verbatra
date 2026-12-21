@@ -84,6 +84,18 @@ y un estilo que no se pueden combinar, o un locale para el que el estilo no tien
 correcta, lanzan `LOCALE_LAYOUT_INVALID`, y dos locales que resuelven a la misma ruta lanzan
 `LOCALE_PATH_COLLISION`.
 
+### formatPatterns
+
+<AvailableFrom version="0.15.0" />
+
+Muestra `files.pattern` en un mensaje: el propio patrón cuando se configura una sola cadena, o los patrones unidos con una coma y un espacio, en el orden de la configuración, cuando `files.pattern` es una lista. Úsalo en lugar de interpolar `files.pattern`, que imprime una lista sin el espacio.
+
+```ts title="Firma"
+function formatPatterns(pattern: string | readonly string[]): string;
+```
+
+**Devuelve:** `string`
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

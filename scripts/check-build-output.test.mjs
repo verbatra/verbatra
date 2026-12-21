@@ -442,31 +442,49 @@ describe("hasZodJitlessConfig", () => {
 });
 
 describe("getConfigSchemaFilesPattern", () => {
-  it("digs out the pattern from a realistic emitted config schema", () => {
-    const document = {
-      $schema: "https://json-schema.org/draft/2020-12/schema",
-      type: "object",
-      properties: {
-        files: {
-          type: "object",
-          properties: {
-            pattern: {
-              type: "string",
-              minLength: 1,
-              pattern: "\\{locale\\}",
-            },
-            localeStyle: {
-              type: "string",
-              enum: ["literal", "posix", "android"],
-            },
-          },
-          required: ["pattern"],
-          additionalProperties: false,
+  const single = { type: "string", minLength: 1, pattern: "\\{locale\\}" };
+  const withPattern = (pattern) => ({
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    type: "object",
+    properties: {
+      files: {
+        type: "object",
+        properties: {
+          pattern,
+          localeStyle: { type: "string", enum: ["literal", "posix", "android"] },
         },
+        required: ["pattern"],
+        additionalProperties: false,
       },
-    };
+    },
+  });
+
+  it("digs out the pattern from a realistic emitted config schema", () => {
+    const document = withPattern({
+      anyOf: [single, { type: "array", minItems: 1, items: single }],
+    });
 
     expect(getConfigSchemaFilesPattern(document)).toBe("\\{locale\\}");
+  });
+
+  it("still reads a plain string pattern node", () => {
+    expect(getConfigSchemaFilesPattern(withPattern(single))).toBe("\\{locale\\}");
+  });
+
+  it("returns undefined when the list branch lost the regex", () => {
+    const document = withPattern({
+      anyOf: [single, { type: "array", minItems: 1, items: { type: "string", minLength: 1 } }],
+    });
+
+    expect(getConfigSchemaFilesPattern(document)).toBeUndefined();
+  });
+
+  it("returns undefined when the two branches disagree", () => {
+    const document = withPattern({
+      anyOf: [single, { type: "array", items: { type: "string", pattern: "locale" } }],
+    });
+
+    expect(getConfigSchemaFilesPattern(document)).toBeUndefined();
   });
 
   it("returns undefined, not a throw, when files.properties.pattern.pattern is missing", () => {

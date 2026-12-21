@@ -502,7 +502,15 @@ function checkLazyProviderSdks() {
 }
 
 function getConfigSchemaFilesPattern(document) {
-  return document.properties?.files?.properties?.pattern?.pattern;
+  const node = document.properties?.files?.properties?.pattern;
+  const branches = node?.anyOf ?? [node];
+  const expressions = branches.map((branch) =>
+    branch?.type === "array" ? branch.items?.pattern : branch?.pattern,
+  );
+  const [first] = expressions;
+  return typeof first === "string" && expressions.every((entry) => entry === first)
+    ? first
+    : undefined;
 }
 
 function getConfigSchemaProviderRequired(document, providerId) {
@@ -525,7 +533,7 @@ function checkConfigSchema() {
     throw new Error(
       `${relativePath} carries no files.pattern regex, so the {locale} token rule did not survive ` +
         "into the shipped document. Check that files.pattern is a field-level .regex() in " +
-        "packages/sdk/src/config/schema.ts rather than a whole-config .refine().",
+        "packages/sdk/src/config/schema.ts rather than a whole-config .refine(), in both the single-string and the list branch.",
     );
   }
   const noneRequired = getConfigSchemaProviderRequired(document, "none");
