@@ -281,12 +281,38 @@ describe("git flows over several patterns", () => {
     ]);
   });
 
-  it("falls back to the first file for a key nobody holds", async () => {
+  it("finds the history of a key deleted from the second file", async () => {
     const fx = await twoFileRepo();
+    await fx.write("b/de.json", json({ two: "Zwei", gone: "Weg" }));
+    await fx.commitAll("add gone");
+    await fx.write("b/de.json", json({ two: "Zwei" }));
+    await fx.commitAll("remove gone");
 
-    const history = await keyHistory({ config: CONFIG, cwd: fx.root, locale: "de", key: "none" });
+    const history = await keyHistory({ config: CONFIG, cwd: fx.root, locale: "de", key: "gone" });
 
-    expect(history).toMatchObject({ available: true, revisions: [] });
+    expect(history.available && history.revisions.map((revision) => revision.subject)).toEqual([
+      "add gone",
+    ]);
+  });
+
+  it("answers a key that never existed as a single pattern does", async () => {
+    const fx = await twoFileRepo();
+    const single = await makeGitFixture();
+    fixtures.push(single);
+    await single.write("a/en.json", json({ one: "One" }));
+    await single.write("a/de.json", json({ one: "Eins" }));
+    await single.commitAll("first");
+
+    const multi = await keyHistory({ config: CONFIG, cwd: fx.root, locale: "de", key: "none" });
+    const alone = await keyHistory({
+      config: baseConfig({ files: { pattern: "a/{locale}.json" } }),
+      cwd: single.root,
+      locale: "de",
+      key: "none",
+    });
+
+    expect(multi).toEqual(alone);
+    expect(multi).toMatchObject({ available: true, revisions: [] });
   });
 
   it("lists commits touching any pattern's file", async () => {

@@ -870,14 +870,14 @@ async function owningPattern(
   input: KeyHistoryInput,
   cwd: string,
   fileCap: number,
-): Promise<number | undefined> {
+): Promise<Ownership> {
   const { config, locale, key } = input;
   const resolver = createLocalePathResolver(cwd, config);
   const fs = boundedSourceFs(fileCap, true);
   const adapter = selectAdapter(config.format, undefined, fs);
   const owner = await sourceOwner({ config, cwd, resolver, fs, adapter }, key);
   if (owner.kind === "owned") {
-    return owner.index;
+    return { kind: "owned", index: owner.index };
   }
   const paths = resolver.pathsFor(locale);
   let unreadable = owner.kind === "failed";
@@ -892,14 +892,19 @@ async function owningPattern(
         fs,
       });
       if (read.resource.entries.has(key)) {
-        return index;
+        return { kind: "owned", index };
       }
     } catch {
       unreadable = true;
     }
   }
-  return unreadable ? undefined : 0;
+  return { kind: unreadable ? "unresolved" : "scan" };
 }
+
+type Ownership =
+  | { readonly kind: "owned"; readonly index: number }
+  | { readonly kind: "scan" }
+  | { readonly kind: "unresolved" };
 
 type SourceOwner =
   | { readonly kind: "owned"; readonly index: number }
@@ -937,7 +942,7 @@ async function sourceOwner(context: LayoutContext, key: string): Promise<SourceO
  *
  * When `files.pattern` lists several patterns, the history follows the one file that owns the key
  * now: the file whose source file holds the key, else the first target file that holds it, else
- * the first pattern's file. When the source cannot be read to decide (an unreadable file, or
+ * every pattern's file in config order, and the result is the first file whose history holds the key (or the first file's, empty, when none does). When the source cannot be read to decide (an unreadable file, or
  * `SOURCE_KEY_CONFLICT`), the target files are searched the same way, and if one of them cannot be
  * read either and none holds the key the result is `working-file-unreadable`. It does not follow a key across a move between files: the commits
  * before the move, when the key lived in another file, are not listed, the same limit as for
@@ -1018,8 +1023,41 @@ export async function keyHistory(
     return { available: false, reason: "outside-project" };
   }
   const limits = localeLimits(format);
-  const owning = paths.length === 1 ? 0 : await owningPattern(input, cwd, limits.fileCap);
-  const absolutePath = owning === undefined ? undefined : paths[owning];
+  const environment = { cwd, limits, deadline };
+  const ownership: Ownership =
+    paths.length === 1
+      ? { kind: "owned", index: 0 }
+      : await owningPattern(input, cwd, limits.fileCap);
+  if (ownership.kind === "unresolved") {
+    return { available: false, reason: "working-file-unreadable" };
+  }
+  if (ownership.kind === "owned") {
+    return historyOfFile(input, deps, environment, paths[ownership.index]);
+  }
+  const results: KeyHistoryResult[] = [];
+  for (const path of paths) {
+    results.push(await historyOfFile(input, deps, environment, path));
+  }
+  const found = results.find(
+    (result) =>
+      result.available && (result.revisions.length > 0 || result.workingTree !== undefined),
+  );
+  return found ?? (results[0] as KeyHistoryResult);
+}
+
+interface HistoryEnvironment {
+  readonly cwd: string;
+  readonly limits: ByteLimits;
+  readonly deadline: number;
+}
+
+async function historyOfFile(
+  input: KeyHistoryInput,
+  deps: KeyHistoryDeps,
+  environment: HistoryEnvironment,
+  absolutePath: string | undefined,
+): Promise<KeyHistoryResult> {
+  const { cwd, limits, deadline } = environment;
   if (absolutePath === undefined) {
     return { available: false, reason: "working-file-unreadable" };
   }
