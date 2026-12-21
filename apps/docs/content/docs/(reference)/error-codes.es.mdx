@@ -1216,7 +1216,7 @@ Registrar este locale habría hecho crecer `verbatra.provenance.json` por encima
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` tenía entradas de claves que no están en ningún archivo de origen ni de locale, y la ejecución las quitó junto con sus registros de procedencia. Las claves se borraron de todos los archivos, pertenecían a un patrón quitado o pertenecen a otra configuración del mismo directorio. El mensaje da la cantidad. Las claves que esta ejecución podó no cuentan. Una simulación no lo lanza. `verbatra doctor` avisa en Locale state antes de que una ejecución las borre. <AvailableFrom version="0.15.0" />
+`verbatra.lock.json` tenía entradas de claves que no están en ningún archivo de origen ni de locale, y la ejecución quitó sus entradas de bloqueo. Las claves se borraron de todos los archivos, pertenecían a un patrón quitado o pertenecen a otra configuración del mismo directorio. El mensaje da la cantidad. Las claves que esta ejecución podó no cuentan. Una simulación no lo lanza. `verbatra doctor` avisa en Locale state antes de que una ejecución las borre. <AvailableFrom version="0.15.0" />
 
 - **Lo lanza**: `translate`, `watch`, `import`
 - **Código de salida**: ninguno

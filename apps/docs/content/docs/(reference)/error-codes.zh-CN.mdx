@@ -1098,7 +1098,7 @@ XLIFF 交接把一些键标记为已审校或最终，它们在 `verbatra.proven
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` 中有一些键的条目，这些键不在任何源文件或语言环境文件中，而这次运行把它们连同来源记录一起移除了。这些键已从所有文件中删除，或属于已移除的模式，或属于同一目录中的另一个配置。消息会给出数量。本次运行已清理（prune）的键不计入。试运行不会触发。`verbatra doctor` 会在运行删除它们之前，于 Locale state（语言环境状态）下发出警告。<AvailableFrom version="0.15.0" />
+`verbatra.lock.json` 中有一些键的条目，这些键不在任何源文件或语言环境文件中，而这次运行移除了它们的锁条目。这些键已从所有文件中删除，或属于已移除的模式，或属于同一目录中的另一个配置。消息会给出数量。本次运行已清理（prune）的键不计入。试运行不会触发。`verbatra doctor` 会在运行删除它们之前，于 Locale state（语言环境状态）下发出警告。<AvailableFrom version="0.15.0" />
 
 - **触发来源**：`translate`、`watch`、`import`
 - **退出码**：无

@@ -40,10 +40,10 @@ import type { IntegrityGateReason } from "./integrity-gate.js";
  * - `LOCK_ENTRIES_DROPPED`: the lock file held entries for this locale whose keys appear in
  *   neither the source file nor this locale's file, and the run replaced them. The keys were
  *   either deleted from both files, or belong to another config in the same project root, which
- *   shares the lock file and the provenance file with this one. Their provenance records went too.
+ *   shares the lock file and the provenance file with this one.
  *   The message gives the number and the fix for the second case: a project root of its own per
  *   config (`--cwd`). Keys this run pruned do not count. Raised by {@link translate},
- *   {@link watch} and {@link importWorkbook}, never on a dry run, and once: the next run finds
+ *   {@link watch} and {@link importWorkbook}, never on a dry run, and the next run of this config finds
  *   nothing left to drop.
  * - `LOCALE_STATE_CARRIED_OVER`: the lock file, translation memory, or provenance file held no state
  *   for this locale but held state under exactly one underscore spelling of it, such as `pt_BR` for

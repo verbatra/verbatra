@@ -1216,7 +1216,7 @@ Enregistrer cette locale aurait fait grossir `verbatra.provenance.json` au-delà
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` contenait des entrées pour des clés absentes de tout fichier source ou de locale, et l'exécution les a retirées avec leurs enregistrements de provenance. Les clés ont été supprimées de tous les fichiers, appartenaient à un motif retiré ou appartiennent à une autre configuration du même répertoire. Le message donne leur nombre. Les clés élaguées par cette exécution ne comptent pas. Une simulation ne le lève pas. `verbatra doctor` prévient sous Locale state avant qu'une exécution les efface. <AvailableFrom version="0.15.0" />
+`verbatra.lock.json` contenait des entrées pour des clés absentes de tout fichier source ou de locale, et l'exécution a retiré leurs entrées de verrouillage. Les clés ont été supprimées de tous les fichiers, appartenaient à un motif retiré ou appartiennent à une autre configuration du même répertoire. Le message donne leur nombre. Les clés élaguées par cette exécution ne comptent pas. Une simulation ne le lève pas. `verbatra doctor` prévient sous Locale state avant qu'une exécution les efface. <AvailableFrom version="0.15.0" />
 
 - **Levé par** : `translate`, `watch`, `import`
 - **Code de sortie** : aucun
