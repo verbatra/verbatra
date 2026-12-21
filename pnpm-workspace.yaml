@@ -94,10 +94,21 @@ overrides:
   # pulls through fumadocs-core (apps/docs, private). The <5 ceiling keeps it on the v4 line.
   zod@<4.6.6: ">=4.6.7 <5"
   # GHSA-j3f2-48v5-ccww: protobufjs DoS via an infinite loop parsing a crafted descriptor.
-  # Vulnerable >=7.5.0 <=7.6.4; lifts the 7.6.4 copy @google/genai pulls on the published sdk path.
-  # The <8 ceiling is required: @google/genai declares protobufjs ^7.5.4, so an unbounded ">=7.6.5"
+  # Vulnerable >=7.5.0 <=7.6.4. GHSA-85hq-9rm8-3w8q (malformed input decoded across field and message
+  # boundaries) and GHSA-vr58-973w-rrxh (unbounded recursion in Any.fromObject) extend the vulnerable
+  # range to <=7.6.5 and so make the 7.6.5 floor this override used to set vulnerable in its own
+  # right. Lifts the copy @google/genai pulls on the published sdk path.
+  # The <8 ceiling is required: @google/genai declares protobufjs ^7.5.4, so an unbounded ">=7.6.6"
   # would resolve the 8.x major (8.7.1) and break it.
-  protobufjs@<7.6.5: ">=7.6.5 <8"
+  protobufjs@<7.6.6: ">=7.6.6 <8"
+  # GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh (high) and GHSA-w3gc-668g-rf8f (high): cross-spawn
+  # command and argument injection on Windows. Vulnerable >=7.0.0 <7.1.1; lifts the 7.0.6 copy
+  # @modelcontextprotocol/client pulls (mcp devDependency), bounded to the v7 line it declares.
+  cross-spawn@<7.1.1: ">=7.1.1 <8"
+  # GHSA-37g9-w4hg-h9qr (high): ws memory exhaustion DoS via unbounded automatic pong responses.
+  # Vulnerable >=8.0.0 <8.23.0; lifts the 8.21.0 copy @google/genai and openai pull on the published
+  # sdk path, bounded to the v8 line they declare.
+  ws@<8.23.0: ">=8.23.0 <9"
   # GHSA-52cp-r559-cp3m (high): quadratic-complexity DoS in js-yaml merge-key handling on the v4 line,
   # vulnerable >=4.0.0 <4.3.0. GHSA-5p4m-2wfm-xmqj / CVE-2026-59870 (high): quadratic CPU consumption
   # in !!omap resolution, which extends the vulnerable range to >=4.0.0 <4.3.1 and so makes the 4.3.0
