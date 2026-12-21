@@ -7,6 +7,12 @@ const paramsSchema = z.strictObject({
   locales: z.array(z.string().min(1)).min(1).optional(),
 });
 
+const misplacedKeySchema = z.object({
+  key: z.string(),
+  expectedIn: z.string(),
+  foundIn: z.array(z.string()).readonly(),
+});
+
 const localeDiffSchema = z.object({
   locale: z.string(),
   missing: z.array(z.string()).readonly(),
@@ -16,6 +22,13 @@ const localeDiffSchema = z.object({
   emptySource: z.array(z.string()).readonly().optional(),
   changedOrigins: z.record(z.string(), keyOriginSchema).optional(),
   protected: z.array(z.string()).readonly().optional(),
+  misplaced: z.array(misplacedKeySchema).readonly().optional(),
+  strayCopies: z
+    .array(
+      z.object({ key: z.string(), keptIn: z.string(), copiesIn: z.array(z.string()).readonly() }),
+    )
+    .readonly()
+    .optional(),
 });
 
 const statusDiffResultSchema = z.object({

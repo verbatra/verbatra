@@ -41,6 +41,16 @@ const localeCheckSchema = z.object({
   provenance: provenanceSummarySchema.optional(),
   protected: z.number().optional(),
   incompletePlurals: z.array(incompletePluralSchema).readonly().optional(),
+  misplaced: z
+    .array(
+      z.object({
+        key: z.string(),
+        expectedIn: z.string(),
+        foundIn: z.array(z.string()).readonly(),
+      }),
+    )
+    .readonly()
+    .optional(),
 });
 
 const statusCheckResultSchema = z.object({
