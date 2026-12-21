@@ -120,6 +120,76 @@ describe("two configs sharing one project root", () => {
   });
 });
 
+describe("a locale file that cannot be read", () => {
+  it("names the file in the doctor warning and keeps the counts of the readable locales", async () => {
+    const dir = await sharedRoot();
+    const wide = baseConfig({
+      targetLocales: ["de", "fr"],
+      files: { pattern: "locales/alerting/{locale}.json", localeStyle: "posix" },
+    });
+    await run(dir, wide);
+    await run(dir, general);
+    await writeFile(join(dir, "locales", "alerting", "fr.json"), "{ not json", "utf8");
+
+    const check = await localeStateCheck(dir, wide);
+
+    expect(check.status).toBe("warn");
+    expect(check.detail).toContain('"de" 1');
+    expect(check.detail).toContain(join("locales", "alerting", "fr.json"));
+    expect(check.detail).not.toContain("provenance");
+  });
+
+  it("stays quiet for an unreadable file whose locale has no lock entries", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+    await writeFile(join(dir, "locales", "alerting", "de.json"), "{ not json", "utf8");
+    const wide = baseConfig({
+      targetLocales: ["de", "fr"],
+      files: { pattern: "locales/alerting/{locale}.json", localeStyle: "posix" },
+    });
+    await writeFile(join(dir, "locales", "alerting", "fr.json"), "{ not json", "utf8");
+
+    const check = await localeStateCheck(dir, wide);
+
+    expect(check.detail).not.toContain("fr.json");
+  });
+});
+
+describe("a regenerated plural form", () => {
+  it("is not counted as a dropped lock entry", async () => {
+    const dir = await makeTempDir();
+    await mkdir(join(dir, "locales"), { recursive: true });
+    const config = baseConfig({ targetLocales: ["pl"] });
+    const translateOnce = async () => {
+      const { provider } = makeStubProvider();
+      return translate(
+        { config, cwd: dir, generatePlurals: true },
+        { createProvider: () => provider },
+      );
+    };
+    await writeJsonFile(join(dir, "locales", "en.json"), {
+      items_one: "{{count}} item",
+      items_other: "{{count}} items",
+    });
+    await translateOnce();
+    await writeJsonFile(join(dir, "locales", "en.json"), {
+      items_one: "{{count}} thing",
+      items_other: "{{count}} things",
+    });
+    const pl = JSON.parse(await readFile(join(dir, "locales", "pl.json"), "utf8")) as Record<
+      string,
+      string
+    >;
+    delete pl.items_few;
+    await writeJsonFile(join(dir, "locales", "pl.json"), pl);
+
+    const summary = await translateOnce();
+
+    expect(summary.locales[0]?.generated).toContain("items_few");
+    expect(droppedOf(summary.locales)).toEqual([]);
+  });
+});
+
 describe("a single config", () => {
   it("emits nothing and the doctor passes", async () => {
     const dir = await sharedRoot();

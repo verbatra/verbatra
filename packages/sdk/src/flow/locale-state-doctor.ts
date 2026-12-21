@@ -1,3 +1,5 @@
+import { relative } from "node:path";
+import type { LocaleResource } from "@verbatra/core";
 import type { FormatAdapter } from "@verbatra/format-adapters";
 import {
   CACHE_FILE_NAME,
@@ -83,6 +85,77 @@ const REMEDY =
   "Remove the state of a locale you no longer translate, or respell the configured locale to " +
   "match it.";
 
+interface LockScan {
+  readonly counts: readonly string[];
+  readonly unreadable: readonly string[];
+}
+
+async function scanLocale(
+  config: VerbatraConfig,
+  cwd: string,
+  fs: SdkFs,
+  adapter: FormatAdapter,
+  scan: { lock: Awaited<ReturnType<typeof readLockFile>>; source: LocaleResource },
+  locale: string,
+): Promise<{ count?: string; unreadable?: string }> {
+  const baseline = new Map(Object.entries(scan.lock.locales[locale] ?? {}));
+  let target: LocaleResource;
+  try {
+    target = await readTarget(cwd, config, adapter, fs, locale);
+  } catch {
+    if (baseline.size === 0) {
+      return {};
+    }
+    const path = createLocalePathResolver(cwd, config).pathFor(locale);
+    return { unreadable: `"${locale}" (${relative(cwd, path)})` };
+  }
+  const foreign = foreignLockKeys(baseline, heldKeysOf(scan.source, target));
+  return foreign.length > 0 ? { count: `"${locale}" ${foreign.length}` } : {};
+}
+
+async function scanLocales(
+  config: VerbatraConfig,
+  cwd: string,
+  fs: SdkFs,
+  adapter: FormatAdapter,
+): Promise<LockScan> {
+  const lock = await readLockFile(lockFilePath(cwd), fs);
+  const resolver = createLocalePathResolver(cwd, config);
+  const { resource: source } = await readSourceResource(config, resolver, fs, adapter);
+  const counts: string[] = [];
+  const unreadable: string[] = [];
+  for (const locale of config.targetLocales) {
+    const found = await scanLocale(config, cwd, fs, adapter, { lock, source }, locale);
+    if (found.count !== undefined) {
+      counts.push(found.count);
+    }
+    if (found.unreadable !== undefined) {
+      unreadable.push(found.unreadable);
+    }
+  }
+  return { counts, unreadable };
+}
+
+function foreignLockText(scan: LockScan): string | undefined {
+  const parts: string[] = [];
+  if (scan.counts.length > 0) {
+    parts.push(
+      `${LOCK_FILE_NAME} holds entries for keys in neither ` +
+        `the source file nor the locale's file: ${scan.counts.join(", ")}. The next translate or import ` +
+        "run removes their lock entries. They were deleted from both files, " +
+        "or belong to another config in this directory; if so, give each config its own project " +
+        "root with --cwd so they stop sharing the file.",
+    );
+  }
+  if (scan.unreadable.length > 0) {
+    parts.push(
+      `${LOCK_FILE_NAME} holds entries for locale files that could not be read, so their keys ` +
+        `could not be checked: ${scan.unreadable.join(", ")}.`,
+    );
+  }
+  return parts.length === 0 ? undefined : parts.join(" ");
+}
+
 async function foreignLockLine(
   config: VerbatraConfig,
   cwd: string,
@@ -93,27 +166,7 @@ async function foreignLockLine(
     return undefined;
   }
   try {
-    const lock = await readLockFile(lockFilePath(cwd), fs);
-    const resolver = createLocalePathResolver(cwd, config);
-    const { resource: source } = await readSourceResource(config, resolver, fs, adapter);
-    const counts: string[] = [];
-    for (const locale of config.targetLocales) {
-      const target = await readTarget(cwd, config, adapter, fs, locale);
-      const foreign = foreignLockKeys(
-        new Map(Object.entries(lock.locales[locale] ?? {})),
-        heldKeysOf(source, target),
-      );
-      if (foreign.length > 0) {
-        counts.push(`"${locale}" ${foreign.length}`);
-      }
-    }
-    return counts.length === 0
-      ? undefined
-      : `${LOCK_FILE_NAME} holds entries for keys in neither ` +
-          `the source file nor the locale's file: ${counts.join(", ")}. The next translate or import ` +
-          "run removes them, along with their provenance records. They were deleted from both files, " +
-          "or belong to another config in this directory; if so, give each config its own project " +
-          "root with --cwd so they stop sharing the file.";
+    return foreignLockText(await scanLocales(config, cwd, fs, adapter));
   } catch {
     return undefined;
   }
