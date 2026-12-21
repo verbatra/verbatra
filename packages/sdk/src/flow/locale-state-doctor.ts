@@ -128,7 +128,7 @@ function foreignLockText(
       : "They were deleted from both files,";
     parts.push(
       `${LOCK_FILE_NAME} holds entries for ${where}: ${counts.join(", ")}. The next translate or import ` +
-        `run removes their lock entries. ${gone} ` +
+        `run removes their lock entries, except those it regenerates. ${gone} ` +
         "or belong to another config in this directory; if so, give each config its own project " +
         "root with --cwd so they stop sharing the file.",
     );
