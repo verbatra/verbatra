@@ -161,6 +161,88 @@ describe("watch: startup and wiring", () => {
     expect(events).toContainEqual({ type: "change-detected", paths: [stringsdict] });
   });
 
+  it("watches every pattern's source file and reports the real path of a change in pattern 2", async () => {
+    const w = watcherHarness();
+    const r = runHarness();
+    const events: ProgressEvent[] = [];
+    await watch(
+      {
+        config: baseConfig({
+          files: { pattern: ["locales/{locale}.json", "extra/{locale}/app.json"] },
+        }),
+        cwd: CWD,
+        debounceMs: 10,
+        onRun: () => {},
+        onProgress: (event) => events.push(event),
+      },
+      { fs: okFs, createWatcher: w.createWatcher, runTranslate: r.run },
+    );
+    const second = resolve(CWD, "extra/en/app.json");
+    expect(w.paths).toEqual([SOURCE, second]);
+    await settle();
+    const before = r.calls;
+
+    w.emit(second);
+    await vi.advanceTimersByTimeAsync(20);
+    await settle();
+
+    expect(r.calls).toBe(before + 1);
+    expect(events).toContainEqual({ type: "change-detected", paths: [second] });
+  });
+
+  it("notices a pattern 2 source created while running", async () => {
+    const w = watcherHarness();
+    const r = runHarness();
+    const events: ProgressEvent[] = [];
+    await watch(
+      {
+        config: baseConfig({
+          files: { pattern: ["locales/{locale}.json", "extra/{locale}/app.json"] },
+        }),
+        cwd: CWD,
+        debounceMs: 10,
+        onRun: () => {},
+        onProgress: (event) => events.push(event),
+      },
+      { fs: okFs, createWatcher: w.createWatcher, runTranslate: r.run },
+    );
+    await settle();
+    w.emit(resolve(CWD, "extra/en/app.json"));
+    await vi.advanceTimersByTimeAsync(20);
+    expect(events.filter((e) => e.type === "change-detected")).toHaveLength(1);
+  });
+
+  it("a missing pattern 2 source at startup is a hard SOURCE_UNREADABLE error naming it", async () => {
+    const w = watcherHarness();
+    const r = runHarness();
+    const second = resolve(CWD, "extra/en/app.json");
+    await expect(
+      watch(
+        {
+          config: baseConfig({
+            files: { pattern: ["locales/{locale}.json", "extra/{locale}/app.json"] },
+          }),
+          cwd: CWD,
+          onRun: () => {},
+        },
+        {
+          fs: makeFakeFs({ fileExists: async (path: string) => path !== second }),
+          createWatcher: w.createWatcher,
+          runTranslate: r.run,
+        },
+      ),
+    ).rejects.toMatchObject({
+      code: "SOURCE_UNREADABLE",
+      message: expect.stringContaining(second),
+    });
+    expect(r.calls).toBe(0);
+    expect(w.paths).toEqual([]);
+  });
+
+  it.todo(
+    "a change in pattern 2's source runs the real multi-pattern translate end to end (complete after ticket 07)",
+  );
+
   it("reports every distinct path changed inside one debounce window", async () => {
     const w = watcherHarness();
     const r = runHarness();

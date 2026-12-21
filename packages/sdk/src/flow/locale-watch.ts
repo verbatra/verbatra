@@ -10,7 +10,7 @@ import { type LocaleGitRepositoryUnavailableReason, openGitWorkTree } from "./gi
 export interface LocaleWatchFiles {
   /** The locale. */
   readonly locale: string;
-  /** The absolute path of the locale's file, then the files next to it that hold part of its data, such as the `.stringsdict` file of `apple-strings`. */
+  /** The absolute path of each of the locale's files, one per configured pattern in config order, each followed by the files next to it that hold part of its data, such as the `.stringsdict` file of `apple-strings`. */
   readonly paths: readonly string[];
 }
 
@@ -78,7 +78,7 @@ async function gitWatchPaths(execFile: GitExecFile, cwd: string): Promise<Locale
 
 /**
  * Names the files a watcher needs to notice that what {@link localeGitStatus} reports has changed:
- * each configured locale's file with the files next to it that hold part of its data (the
+ * each configured locale's files (one per pattern) with the files next to each that hold part of its data (the
  * `.stringsdict` file of `apple-strings`), and the files git rewrites when a commit, a branch
  * switch, a reset or a staging operation moves the checked-out state. It reads paths and writes
  * nothing; git is asked where this work tree keeps its index, `HEAD` and `HEAD` reflog, which also
@@ -110,8 +110,10 @@ export async function localeWatchPaths(
   const cwd = resolvePath(projectCwd(input));
   const resolver = createLocalePathResolver(cwd, input.config);
   const locales = [input.config.sourceLocale, ...input.config.targetLocales].map((locale) => {
-    const path = resolver.pathFor(locale);
-    return { locale, paths: [path, ...siblingPaths(input.config.format, path)] };
+    const paths = resolver
+      .pathsFor(locale)
+      .flatMap((path) => [path, ...siblingPaths(input.config.format, path)]);
+    return { locale, paths };
   });
   return { locales, git: await gitWatchPaths(deps.execFile ?? defaultGitExecFile, cwd) };
 }
