@@ -640,7 +640,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
           }),
         ],
         protected: protectedEntries(protection.reasons, plannedSuggestions(protection.suggest)),
-        relocated: [...resolved.relocate.keys()].filter((key) => !toTranslate.includes(key)).sort(),
+        relocated: [...resolved.relocate.keys()].filter((key) => !translated.includes(key)).sort(),
       }),
       lockEntries: {},
       provenance: { records: new Map() },
@@ -749,7 +749,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
       params.cwd,
       { sourcePath: resolved.sourcePath },
     );
-    written = await readWrittenTarget(params, pending.size > 0, written, path);
+    written = await readWrittenTarget(params, pending.size > 0, written, path, resolved.label);
   }
 
   const pluralNotices = generationEnabled(params)
@@ -1605,13 +1605,14 @@ async function readWrittenTarget(
   needed: boolean,
   fallback: LocaleResource,
   path: string,
+  label: string,
 ): Promise<LocaleResource> {
   if (!needed) {
     return fallback;
   }
   const { resource } = await readTargetFile({
     path,
-    label: path,
+    label,
     format: params.format,
     locale: params.targetLocale,
     adapter: params.adapter,

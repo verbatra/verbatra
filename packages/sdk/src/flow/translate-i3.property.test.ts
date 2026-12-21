@@ -5,8 +5,14 @@ import { contentHash } from "@verbatra/core";
 import { createDefaultRegistry } from "@verbatra/format-adapters";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VerbatraConfig } from "../config/schema.js";
+import { updateLockFileLocale } from "../lock/lock-file.js";
 import { makeStubProvider } from "../test-support.js";
 import { translate } from "./translate-project.js";
+
+vi.mock("../lock/lock-file.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../lock/lock-file.js")>();
+  return { ...original, updateLockFileLocale: vi.fn(original.updateLockFileLocale) };
+});
 
 function prng(seed: number): () => number {
   let state = seed;
@@ -80,6 +86,7 @@ let root: string;
 
 beforeEach(async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "i3-key");
+  vi.mocked(updateLockFileLocale).mockClear();
   root = await mkdtemp(join(tmpdir(), "verbatra-i3-"));
 });
 
@@ -174,6 +181,32 @@ function expectLock(scenario: Scenario, outcome: Outcome): void {
   }
 }
 
+function ownerIndexOf(scenario: Scenario, key: string): number | undefined {
+  const index = scenario.sources.findIndex((source) => key in source);
+  return index === -1 ? undefined : index;
+}
+
+function expectCommits(scenario: Scenario): void {
+  const calls = vi.mocked(updateLockFileLocale).mock.calls;
+  expect(calls).toHaveLength(scenario.patterns.length);
+  let previous: Record<string, string> = scenario.prior;
+  for (const [index, call] of calls.entries()) {
+    const [, , , patch, provenance] = call;
+    const entries = patch.mode === "replace" ? patch.entries : {};
+    for (const [key, hash] of Object.entries(entries)) {
+      if (previous[key] !== hash) {
+        const owner = ownerIndexOf(scenario, key);
+        expect(owner === undefined || owner === index, `commit ${index} wrote ${key}`).toBe(true);
+      }
+      expect(provenance.retain?.has(key), `commit ${index} retains ${key}`).toBe(true);
+    }
+    for (const key of provenance.records.keys()) {
+      expect(ownerIndexOf(scenario, key), `commit ${index} records ${key}`).toBe(index);
+    }
+    previous = entries;
+  }
+}
+
 function expectFiles(scenario: Scenario, outcome: Outcome, heldBefore: ReadonlySet<string>): void {
   for (const key of scenario.orphans) {
     const expected = scenario.prune ? false : heldBefore.has(key);
@@ -196,6 +229,7 @@ describe("I3 over random small layouts", () => {
 
       const outcome = await runScenario(scenario);
 
+      expectCommits(scenario);
       expectLock(scenario, outcome);
       expectFiles(scenario, outcome, heldBefore);
     },
