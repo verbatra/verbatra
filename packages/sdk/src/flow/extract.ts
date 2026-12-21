@@ -14,6 +14,8 @@ import type { VerbatraConfig } from "../config/schema.js";
 import { errorMessage, SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
+import { withLocaleWriteLock, writeLockKeyFor } from "../lock/locale-write-lock.js";
+import { assertLocksHeld } from "../lock/lock-ownership.js";
 import type { ScanProgressListener } from "../progress/types.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import { requireExtractionConfig, runScan } from "./source-scan.js";
@@ -225,14 +227,26 @@ export async function extract(input: ExtractInput, deps: ExtractDeps = {}): Prom
   const resolver = createLocalePathResolver(cwd, input.config);
   const sourcePath = resolver.pathFor(input.config.sourceLocale);
   const scan = await runScan(extraction, cwd, fs, deps.createExtractor, input.onProgress);
-  const resource = await readExistingResource(sourcePath, input.config, fs, adapter);
-  const present = presentCallSiteKeys(resource, extraction.framework);
-  const added = scan.keys.filter((key) => !present.has(key.key));
   const dryRun = input.dryRun === true;
+  const settle = async (): Promise<readonly ExtractedKey[]> => {
+    const resource = await readExistingResource(sourcePath, input.config, fs, adapter);
+    const present = presentCallSiteKeys(resource, extraction.framework);
+    const missing = scan.keys.filter((key) => !present.has(key.key));
+    if (missing.length > 0 && !dryRun) {
+      await assertLocksHeld();
+      await writeResource(mergedResource(resource, missing, adapter), sourcePath, adapter);
+    }
+    return missing;
+  };
+  const added = dryRun
+    ? await settle()
+    : await withLocaleWriteLock(
+        cwd,
+        writeLockKeyFor(input.config.format, input.config.sourceLocale),
+        fs,
+        settle,
+      );
   const written = added.length > 0 && !dryRun;
-  if (written) {
-    await writeResource(mergedResource(resource, added, adapter), sourcePath, adapter);
-  }
   return {
     sourcePath: toReportedPath(cwd, sourcePath),
     scannedFiles: scan.scannedFiles,

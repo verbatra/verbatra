@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { ExtractionConfig } from "../config/extraction-config.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { withLocaleWriteLock } from "../lock/locale-write-lock.js";
 import {
   baseConfig,
   makeTempDir,
@@ -673,5 +674,45 @@ describe("extract on a key the catalog holds only as plural forms", () => {
     });
 
     expect(result.added).toEqual([]);
+  });
+});
+
+describe("extract: the source locale write lock", () => {
+  it("waits for a held source locale lock and writes only after it is released", async () => {
+    const cwd = await project({ "src/nav.ts": 't("nav.home", "Home");' });
+    const sourceFile = join(cwd, "locales/en.json");
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolveHeld) => {
+      release = resolveHeld;
+    });
+    let acquired: () => void = () => undefined;
+    const acquiredSignal = new Promise<void>((resolveAcquired) => {
+      acquired = resolveAcquired;
+    });
+    const holder = withLocaleWriteLock(cwd, "en", defaultFs, async () => {
+      acquired();
+      await held;
+    });
+    await acquiredSignal;
+
+    const running = extract({ config: config(), cwd });
+    await new Promise((resolveWait) => setTimeout(resolveWait, 300));
+    expect(await defaultFs.fileExists(sourceFile)).toBe(false);
+
+    release();
+    await holder;
+    const result = await running;
+
+    expect(result.written).toBe(true);
+    expect(await readJsonFile(sourceFile)).toEqual({ nav: { home: "Home" } });
+  });
+
+  it("does not take the lock on a dry run", async () => {
+    const cwd = await project({ "src/nav.ts": 't("nav.home", "Home");' });
+
+    await withLocaleWriteLock(cwd, "en", defaultFs, async () => {
+      const result = await extract({ config: config(), cwd, dryRun: true });
+      expect(result.written).toBe(false);
+    });
   });
 });
