@@ -825,6 +825,20 @@ describe("render: human run summary", () => {
     ]);
   });
 
+  it("renders a LOCK_ENTRIES_DROPPED notice under the notices heading", () => {
+    const text = renderHuman(
+      makeSummary({
+        locales: [
+          makeLocale({
+            notices: [{ code: "LOCK_ENTRIES_DROPPED", message: "2 keys recorded for de." }],
+          }),
+        ],
+      }),
+    );
+
+    expect(text).toContain("    notices:\n      [LOCK_ENTRIES_DROPPED] 2 keys recorded for de.");
+  });
+
   it("counts provider-failed keys on a partial locale and lists them under it", () => {
     const text = renderHuman(
       makeSummary({

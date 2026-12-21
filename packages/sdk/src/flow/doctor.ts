@@ -829,7 +829,15 @@ export async function doctor(
       "locale-codes",
       describeLocaleCodes([config.sourceLocale, ...config.targetLocales]),
     ),
-    informational("locale-state", await describeLocaleState(config, cwd, fs)),
+    informational(
+      "locale-state",
+      await describeLocaleState(
+        config,
+        cwd,
+        fs,
+        adapter.kind === "resolved" ? adapter.adapter : undefined,
+      ),
+    ),
     informational(
       "limits",
       await describeLimits(

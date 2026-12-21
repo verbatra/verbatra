@@ -71,7 +71,7 @@ verbatra translate --config verbatra.auth.config.ts
 ```
 
 <Callout type="warn" title="Only the namespace that ran last keeps change detection">
-All configs in one directory share `verbatra.lock.json`, and each run replaces the locale's baselines with its own keys, so an edited string of an earlier namespace reads as in sync and is not retranslated. To retranslate it, delete the key (or the target file) so it counts as missing.
+All configs in one directory share `verbatra.lock.json` and `verbatra.provenance.json`, and each run replaces the locale's entries with the keys of its own files. An edited string of an earlier namespace then reads as in sync and is not retranslated. verbatra now warns about it: `translate` and `import` raise [`LOCK_ENTRIES_DROPPED`](/docs/error-codes#lock_entries_dropped) with the number of entries removed, and `verbatra doctor` warns before a run does. To keep every namespace's state, give each config its own project root and pass it with `--cwd` (patterns may start with `../`; git views treat such files as outside the project). To retranslate a string that was lost, delete the key (or the target file) so it counts as missing.
 </Callout>
 
 ## XLIFF

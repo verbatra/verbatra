@@ -20,6 +20,11 @@ import { defaultFs, type SdkFs } from "../../fs.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../../locale-path/resolver.js";
 import { carrySourcelessLockEntry } from "../../lock/carry-forward.js";
 import {
+  foreignLockKeys,
+  heldKeysOf,
+  withLockEntriesDroppedNotice,
+} from "../../lock/foreign-lock-keys.js";
+import {
   assertLockAcquireTimeout,
   type LocaleWriteLockOptions,
   type LockWaitListener,
@@ -411,6 +416,7 @@ async function runSheet(
   lockEntries: Record<string, string>;
   provenance: ProvenancePatch;
   cacheAdditions: Record<string, CacheAddition>;
+  foreignLockKeys: readonly string[];
 }> {
   if (!ctx.config.targetLocales.includes(sheet.locale)) {
     throw new SdkError(
@@ -456,6 +462,7 @@ async function runSheet(
       lockEntries: {},
       provenance: { records: new Map() },
       cacheAdditions: {},
+      foreignLockKeys: [],
     };
   }
 
@@ -496,6 +503,7 @@ async function runSheet(
       reviewer: ctx.reviewer,
     }),
     cacheAdditions: sheetCacheAdditions(accepted),
+    foreignLockKeys: foreignLockKeys(baseline, heldKeysOf(ctx.source, target)),
   };
 }
 
@@ -532,7 +540,10 @@ async function importSheet(run: SheetImport, sheet: WorkbookSheet): Promise<Loca
         run.recordOptions,
       );
       collectSheetAdditions(run.cacheAdditions, sheet.locale, result.cacheAdditions);
-      return withProvenanceWriteNotice(result.summary, update.provenance);
+      return withLockEntriesDroppedNotice(
+        withProvenanceWriteNotice(result.summary, update.provenance),
+        result.foreignLockKeys,
+      );
     },
     run.lockOptions,
   );
