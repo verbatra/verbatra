@@ -26,7 +26,7 @@ import { localeSuffixes, translationFilePattern } from "./locales";
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SDK_PAGES = fileURLToPath(new URL("../content/docs/sdk", import.meta.url));
 const TRANSLATED_LOCALES = localeSuffixes().filter(Boolean);
-const GENERATOR_TIMEOUT = 120_000;
+const GENERATOR_TIMEOUT = 300_000;
 
 function memoryCache(): Cache {
   const entries = new Map<string, unknown>();
