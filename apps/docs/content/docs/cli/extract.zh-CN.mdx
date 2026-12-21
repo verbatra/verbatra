@@ -33,6 +33,7 @@ verbatra extract --json
 | 选项 | 参数 | 默认值 | 作用 |
 | --- | --- | --- | --- |
 | `--dry-run` | 无 | 关闭 | 报告将要添加的内容，不写入任何文件 |
+| `--lock-timeout` | `<seconds>` | `600` | 源语言环境的写锁被占用时等待的时长；`1` 到 `3600` 的整数，否则是用法错误，退出码 `2` |
 
 还接受[全局选项](/zh-CN/docs/cli#全局选项) `--cwd`、`--config` 和 `--json`；`extract` 的 `roots` 从[项目根目录](/zh-CN/docs/config-file#工作目录与-env)开始解析。
 

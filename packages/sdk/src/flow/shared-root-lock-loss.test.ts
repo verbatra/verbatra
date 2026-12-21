@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { buildDelimited, readDelimited } from "@verbatra/exchange";
 import { describe, expect, it } from "vitest";
@@ -12,8 +12,11 @@ import { translate } from "./translate-project.js";
 import { exportWorkbook } from "./workbook/export-workbook.js";
 import { importWorkbook } from "./workbook/import-workbook.js";
 
-const configFor = (folder: string): VerbatraConfig =>
-  baseConfig({ files: { pattern: `locales/${folder}/{locale}.json`, localeStyle: "posix" } });
+const configFor = (folder: string, targetLocales?: readonly string[]): VerbatraConfig =>
+  baseConfig({
+    files: { pattern: `locales/${folder}/{locale}.json`, localeStyle: "posix" },
+    ...(targetLocales === undefined ? {} : { targetLocales: [...targetLocales] }),
+  });
 
 const alerting = configFor("alerting");
 const general = configFor("general");
@@ -39,13 +42,21 @@ function droppedOf(locales: readonly LocaleSummary[]): readonly LocaleNotice[] {
   );
 }
 
-async function localeStateCheck(dir: string, config: VerbatraConfig) {
+async function doctorOf(dir: string, config: VerbatraConfig) {
   const loaded: LoadedConfig = {
     config,
     source: { kind: "override" },
     glossary: { source: "none" },
   };
-  const result = await doctor({ cwd: dir }, { loadConfig: async () => loaded });
+  return doctor({ cwd: dir }, { loadConfig: async () => loaded });
+}
+
+async function lockBytes(dir: string): Promise<string> {
+  return readFile(join(dir, "verbatra.lock.json"), "utf8");
+}
+
+async function localeStateCheck(dir: string, config: VerbatraConfig) {
+  const result = await doctorOf(dir, config);
   const found = result.checks.find((entry) => entry.id === "locale-state");
   if (found === undefined) {
     throw new Error("no locale-state check");
@@ -106,19 +117,71 @@ describe("two configs sharing one project root", () => {
     expect(reversed.detail).toContain('"de" 2');
   });
 
-  it("warns without creating a new check id", async () => {
+  it("warns under locale-state without adding or removing a check id", async () => {
     const dir = await sharedRoot();
     await run(dir, alerting);
     await run(dir, general);
+    const single = await sharedRoot();
+    await run(single, general);
 
-    const loaded: LoadedConfig = {
+    const shared = await doctorOf(dir, alerting);
+    const alone = await doctorOf(single, general);
+
+    expect(shared.checks.map((entry) => entry.id)).toEqual(alone.checks.map((entry) => entry.id));
+    expect(shared.checks.find((entry) => entry.id === "locale-state")?.status).toBe("warn");
+    expect(
+      shared.checks.filter((entry) => entry.detail.includes("--cwd")).map((entry) => entry.id),
+    ).toEqual(["locale-state"]);
+  });
+
+  it("names a locale whose file cannot be read and still warns for the others", async () => {
+    const dir = await sharedRoot();
+    const wide = configFor("alerting", ["de", "fr"]);
+    await run(dir, wide);
+    await run(dir, configFor("general", ["de", "fr"]));
+    await writeFile(join(dir, "locales", "alerting", "fr.json"), "{ not json", "utf8");
+
+    const check = await localeStateCheck(dir, wide);
+
+    expect(check.status).toBe("warn");
+    expect(check.detail).toContain('"de" 1');
+    expect(check.detail).toContain(join("locales", "alerting", "fr.json"));
+  });
+});
+
+describe("a dry run in a shared root", () => {
+  it("emits no notice and leaves the lock bytes unchanged for translate", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+    await run(dir, general);
+    const before = await lockBytes(dir);
+    const { provider } = makeStubProvider();
+
+    const summary = await translate(
+      { config: alerting, cwd: dir, dryRun: true },
+      { createProvider: () => provider },
+    );
+
+    expect(droppedOf(summary.locales)).toEqual([]);
+    expect(await lockBytes(dir)).toBe(before);
+  });
+
+  it("emits no notice and leaves the lock bytes unchanged for a workbook import", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+    await exportWorkbook({ config: general, cwd: dir, format: "csv", out: "handoff" });
+    const before = await lockBytes(dir);
+
+    const summary = await importWorkbook({
       config: general,
-      source: { kind: "override" },
-      glossary: { source: "none" },
-    };
-    const result = await doctor({ cwd: dir }, { loadConfig: async () => loaded });
+      cwd: dir,
+      workbook: "handoff",
+      format: "csv",
+      dryRun: true,
+    });
 
-    expect(result.checks.map((entry) => entry.id)).not.toContain("lock-ownership");
+    expect(droppedOf(summary.locales)).toEqual([]);
+    expect(await lockBytes(dir)).toBe(before);
   });
 });
 
@@ -268,6 +331,31 @@ describe("a single config", () => {
 
     expect(summary.locales.flatMap((locale) => locale.pruned)).toEqual(["a2"]);
     expect(droppedOf(summary.locales)).toEqual([]);
+    expect(await run(dir, alerting)).toEqual([]);
+  });
+
+  it("counts generated plural forms whose target file was deleted, because the run really removes them", async () => {
+    const dir = await makeTempDir();
+    await mkdir(join(dir, "locales"));
+    await writeJsonFile(join(dir, "locales", "en.json"), {
+      items_one: "{{count}} item",
+      items_other: "{{count}} items",
+    });
+    const plural = baseConfig({ targetLocales: ["ru"], generatePlurals: true });
+    await run(dir, plural);
+    const before = Object.keys(
+      (JSON.parse(await lockBytes(dir)) as { locales: { ru: Record<string, string> } }).locales.ru,
+    );
+    await rm(join(dir, "locales", "ru.json"));
+
+    const notices = await run(dir, plural);
+
+    const after = Object.keys(
+      (JSON.parse(await lockBytes(dir)) as { locales: { ru: Record<string, string> } }).locales.ru,
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.message).toContain("2 keys recorded");
+    expect(before.length - after.length).toBe(2);
   });
 
   it("keeps the write semantics: a key deleted from both files and re-added by hand is adopted", async () => {

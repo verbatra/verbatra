@@ -33,6 +33,7 @@ verbatra extract --json
 | Flag | Argumento | Padrão | Efeito |
 | --- | --- | --- | --- |
 | `--dry-run` | nenhum | desativado | relata o que seria adicionado e não grava nada |
+| `--lock-timeout` | `<seconds>` | `600` | quanto tempo esperar por uma trava de escrita da locale de origem que está ocupada; um número inteiro de `1` a `3600`, senão um erro de uso, saída `2` |
 
 Também aceita as [flags globais](/pt-BR/docs/cli#flags-globais) `--cwd`, `--config` e `--json`; os `roots` do `extract` são resolvidos a partir da [raiz do projeto](/pt-BR/docs/config-file#o-diretório-de-trabalho-e-o-env).
 

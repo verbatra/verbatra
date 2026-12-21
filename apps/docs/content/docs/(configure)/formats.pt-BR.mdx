@@ -71,8 +71,13 @@ verbatra translate --config verbatra.auth.config.ts
 ```
 
 <Callout type="warn" title="Só o namespace executado por último mantém a detecção de alterações">
-Todas as configurações de um mesmo diretório compartilham o `verbatra.lock.json` e o `verbatra.provenance.json`, e cada execução substitui as entradas do locale pelas chaves dos próprios arquivos. Uma string editada de um namespace anterior aparece então como sincronizada e não é retraduzida. O verbatra agora avisa: `translate` e `import` geram [`LOCK_ENTRIES_DROPPED`](/pt-BR/docs/error-codes#lock_entries_dropped) com o número de entradas removidas, e o `verbatra doctor` avisa antes que uma execução o faça. O aviso cobre as chaves que não estão em nenhum dos arquivos atuais da configuração; uma chave que as duas configurações usam, como um `title` compartilhado, não é detectada. Para que cada namespace mantenha seu estado, dê a cada configuração a sua própria raiz de projeto e passe-a com `--cwd` (os padrões podem começar com `../`; as visões do git tratam esses arquivos como fora do projeto). Para retraduzir uma string perdida, apague a chave (ou o arquivo de destino) para que ela conte como ausente.
+Todas as configurações de um mesmo diretório compartilham o `verbatra.lock.json` e o `verbatra.provenance.json`, e cada execução substitui as entradas do locale pelas chaves dos próprios arquivos. Uma string editada de um namespace anterior aparece então como sincronizada e não é retraduzida. O verbatra agora avisa: `translate`, `import` e `watch` geram [`LOCK_ENTRIES_DROPPED`](/pt-BR/docs/error-codes#lock_entries_dropped) com o número de entradas removidas, e o `verbatra doctor` avisa antes que uma execução o faça. O aviso cobre as chaves que não estão em nenhum dos arquivos atuais da configuração; uma chave que as duas configurações usam, como um `title` compartilhado, não é detectada. Para que cada namespace mantenha seu estado, dê a cada configuração a sua própria raiz de projeto com um `verbatra.config.ts` dentro e passe-a com `--cwd` (os padrões podem começar com `../`; as visões do git tratam esses arquivos como fora do projeto). Para retraduzir uma string perdida, apague a chave (ou o arquivo de destino) para que ela conte como ausente.
 </Callout>
+
+```bash
+verbatra translate --cwd apps/auth
+verbatra translate --cwd apps/billing
+```
 
 ## XLIFF
 
