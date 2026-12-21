@@ -4,6 +4,7 @@ import { buildDelimited, readDelimited } from "@verbatra/exchange";
 import { describe, expect, it } from "vitest";
 import type { LoadedConfig } from "../config/load-config.js";
 import type { VerbatraConfig } from "../config/schema.js";
+import { defaultFs, type SdkFs } from "../fs.js";
 import { baseConfig, makeStubProvider, makeTempDir, writeJsonFile } from "../test-support.js";
 import { doctor } from "./doctor.js";
 import type { LocaleNotice, LocaleSummary } from "./summary.js";
@@ -184,6 +185,42 @@ describe("a dry run in a shared root", () => {
 
     expect(droppedOf(summary.locales)).toEqual([]);
     expect(await lockBytes(dir)).toBe(before);
+  });
+});
+
+describe("an import that waits for the locale lock", () => {
+  it("counts the entries another config committed while it waited", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+    await exportWorkbook({ config: general, cwd: dir, format: "csv", out: "handoff" });
+    const path = join(dir, "handoff", "de.csv");
+    const data = readDelimited({ text: await readFile(path, "utf8"), locale: "de", format: "csv" });
+    const rows = (data.sheets[0]?.rows ?? []).map((row) => ({ ...row, translation: "Hallo" }));
+    await writeFile(path, buildDelimited({ locale: "de", rows }, "csv"), "utf8");
+    const lockPath = join(dir, "verbatra.lock.json");
+    let committed = false;
+    const racing: SdkFs = {
+      ...defaultFs,
+      createExclusive: async (target, data) => {
+        if (!committed && target.endsWith("de.lock")) {
+          committed = true;
+          const lock = JSON.parse(await readFile(lockPath, "utf8")) as {
+            locales: { de: Record<string, string> };
+          };
+          lock.locales.de.late = "0".repeat(16);
+          await writeFile(lockPath, JSON.stringify(lock), "utf8");
+        }
+        return defaultFs.createExclusive(target, data);
+      },
+    };
+
+    const summary = await importWorkbook(
+      { config: general, cwd: dir, workbook: "handoff", format: "csv" },
+      { fs: racing },
+    );
+
+    const notices = droppedOf(summary.locales);
+    expect(notices[0]?.message).toContain('3 keys recorded for "de"');
   });
 });
 
