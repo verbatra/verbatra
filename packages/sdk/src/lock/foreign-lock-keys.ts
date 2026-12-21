@@ -13,14 +13,18 @@ export function foreignLockKeys(
   return [...baseline.keys()].filter((key) => !heldKeys.has(key)).sort();
 }
 
-function lockEntriesDroppedNotice(locale: string, count: number): SdkNotice {
+function lockEntriesDroppedNotice(locale: string, count: number, several: boolean): SdkNotice {
+  const where = several
+    ? `appear in neither the source files nor the "${locale}" files`
+    : `appear in neither the source file nor the "${locale}" file`;
+  const gone = several ? "removed from all of them" : "deleted from both files";
   return {
     code: "LOCK_ENTRIES_DROPPED",
     message:
       `${count} ${count === 1 ? "key" : "keys"} recorded for "${locale}" in ${LOCK_FILE_NAME} ` +
-      `appear in neither the source file nor the "${locale}" file, so this run removed ` +
+      `${where}, so this run removed ` +
       `${count === 1 ? "its" : "their"} lock entries and provenance records. They were either ` +
-      "deleted from both files or belong to another config in this directory. If another " +
+      `${gone} or belong to another config in this directory. If another ` +
       "config shares this directory, give each config its own project root with --cwd so they " +
       `stop sharing ${LOCK_FILE_NAME}.`,
   };
@@ -29,11 +33,15 @@ function lockEntriesDroppedNotice(locale: string, count: number): SdkNotice {
 export function withLockEntriesDroppedNotice(
   summary: LocaleSummary,
   foreign: readonly string[],
+  several = false,
 ): LocaleSummary {
   return foreign.length === 0
     ? summary
     : {
         ...summary,
-        notices: [...summary.notices, lockEntriesDroppedNotice(summary.locale, foreign.length)],
+        notices: [
+          ...summary.notices,
+          lockEntriesDroppedNotice(summary.locale, foreign.length, several),
+        ],
       };
 }

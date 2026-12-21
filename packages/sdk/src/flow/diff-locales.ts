@@ -101,5 +101,12 @@ export async function diffLocalesWithSource(
 
 function withoutMisplaced(diff: DiffResult, layout: LocaleLayoutReport): DiffResult {
   const misplaced = new Set(layout.misplaced.map((entry) => entry.key));
-  return { ...diff, unchanged: diff.unchanged.filter((key) => !misplaced.has(key)) };
+  const settled = (keys: readonly string[]): readonly string[] =>
+    keys.filter((key) => !misplaced.has(key));
+  return {
+    ...diff,
+    changed: settled(diff.changed),
+    unchanged: settled(diff.unchanged),
+    orphaned: settled(diff.orphaned),
+  };
 }

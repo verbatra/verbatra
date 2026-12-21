@@ -193,15 +193,20 @@ function holdersOf(patterns: readonly TargetPatternRead[]): Map<string, number[]
   return holders;
 }
 
+export function emittingHolder(
+  held: readonly number[],
+  owner: number | undefined,
+): number | undefined {
+  return owner !== undefined && held.includes(owner) ? owner : held[0];
+}
+
 function emitsKey(
   key: string,
   index: number,
   holders: ReadonlyMap<string, readonly number[]>,
   source: SourceLayout,
 ): boolean {
-  const held = holders.get(key) ?? [];
-  const owner = source.ownerOfKey(key);
-  return owner !== undefined && held.includes(owner) ? owner === index : held[0] === index;
+  return emittingHolder(holders.get(key) ?? [], source.ownerOfKey(key)) === index;
 }
 
 function mergeTarget(

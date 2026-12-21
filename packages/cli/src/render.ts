@@ -845,15 +845,30 @@ function renderDiffGroup(label: string, keys: readonly string[]): string | undef
   return `    ${`${label}:`.padEnd(DIFF_GROUP_WIDTH)}${keys.join(", ")}`;
 }
 
+function renderDiffLine(label: string, text: string): string {
+  return `    ${`${label}:`.padEnd(DIFF_GROUP_WIDTH)}${text}`;
+}
+
 function renderDiffFiles(locale: LocaleDiff): readonly string[] {
-  const misplaced = (locale.misplaced ?? []).map(
-    (entry) => `    misplaced:   ${renderMisplacedLine(entry)}`,
-  );
-  const strays = (locale.strayCopies ?? []).map(
-    (entry) =>
-      `    stray copy:  ${neutralizeControlCharacters(entry.key)} also in ${entry.copiesIn.map(neutralizeControlCharacters).join(", ")}, ${neutralizeControlCharacters(entry.keptIn)} wins`,
-  );
-  return [...misplaced, ...strays];
+  const names = (files: readonly string[]): string =>
+    files.map(neutralizeControlCharacters).join(", ");
+  return [
+    ...(locale.misplaced ?? []).map((entry) =>
+      renderDiffLine("misplaced", renderMisplacedLine(entry)),
+    ),
+    ...(locale.strayCopies ?? []).map((entry) =>
+      renderDiffLine(
+        "stray copy",
+        `${neutralizeControlCharacters(entry.key)} also in ${names(entry.copiesIn)}, ${neutralizeControlCharacters(entry.keptIn)} wins`,
+      ),
+    ),
+    ...(locale.orphanedIn ?? []).map((entry) =>
+      renderDiffLine(
+        "orphaned in",
+        `${neutralizeControlCharacters(entry.key)} (${names(entry.files)})`,
+      ),
+    ),
+  ];
 }
 
 function renderDiffLocale(locale: LocaleDiff): readonly string[] {
