@@ -317,7 +317,7 @@ export async function runLocaleFiles(input: LocaleFilesInput): Promise<LocaleFil
   }
   return {
     cacheAdditions: additions,
-    foreignLockKeys: foreignKeysFor(input, parts.length, multi, single),
+    foreignLockKeys: foreignKeysFor(input, parts.length, multi, single, baseline),
     summary: summaryOf(input, parts, failure, multi ? undefined : single),
   };
 }
@@ -327,11 +327,14 @@ function foreignKeysFor(
   committed: number,
   multi: boolean,
   single: LocaleRunResult | undefined,
+  settled: ReadonlyMap<string, string>,
 ): readonly string[] {
   if (!multi) {
     return single?.foreignLockKeys ?? [];
   }
-  return committed === 0 ? [] : foreignKeysOf(input.baseline, input.source, input.target);
+  return committed === 0
+    ? []
+    : foreignKeysOf(input.baseline, input.source, input.target).filter((key) => !settled.has(key));
 }
 
 function summaryOf(
