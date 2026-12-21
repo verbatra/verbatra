@@ -129,6 +129,33 @@ describe("watch: startup and wiring", () => {
     expect(w.paths).toEqual([SOURCE]);
   });
 
+  it("also watches the stringsdict sibling of an apple-strings source and runs when it changes", async () => {
+    const w = watcherHarness();
+    const r = runHarness();
+    await watch(
+      {
+        config: baseConfig({
+          format: "apple-strings",
+          files: { pattern: "{locale}.lproj/Localizable.strings" },
+        }),
+        cwd: CWD,
+        debounceMs: 10,
+        onRun: () => {},
+      },
+      { fs: okFs, createWatcher: w.createWatcher, runTranslate: r.run },
+    );
+    expect(w.paths).toEqual([
+      resolve(CWD, "en.lproj/Localizable.strings"),
+      resolve(CWD, "en.lproj/Localizable.stringsdict"),
+    ]);
+    await settle();
+    const before = r.calls;
+    w.emit();
+    await vi.advanceTimersByTimeAsync(20);
+    await settle();
+    expect(r.calls).toBe(before + 1);
+  });
+
   it("performs exactly one initial run on startup, before any event", async () => {
     const w = watcherHarness();
     const r = runHarness();

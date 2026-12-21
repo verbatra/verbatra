@@ -5,6 +5,7 @@ import { isMachineProvider } from "../config/provider-config.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { errorHint } from "../error-hints.js";
 import { causeCodeOf, describeError, SdkError } from "../errors.js";
+import { siblingPaths } from "../flow/git-siblings.js";
 import { assertConfiguredLocalesSupported } from "../flow/locale-capabilities.js";
 import { selectLocales } from "../flow/select-locales.js";
 import type { RunSummary } from "../flow/summary.js";
@@ -328,7 +329,10 @@ export async function watch(input: WatchInput, deps: WatchDeps = {}): Promise<Wa
     debounceTimer = setTimeout(onSettledChange, debounceMs);
   }
 
-  const watcher = (deps.createWatcher ?? defaultCreateWatcher)([sourcePath]);
+  const watcher = (deps.createWatcher ?? defaultCreateWatcher)([
+    sourcePath,
+    ...siblingPaths(input.config.format, sourcePath),
+  ]);
   watcher.onChange(onRawEvent);
 
   try {
