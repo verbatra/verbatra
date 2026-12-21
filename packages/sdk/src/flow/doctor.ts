@@ -24,6 +24,7 @@ import type { VerbatraConfig } from "../config/schema.js";
 import { apiKeyHint, errorHint } from "../error-hints.js";
 import { errorMessage, SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { type LayoutContext, readSourceLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import type { ScanProgressListener } from "../progress/types.js";
 import { selectAdapter } from "../selection/select-adapter.js";
@@ -485,6 +486,27 @@ async function parseSourceVerdict(
   );
 }
 
+async function parseSourceFilesVerdict(context: LayoutContext): Promise<DoctorCheck> {
+  const { patterns } = await readSourceLayout(context);
+  const lines = patterns.map((read) => {
+    const count = read.read.resource.entries.size;
+    return `Read ${read.path} (${count} translatable ${count === 1 ? "key" : "keys"}).`;
+  });
+  return verdict("source-file", true, lines.join(" "));
+}
+
+async function existenceOnlyFilesVerdict(
+  paths: readonly string[],
+  fs: SdkFs,
+): Promise<DoctorCheck> {
+  for (const path of paths) {
+    if (!(await fs.fileExists(path))) {
+      return verdict("source-file", false, `The source locale file was not found at ${path}.`);
+    }
+  }
+  return verdict("source-file", true, `Found ${paths.join(", ")}. ${NOT_PARSED_DETAIL}`);
+}
+
 async function checkSourceFile(
   config: VerbatraConfig,
   cwd: string,
@@ -493,6 +515,12 @@ async function checkSourceFile(
 ): Promise<DoctorCheck> {
   try {
     const resolver = createLocalePathResolver(cwd, config);
+    const sourcePaths = resolver.pathsFor(config.sourceLocale);
+    if (sourcePaths.length > 1) {
+      return outcome.kind === "resolved"
+        ? await parseSourceFilesVerdict({ config, cwd, resolver, fs, adapter: outcome.adapter })
+        : await existenceOnlyFilesVerdict(sourcePaths, fs);
+    }
     const sourcePath = resolver.pathFor(config.sourceLocale);
     return outcome.kind === "resolved"
       ? await parseSourceVerdict(config, resolver, fs, outcome.adapter, sourcePath)
