@@ -16,6 +16,7 @@ import { formatPatterns } from "../locale-path/format-patterns.js";
 import {
   type LayoutContext,
   readSourceLayout,
+  readTargetLayout,
   type SourceLayout,
 } from "../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
@@ -324,9 +325,7 @@ async function checkTargetFile(
   const own = layout.patterns[named.patternIndex]?.read ?? layout.merged;
   const qa = qaContextFor(context, own.invalidIcuKeys);
   const checked = checkAgainstSource(context, qa, own.resource, read.result.resource);
-  const misplaced = isMultiPattern(context)
-    ? misplacedIn(context, layout, named, read.result.resource)
-    : [];
+  const misplaced = isMultiPattern(context) ? await misplacedIn(context, layout, named) : [];
   return summary(
     context,
     "target",
@@ -335,26 +334,24 @@ async function checkTargetFile(
   );
 }
 
-function misplacedIn(
+async function misplacedIn(
   context: FileCheckContext,
   layout: SourceLayout,
   named: NamedFile,
-  target: LocaleResource,
-): readonly MisplacedKeyReport[] {
+): Promise<readonly MisplacedKeyReport[]> {
+  const target = await readTargetLayout({
+    ...layoutContextOf(context),
+    locale: named.locale,
+    source: layout,
+  });
   const here = displayPath(context.path, context.cwd);
-  const found: MisplacedKeyReport[] = [];
-  for (const key of target.entries.keys()) {
-    const owner = layout.ownerOfKey(key);
-    if (owner !== undefined && owner !== named.patternIndex) {
-      const ownerFile = layout.patterns[owner]?.path ?? "";
-      const expectedIn = displayPath(
-        context.resolver.pathsFor(named.locale)[owner] ?? ownerFile,
-        context.cwd,
-      );
-      found.push({ key, expectedIn, foundIn: [here] });
-    }
-  }
-  return found;
+  return target.findings.misplaced
+    .filter((misplaced) => misplaced.heldBy.includes(named.patternIndex))
+    .map((misplaced) => ({
+      key: misplaced.key,
+      expectedIn: displayPath(target.patterns[misplaced.ownerIndex]?.path ?? "", context.cwd),
+      foundIn: [here],
+    }));
 }
 
 async function checkCatalogue(

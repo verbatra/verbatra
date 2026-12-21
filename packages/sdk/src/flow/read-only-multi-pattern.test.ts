@@ -211,6 +211,14 @@ describe("checkFile over several patterns", () => {
     expect(summary.qa.errors).toBe(0);
   });
 
+  it("does not call a stray copy misplaced when the owning file also holds the key", async () => {
+    const cwd = await messy();
+
+    const summary = await checkFile({ config: multiConfig(), cwd, file: ADMIN_DE });
+
+    expect(summary.locales[0]).not.toHaveProperty("misplaced");
+  });
+
   it("a clean target file carries no misplaced field", async () => {
     const cwd = await project({ common: { alpha: "A", beta: "B" }, admin: { gamma: "G" } });
 
