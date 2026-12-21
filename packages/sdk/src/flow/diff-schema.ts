@@ -81,10 +81,6 @@ export const diffSummarySchema = z.object({
           .array(z.object({ key: z.string(), keptIn: z.string(), copiesIn: keyListSchema }))
           .readonly()
           .exactOptional(),
-        orphanedIn: z
-          .array(z.object({ key: z.string(), files: keyListSchema }))
-          .readonly()
-          .exactOptional(),
       }),
     )
     .readonly(),

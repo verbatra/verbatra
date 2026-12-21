@@ -40,6 +40,7 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 | [`INVALID_SEVERITY`](#invalid_severity) | CLI | `2` |
 | [`LAYOUT_AMBIGUOUS`](#layout_ambiguous) | CLI | `2` |
 | [`MISSING_OPTIONS`](#missing_options) | CLI | `2` |
+| [`PACKAGE_OUTDATED`](#package_outdated) | CLI | `2` |
 | [`REDACTION_UNSUPPORTED`](#redaction_unsupported) | CLI | `2` |
 | [`USAGE_ERROR`](#usage_error) | CLI | `2` |
 | [`CONFIG_NOT_FOUND`](#config_not_found) | SDK | `2` 或 `1` |
@@ -275,6 +276,13 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 - **触发来源**：`init`
 - **下一步**：Pass the flags the message names, or --yes where the message offers it.
+
+### PACKAGE_OUTDATED
+
+`studio` 或 `mcp` 加载了较旧的 `@verbatra/studio` 或 `@verbatra/mcp`，它不支持 `files.pattern` 中的列表，而配置使用了列表；服务器在提供任何服务之前就已停止。 <AvailableFrom version="0.15.0" />
+
+- **触发来源**：`studio`, `mcp`
+- **下一步**：Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 

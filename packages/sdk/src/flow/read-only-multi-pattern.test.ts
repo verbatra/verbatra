@@ -95,7 +95,6 @@ describe("diff over several patterns", () => {
     expect(summary.hasPendingChanges).toBe(true);
     expect(de?.missing).toEqual(["beta"]);
     expect(de?.orphaned).toEqual(["old"]);
-    expect(de?.orphanedIn).toEqual([{ key: "old", files: [ADMIN_DE] }]);
     expect(de?.misplaced).toEqual([{ key: "gamma", expectedIn: ADMIN_DE, foundIn: [COMMON_DE] }]);
     expect(de?.strayCopies).toEqual([{ key: "alpha", keptIn: COMMON_DE, copiesIn: [ADMIN_DE] }]);
   });

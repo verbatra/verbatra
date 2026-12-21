@@ -277,6 +277,7 @@ export function makeStudioModule(overrides: Partial<StudioModule> = {}): StudioM
       close: async () => {},
     }),
     isRequestLogLine,
+    SUPPORTS_MULTI_PATTERN: true,
     ...overrides,
   };
 }
@@ -295,7 +296,7 @@ export function makeMcpHandle(overrides: Partial<McpServerHandle> = {}): McpServ
 
 export function makeMcpModule(overrides: Partial<McpModule> = {}): McpModule {
   return {
-    MCP_CAPABILITIES: { valuesRedaction: true },
+    MCP_CAPABILITIES: { valuesRedaction: true, multiPattern: true },
     startMcpServer: async (options) => makeMcpHandle({ projectRoot: options.cwd ?? process.cwd() }),
     projectLabel,
     mcpReadyLine,

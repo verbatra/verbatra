@@ -67,6 +67,7 @@ export interface CliDeps {
 }
 
 export interface StudioModule {
+  readonly SUPPORTS_MULTI_PATTERN?: boolean;
   startStudioServer(options: StudioServerOptions): Promise<StudioServer>;
   isRequestLogLine?(line: string): boolean;
 }

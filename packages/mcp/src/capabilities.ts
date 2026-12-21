@@ -2,6 +2,8 @@
 export interface McpCapabilities {
   /** Whether `startMcpServer` honors `redactValues`. */
   readonly valuesRedaction: boolean;
+  /** Whether the server serves a config whose `files.pattern` lists several patterns. */
+  readonly multiPattern: boolean;
 }
 
 /**
@@ -9,4 +11,7 @@ export interface McpCapabilities {
  * matching option to {@link startMcpServer}, so an older package that would ignore the option is
  * refused rather than started.
  */
-export const MCP_CAPABILITIES: McpCapabilities = { valuesRedaction: true };
+export const MCP_CAPABILITIES: McpCapabilities = {
+  valuesRedaction: true,
+  multiPattern: true,
+};

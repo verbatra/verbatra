@@ -372,7 +372,6 @@ export {
 } from "./flow/key-value.js";
 export type {
   MisplacedKeyReport,
-  OrphanFilesReport,
   StrayCopyReport,
 } from "./flow/layout-report.js";
 export type { LimitsFileNotice } from "./flow/limits-notice.js";
@@ -645,6 +644,10 @@ export {
   SDK_JSON_SCHEMAS,
 } from "./json-schema/documents.js";
 export { formatPatterns } from "./locale-path/format-patterns.js";
+export {
+  type ProjectedFilePatterns,
+  projectFilePatterns,
+} from "./locale-path/project-file-patterns.js";
 export {
   createLocalePathResolver,
   type LocalePathOwner,
