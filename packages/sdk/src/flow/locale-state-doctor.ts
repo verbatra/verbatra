@@ -135,7 +135,7 @@ function foreignLockText(
     parts.push(
       `${LOCK_FILE_NAME} holds entries for keys in neither ` +
         `the source file nor the locale's file: ${counts.join(", ")}. The next translate or import ` +
-        "run removes their lock entries. They were deleted from both files, " +
+        "run removes their lock entries, except those it regenerates. They were deleted from both files, " +
         "or belong to another config in this directory; if so, give each config its own project " +
         "root with --cwd so they stop sharing the file.",
     );
