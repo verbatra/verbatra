@@ -22,7 +22,7 @@ vi.mock("../flow/source.js", async (importOriginal) => {
 });
 vi.mock("../flow/read-target.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../flow/read-target.js")>();
-  return { ...original, readTargetResource: vi.fn(original.readTargetResource) };
+  return { ...original, readTargetFile: vi.fn(original.readTargetFile) };
 });
 
 const MULTI = ["locales/{locale}/common.json", "locales/{locale}/admin.json"];
@@ -132,6 +132,20 @@ describe("readSourceLayout with several patterns", () => {
       admin: { "a.b": "A" },
       message:
         'The source key "a.b" is defined in both locales/en/common.json and locales/en/admin.json. Each source key must live in exactly one source file.',
+    },
+    {
+      name: "a dotted excluded leaf against a nested excluded leaf",
+      common: { "a.b": null },
+      admin: { a: { b: null } },
+      message:
+        'The source key "a.b" is defined in both locales/en/common.json and locales/en/admin.json. Each source key must live in exactly one source file.',
+    },
+    {
+      name: "an excluded leaf against a branch",
+      common: { a: null },
+      admin: { a: { b: "B" } },
+      message:
+        'The source key "a" in locales/en/common.json is a value, but the key "a.b" in locales/en/admin.json is nested under it. Each source key must live in exactly one source file.',
     },
     {
       name: "an excluded leaf against a string",
@@ -293,13 +307,22 @@ describe("readTargetLayout with several patterns", () => {
   });
 
   it("owns generated plural forms through the family and records pattern and existence", async () => {
-    const { dir, context } = await multiProject({ item_one: "1", item_other: "n" }, { other: "o" });
+    const { dir, context } = await multiProject(
+      { item_one: "1", item_other: "n", count_one: "1", count_other: "n" },
+      { place_ordinal_one: "1st", place_ordinal_other: "nth" },
+    );
     const source = await readSourceLayout(context);
     expect(source.ownerOfKey("item_few")).toBe(0);
+    expect(source.ownerOfKey("count_zero")).toBe(0);
+    expect(source.ownerOfKey("place_ordinal_few")).toBe(1);
     expect(source.ownerOfKey("item_one")).toBe(0);
     expect(source.ownerOfKey("nothing")).toBeUndefined();
-    await put(dir, "locales/de/common.json", { item_one: "1", item_few: "f" });
-    await put(dir, "locales/de/admin.json", { item_many: "m", item_other: "n" });
+    await put(dir, "locales/de/common.json", { item_one: "1", item_few: "f", count_zero: "z" });
+    await put(dir, "locales/de/admin.json", {
+      item_many: "m",
+      item_other: "n",
+      place_ordinal_few: "f",
+    });
     const layout = await readTargetLayout({ ...context, source, locale: "de" });
     expect(layout.findings.orphans).toEqual([]);
     expect(layout.findings.misplaced).toEqual([
@@ -346,17 +369,22 @@ describe("readTargetLayout with several patterns", () => {
 });
 
 describe("readTargetLayout with one pattern", () => {
-  it("delegates to readTargetResource and finds orphans", async () => {
+  it("reads through readTargetFile with the absolute path as label and finds orphans", async () => {
     const dir = await makeTempDir();
     await put(dir, "locales/en.json", { a: "A" });
     await put(dir, "locales/de.json", { a: "a", stale: "x" });
     const context = contextFor(dir, configFor("locales/{locale}.json"));
     const source = await readSourceLayout(context);
-    const spy = vi.mocked(targetModule.readTargetResource);
+    const spy = vi.mocked(targetModule.readTargetFile);
     spy.mockClear();
     const layout = await readTargetLayout({ ...context, source, locale: "de" });
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(layout.merged).toBe(await spy.mock.results[0]?.value);
+    expect(spy.mock.calls[0]?.[0].label).toBe(context.resolver.pathFor("de"));
+    const read = await spy.mock.results[0]?.value;
+    expect(layout.merged).toBe(read?.resource);
+    expect(layout.patterns[0]?.existed).toBe(true);
+    const missing = await readTargetLayout({ ...context, source, locale: "fr" });
+    expect(missing.patterns[0]?.existed).toBe(false);
     expect(layout.findings).toEqual({
       misplaced: [],
       strayCopies: [],

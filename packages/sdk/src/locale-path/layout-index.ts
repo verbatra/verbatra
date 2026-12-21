@@ -1,7 +1,7 @@
 import type { LocaleResource, TranslationEntry } from "@verbatra/core";
 import { type FormatAdapter, pluralBaseKey, type ReadResult } from "@verbatra/format-adapters";
 import type { VerbatraConfig } from "../config/schema.js";
-import { readTargetFile, readTargetResource } from "../flow/read-target.js";
+import { readTargetFile } from "../flow/read-target.js";
 import { readSourceFile, readSourceResource } from "../flow/source.js";
 import { displayPath } from "../flow/write-target.js";
 import type { SdkFs } from "../fs.js";
@@ -85,11 +85,15 @@ interface ConfiguredFile {
 function configuredFiles(context: LayoutContext, locale: string): ConfiguredFile[] {
   const configured = context.config.files.pattern;
   const patterns = typeof configured === "string" ? [configured] : configured;
-  return context.resolver.pathsFor(locale).map((path, index) => ({
-    index,
-    pattern: patterns[index] as string,
-    path,
-  }));
+  const paths = context.resolver.pathsFor(locale);
+  return patterns.flatMap((pattern, index) => {
+    const path = paths[index];
+    /* v8 ignore next 3 -- the resolver returns exactly one path per configured pattern. */
+    if (path === undefined) {
+      return [];
+    }
+    return [{ index, pattern, path }];
+  });
 }
 
 function createSourceLayout(
@@ -238,19 +242,19 @@ function findingsOf(
 }
 
 export async function readTargetLayout(context: TargetLayoutContext): Promise<TargetLayout> {
-  const { config, resolver, fs, adapter, locale, source } = context;
+  const { config, fs, adapter, locale, source } = context;
   const files = configuredFiles(context, locale);
   const [only] = files;
   if (files.length === 1 && only !== undefined) {
-    const resource = await readTargetResource({
-      resolver,
+    const { pattern, path } = only;
+    const { resource, existed } = await readTargetFile({
+      path,
+      label: path,
       format: config.format,
       locale,
       adapter,
       fs,
     });
-    const { pattern, path } = only;
-    const existed = await fs.fileExists(path);
     const patterns = [{ index: 0, pattern, path, label: path, existed, resource }];
     const holders = holdersOf(patterns);
     return { locale, patterns, holders, merged: resource, findings: findingsOf(source, holders) };
