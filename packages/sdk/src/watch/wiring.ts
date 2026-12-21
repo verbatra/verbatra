@@ -5,9 +5,9 @@ import type { CreateWatcher, RunTranslate, WatchDeps } from "./watch.js";
 export const defaultCreateWatcher: CreateWatcher = (paths) => {
   const fsWatcher = chokidarWatch([...paths], { persistent: true, ignoreInitial: true });
   return {
-    onChange(listener: () => void): void {
-      fsWatcher.on("change", () => listener());
-      fsWatcher.on("add", () => listener());
+    onChange(listener: (changedPath?: string) => void): void {
+      fsWatcher.on("change", (changedPath) => listener(changedPath));
+      fsWatcher.on("add", (changedPath) => listener(changedPath));
     },
     close: () => fsWatcher.close(),
   };

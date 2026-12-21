@@ -35,8 +35,11 @@ function assertProviderConstructs(
  * flow deterministically in a test.
  */
 export interface Watcher {
-  /** Registers a listener called on each change to the watched paths. */
-  onChange(listener: () => void): void;
+  /**
+   * Registers a listener called on each change to the watched paths. A watcher that knows which
+   * file changed passes its absolute path; one that does not may call the listener with no argument.
+   */
+  onChange(listener: (changedPath?: string) => void): void;
   /** Stops watching and releases the underlying resources. */
   close(): Promise<void>;
 }
@@ -267,6 +270,7 @@ export async function watch(input: WatchInput, deps: WatchDeps = {}): Promise<Wa
   let stopped = false;
   let inFlight: Promise<void> | undefined;
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+  const changedPaths = new Set<string>();
 
   async function runOnce(): Promise<void> {
     try {
@@ -311,7 +315,9 @@ export async function watch(input: WatchInput, deps: WatchDeps = {}): Promise<Wa
 
   function onSettledChange(): void {
     debounceTimer = undefined;
-    input.onProgress?.({ type: "change-detected", paths: [sourcePath] });
+    const paths = changedPaths.size > 0 ? [...changedPaths] : [sourcePath];
+    changedPaths.clear();
+    input.onProgress?.({ type: "change-detected", paths });
     if (state === "idle") {
       startRun();
     } else {
@@ -319,9 +325,12 @@ export async function watch(input: WatchInput, deps: WatchDeps = {}): Promise<Wa
     }
   }
 
-  function onRawEvent(): void {
+  function onRawEvent(changedPath?: string): void {
     if (stopped) {
       return;
+    }
+    if (changedPath !== undefined) {
+      changedPaths.add(changedPath);
     }
     if (debounceTimer !== undefined) {
       clearTimeout(debounceTimer);
