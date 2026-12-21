@@ -530,7 +530,11 @@ async function importSheet(run: SheetImport, sheet: WorkbookSheet): Promise<Loca
     writeLockKeyFor(ctx.config.format, sheet.locale),
     ctx.fs,
     async () => {
-      const result = await runSheet(ctx, sheet, run.lock);
+      const heldLock = withLockLocalesMoved(
+        await readLockFile(lockFilePath(ctx.cwd), ctx.fs),
+        run.carryOver.lock,
+      );
+      const result = await runSheet(ctx, sheet, heldLock);
       const update = await updateLockFileLocale(
         ctx.cwd,
         ctx.fs,
