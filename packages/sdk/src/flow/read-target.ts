@@ -31,12 +31,24 @@ export interface ReadTargetFileInput {
   readonly fs: SdkFs;
 }
 
-export async function readTargetFile(input: ReadTargetFileInput): Promise<LocaleResource> {
+export interface TargetFileRead {
+  readonly resource: LocaleResource;
+  readonly existed: boolean;
+}
+
+export async function readTargetFile(input: ReadTargetFileInput): Promise<TargetFileRead> {
   if (!(await input.fs.fileExists(input.path))) {
-    return { locale: input.locale, namespace: "", format: input.format, entries: new Map() };
+    const resource = {
+      locale: input.locale,
+      namespace: "",
+      format: input.format,
+      entries: new Map(),
+    };
+    return { resource, existed: false };
   }
   try {
-    return (await input.adapter.read(input.path, input.locale)).resource;
+    const { resource } = await input.adapter.read(input.path, input.locale);
+    return { resource, existed: true };
   } catch (error) {
     throw attributeTargetRead(error, input.locale, input.label);
   }
@@ -44,5 +56,5 @@ export async function readTargetFile(input: ReadTargetFileInput): Promise<Locale
 
 export async function readTargetResource(input: ReadTargetResourceInput): Promise<LocaleResource> {
   const path = input.resolver.pathFor(input.locale);
-  return readTargetFile({ ...input, path, label: path });
+  return (await readTargetFile({ ...input, path, label: path })).resource;
 }
