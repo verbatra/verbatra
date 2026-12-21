@@ -12,6 +12,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   displayPath,
+  renderCheckFileHuman,
   renderCheckHuman,
   renderDiffHuman,
   renderError,
@@ -1464,5 +1465,65 @@ describe("renderHuman: pre-run estimate", () => {
       "estimate excludes: cache hits, duplicate source strings, provider-side retries, " +
         "translation length, tokenizer differences, repair requests",
     );
+  });
+});
+
+describe("render: misplaced keys of a multi-pattern config", () => {
+  const misplaced = [
+    { key: "gamma", expectedIn: "locales/de/admin.json", foundIn: ["locales/de/common.json"] },
+  ];
+
+  it("check names the key and both files and stays out of sync", () => {
+    const text = renderCheckHuman({
+      inSync: false,
+      locales: [{ locale: "de", missing: 0, stale: 0, upToDate: 2, inSync: false, misplaced }],
+    });
+    expect(text).toContain("de: 1 key in the wrong file");
+    expect(text).toContain("gamma is in locales/de/common.json, belongs in locales/de/admin.json");
+    expect(text).toContain("out of sync");
+  });
+
+  it("check without misplaced keys prints no such section", () => {
+    const text = renderCheckHuman({
+      inSync: true,
+      locales: [{ locale: "de", missing: 0, stale: 0, upToDate: 2, inSync: true }],
+    });
+    expect(text).not.toContain("misplaced");
+  });
+
+  it("diff lists misplaced keys and stray copies after the groups", () => {
+    const text = renderDiffHuman({
+      hasPendingChanges: true,
+      locales: [
+        {
+          locale: "de",
+          missing: [],
+          changed: [],
+          orphaned: [],
+          hasPendingChanges: true,
+          misplaced,
+          strayCopies: [{ key: "alpha", keptIn: "a.json", copiesIn: ["b.json"] }],
+        },
+      ],
+    });
+    expect(text).toContain("misplaced:   gamma is in locales/de/common.json");
+    expect(text).toContain("stray copy:  alpha also in b.json, a.json wins");
+  });
+
+  it("check --file lists the misplaced keys of the file", () => {
+    const text = renderCheckFileHuman({
+      file: "locales/de/common.json",
+      role: "target",
+      locales: [
+        {
+          locale: "de",
+          incompletePlurals: [],
+          qa: { checked: 1, errors: 0, warnings: 0, findings: [] },
+          misplaced,
+        },
+      ],
+      qa: { errors: 0, warnings: 0, invalidSourceKeys: [] },
+    });
+    expect(text).toContain("belongs in locales/de/admin.json");
   });
 });
