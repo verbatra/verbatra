@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  expectArrayEqualsSingles,
   type HarnessContext,
   type HarnessFlow,
   runI2,
@@ -18,6 +19,7 @@ interface FlowCase {
   readonly name: string;
   readonly flow: HarnessFlow;
   readonly handoff?: boolean;
+  readonly migrated?: boolean;
 }
 
 function handoffOf(context: HarnessContext): string {
@@ -32,6 +34,7 @@ const CASES: readonly FlowCase[] = [
   { name: "diff", flow: ({ config, cwd }) => diff({ config, cwd }) },
   {
     name: "translate",
+    migrated: true,
     flow: ({ config, cwd }) =>
       translate({ config, cwd }, { createProvider: () => makeStubProvider().provider }),
   },
@@ -67,7 +70,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe.each(CASES)("I2 array equals single runs: $name", ({ name, flow, handoff }) => {
+describe.each(CASES)("I2 array equals single runs: $name", ({ name, flow, handoff, migrated }) => {
   const options = handoff === true ? { handoff } : {};
 
   it(`runs ${name} green once per single-pattern config and captures artifacts`, async () => {
@@ -80,10 +83,20 @@ describe.each(CASES)("I2 array equals single runs: $name", ({ name, flow, handof
     }
   });
 
-  it(`rejects one array config for ${name} with LOCALE_LAYOUT_INVALID until the flow is migrated`, async () => {
-    await expect(runI2(flow, options)).rejects.toMatchObject({
-      code: "LOCALE_LAYOUT_INVALID",
-      message: expect.stringMatching(/use pathsFor/),
-    });
-  });
+  it.runIf(migrated === true)(
+    `one array config runs ${name} to the same artifacts as the single runs`,
+    async () => {
+      expectArrayEqualsSingles(await runI2(flow, options));
+    },
+  );
+
+  it.skipIf(migrated === true)(
+    `rejects one array config for ${name} with LOCALE_LAYOUT_INVALID until the flow is migrated`,
+    async () => {
+      await expect(runI2(flow, options)).rejects.toMatchObject({
+        code: "LOCALE_LAYOUT_INVALID",
+        message: expect.stringMatching(/use pathsFor/),
+      });
+    },
+  );
 });
