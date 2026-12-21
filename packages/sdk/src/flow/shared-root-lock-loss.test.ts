@@ -132,7 +132,7 @@ describe("two configs sharing one project root", () => {
     ).toEqual(["locale-state"]);
   });
 
-  it("skips only a locale whose file cannot be read and still warns for the others", async () => {
+  it("names a locale whose file cannot be read and still warns for the others", async () => {
     const dir = await sharedRoot();
     const wide = configFor("alerting", ["de", "fr"]);
     await run(dir, wide);
@@ -143,7 +143,7 @@ describe("two configs sharing one project root", () => {
 
     expect(check.status).toBe("warn");
     expect(check.detail).toContain('"de" 1');
-    expect(check.detail).not.toContain('"fr"');
+    expect(check.detail).toContain(join("locales", "alerting", "fr.json"));
   });
 });
 
