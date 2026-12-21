@@ -27,6 +27,13 @@ describe("MonoValue and Container", () => {
     expect(breaking.className).toContain("break-all");
   });
 
+  it("MonoValue wraps anywhere without breaking mid-word, only when asked to", () => {
+    const wrapping = render(<MonoValue wrapAnywhere>locales</MonoValue>).get("span");
+
+    expect(wrapping.className).toContain("wrap-anywhere");
+    expect(wrapping.className).not.toContain("break-all");
+  });
+
   it("Container wraps the page content", () => {
     const view = render(
       <Container>

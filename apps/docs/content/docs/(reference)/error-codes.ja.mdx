@@ -280,10 +280,10 @@ CLI 自身がこれらのコードを報告します。同じ一覧は、`@verba
 
 ### PACKAGE_OUTDATED
 
-`studio` または `mcp` が、複数のパターンを持つ `files.pattern` のリストに対応していない古い `@verbatra/studio` または `@verbatra/mcp` を読み込み、設定にそのリストがありました。何かを提供する前に、サーバーが停止されました。
+`studio` または `mcp` が、`files.pattern` のリストに対応していない古い `@verbatra/studio` または `@verbatra/mcp` を読み込み、設定がそのリストを使っていました。何かを提供する前に、サーバーが停止されました。 <AvailableFrom version="0.15.0" />
 
 - **発生元**：`studio`, `mcp`
-- **次の手順**：Install the package version the message names, then run the command again, or reduce files.pattern to one pattern.
+- **次の手順**：Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 

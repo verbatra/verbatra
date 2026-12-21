@@ -411,5 +411,10 @@ describe("SettingsPanel", () => {
       "lib/{locale}.json",
     ]);
     expect(view.all("dd li wbr")).toHaveLength(2);
+    expect(view.all("dd li").every((item) => item.className.includes("-indent-4"))).toBe(true);
+    expect(view.get("dd ul").className).toContain("space-y-2");
+    expect(view.all("dd li span").every((span) => span.className.includes("wrap-anywhere"))).toBe(
+      true,
+    );
   });
 });

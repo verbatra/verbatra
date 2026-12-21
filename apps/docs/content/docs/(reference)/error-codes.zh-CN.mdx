@@ -279,10 +279,10 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 ### PACKAGE_OUTDATED
 
-`studio` 或 `mcp` 加载了较旧的 `@verbatra/studio` 或 `@verbatra/mcp`，它不支持包含多个模式的 `files.pattern` 列表，而配置中有这样的列表；服务器在提供任何服务之前就已停止。
+`studio` 或 `mcp` 加载了较旧的 `@verbatra/studio` 或 `@verbatra/mcp`，它不支持 `files.pattern` 中的列表，而配置使用了列表；服务器在提供任何服务之前就已停止。 <AvailableFrom version="0.15.0" />
 
 - **触发来源**：`studio`, `mcp`
-- **下一步**：Install the package version the message names, then run the command again, or reduce files.pattern to one pattern.
+- **下一步**：Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 

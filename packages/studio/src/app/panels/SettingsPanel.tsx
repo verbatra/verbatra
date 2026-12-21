@@ -154,17 +154,17 @@ function filePatternItem(files: ProjectSnapshotResult["files"]): readonly [strin
   if (patterns === undefined) {
     return [
       "File pattern",
-      <MonoValue key="file-pattern" breakAnywhere>
+      <MonoValue key="file-pattern" wrapAnywhere>
         {breakAfterSlashes(files.pattern)}
       </MonoValue>,
     ];
   }
   return [
     "File patterns",
-    <ul key="file-patterns" className="m-0 list-none space-y-1 p-0">
+    <ul key="file-patterns" className="m-0 list-none space-y-2 p-0">
       {patterns.map((pattern, index) => (
-        <li key={index}>
-          <MonoValue breakAnywhere>{breakAfterSlashes(pattern)}</MonoValue>
+        <li key={index} className="ps-4 -indent-4">
+          <MonoValue wrapAnywhere>{breakAfterSlashes(pattern)}</MonoValue>
         </li>
       ))}
     </ul>,

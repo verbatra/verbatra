@@ -279,10 +279,10 @@ Ein `init`-Flag passt nicht zum Provider oder ist fehlerhaft: `--base-url` ohne 
 
 ### PACKAGE_OUTDATED
 
-`studio` oder `mcp` hat ein älteres `@verbatra/studio` oder `@verbatra/mcp` geladen, das keine `files.pattern`-Liste mit mehreren Mustern unterstützt, und die Config enthält eine; der Server wurde gestoppt, bevor er etwas ausgeliefert hat.
+`studio` oder `mcp` hat ein älteres `@verbatra/studio` oder `@verbatra/mcp` geladen, das keine Liste in `files.pattern` unterstützt, und die Config verwendet eine; der Server wurde gestoppt, bevor er etwas ausgeliefert hat. <AvailableFrom version="0.15.0" />
 
-- **Ausgelöst von**:`studio`, `mcp`
-- **Nächster Schritt**: Install the package version the message names, then run the command again, or reduce files.pattern to one pattern.
+- **Ausgelöst von**: `studio`, `mcp`
+- **Nächster Schritt**: Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 

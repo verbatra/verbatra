@@ -31,7 +31,7 @@ export const CLI_ERROR_HINTS = {
   LAYOUT_AMBIGUOUS: "Pass --path with one of the candidates.",
   MISSING_OPTIONS: "Pass the flags the message names, or --yes where the message offers it.",
   PACKAGE_OUTDATED:
-    "Install the package version the message names, then run the command again, or reduce files.pattern to one pattern.",
+    "Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.",
   REDACTION_UNSUPPORTED:
     "Upgrade @verbatra/mcp to the version that ships with this CLI, then start `verbatra mcp --redact-values` again.",
   USAGE_ERROR: "Run the command with --help to see the options and arguments it accepts.",

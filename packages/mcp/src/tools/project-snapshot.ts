@@ -1,4 +1,4 @@
-import { type HumanEditsPolicy, redact, SdkError } from "@verbatra/sdk";
+import { type HumanEditsPolicy, projectFilePatterns, redact, SdkError } from "@verbatra/sdk";
 import { z } from "zod";
 import type { McpToolContext, McpUnconfiguredContext } from "../types.js";
 import {
@@ -40,17 +40,6 @@ const projectSnapshotResultSchema = z.object({
 
 type ProjectSnapshotResult = z.infer<typeof projectSnapshotResultSchema>;
 
-function projectFiles(pattern: string | readonly string[]): {
-  pattern: string;
-  patterns?: string[];
-} {
-  const patterns = (typeof pattern === "string" ? [pattern] : pattern).map((entry) =>
-    redact(entry),
-  );
-  const [first = ""] = patterns;
-  return patterns.length > 1 ? { pattern: first, patterns } : { pattern: first };
-}
-
 async function projectSnapshot(
   _params: z.infer<typeof paramsSchema>,
   context: McpToolContext,
@@ -61,7 +50,7 @@ async function projectSnapshot(
     sourceLocale: redact(config.sourceLocale),
     targetLocales: config.targetLocales.map((locale) => redact(locale)),
     format: config.format,
-    files: projectFiles(config.files.pattern),
+    files: projectFilePatterns(config.files.pattern, redact),
     provider: { id: config.provider.id },
     configSource: resolveConfigSource(context.config.source, context.cwd),
     glossary: resolveGlossaryProvenance(context.config.glossary, context.cwd),

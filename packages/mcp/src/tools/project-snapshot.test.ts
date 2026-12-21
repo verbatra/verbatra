@@ -64,12 +64,27 @@ describe("project.snapshot", () => {
         kind: "ok",
         result: { files: { pattern: "locales/{locale}.json" } },
       });
-      expect(outcome).toMatchObject({
-        kind: "ok",
-        result: { files: { pattern: "locales/{locale}.json" } },
-      });
       expect(JSON.stringify(outcome)).not.toContain("patterns");
     }
+  });
+
+  it("redacts a secret-shaped value in every pattern, the second included", async () => {
+    const secret = "sk-proj-Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z";
+    const context = makeContext({
+      config: baseLoadedConfig({
+        config: baseVerbatraConfig({
+          files: { pattern: ["a/{locale}.json", `b/${secret}/{locale}.json`] },
+        }),
+      }),
+    });
+
+    const outcome = await projectSnapshotTool.execute({}, context);
+
+    expect(outcome).toMatchObject({
+      kind: "ok",
+      result: { files: { patterns: ["a/{locale}.json", "b/[REDACTED]/{locale}.json"] } },
+    });
+    expect(JSON.stringify(outcome)).not.toContain(secret);
   });
 
   it("reports the configured humanEdits policy and prune setting", async () => {

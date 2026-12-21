@@ -240,15 +240,22 @@ describe("run studio: a Studio that predates several file patterns", () => {
   });
 
   function olderStudio(startStudioServer: StudioModule["startStudioServer"]): StudioModule {
-    const module = { ...makeStudioModule({ startStudioServer }) } as Record<string, unknown>;
-    delete module.SUPPORTS_MULTI_PATTERN;
-    return module as unknown as StudioModule;
+    const { SUPPORTS_MULTI_PATTERN: _supported, ...older } = makeStudioModule({
+      startStudioServer,
+    });
+    return older;
   }
 
-  it("refuses a several-pattern config before starting, naming the package and version", async () => {
+  it.each([
+    ["several patterns", SEVERAL],
+    [
+      "a one-item list",
+      makeLoadedConfig({ config: makeConfig({ files: { pattern: ["a/{locale}.json"] } }) }),
+    ],
+  ])("refuses %s before starting, naming the package", async (_name, loaded) => {
     const startStudioServer = vi.fn(makeStudioModule().startStudioServer);
     const { deps } = recordingDeps({
-      loadConfigWithMeta: async () => SEVERAL,
+      loadConfigWithMeta: async () => loaded,
       importStudio: async () => olderStudio(startStudioServer),
     });
     const cap = captureStreams();
@@ -258,27 +265,23 @@ describe("run studio: a Studio that predates several file patterns", () => {
     expect(code).toBe(2);
     expect(startStudioServer).not.toHaveBeenCalled();
     expect(cap.err()).toContain("PACKAGE_OUTDATED");
-    expect(cap.err()).toContain("Install @verbatra/studio 0.8.0 or newer");
+    expect(cap.err()).toContain("the installed @verbatra/studio does not support");
   });
 
-  it("still starts an older Studio for a single string pattern or a one-item list", async () => {
-    for (const pattern of ["a/{locale}.json", ["a/{locale}.json"]]) {
-      const startStudioServer = vi.fn(makeStudioModule().startStudioServer);
-      const { deps } = recordingDeps({
-        loadConfigWithMeta: async () =>
-          makeLoadedConfig({ config: makeConfig({ files: { pattern } }) }),
-        importStudio: async () => olderStudio(startStudioServer),
-      });
-      const cap = captureStreams();
-      const captured = captureStudioSession();
+  it("still starts an older Studio for a single string pattern", async () => {
+    const startStudioServer = vi.fn(makeStudioModule().startStudioServer);
+    const { deps } = recordingDeps({
+      importStudio: async () => olderStudio(startStudioServer),
+    });
+    const cap = captureStreams();
+    const captured = captureStudioSession();
 
-      const done = run(["studio"], deps, cap.streams, captured.hooks);
-      await flush(20);
-      captured.session()?.requestStop();
+    const done = run(["studio"], deps, cap.streams, captured.hooks);
+    await flush(20);
+    captured.session()?.requestStop();
 
-      expect(await done).toBe(0);
-      expect(startStudioServer).toHaveBeenCalledOnce();
-    }
+    expect(await done).toBe(0);
+    expect(startStudioServer).toHaveBeenCalledOnce();
   });
 
   it("starts a Studio that announces support for a several-pattern config", async () => {

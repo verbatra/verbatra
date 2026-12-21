@@ -706,7 +706,7 @@ describe("run mcp: an @verbatra/mcp that cannot redact", () => {
   });
 });
 
-describe("run mcp: an @verbatra/mcp that predates several file patterns", () => {
+describe("run mcp: an @verbatra/mcp that predates a list in files.pattern", () => {
   const SEVERAL = makeLoadedConfig({
     config: makeConfig({ files: { pattern: ["a/{locale}.json", "b/{locale}.json"] } }),
   });
@@ -715,7 +715,7 @@ describe("run mcp: an @verbatra/mcp that predates several file patterns", () => 
     return makeMcpModule({ startMcpServer, MCP_CAPABILITIES: { valuesRedaction: true } });
   }
 
-  it("refuses a several-pattern config before starting, naming the package and version", async () => {
+  it("refuses a pattern list before starting, naming the package", async () => {
     const startMcpServer = vi.fn(async () => makeMcpHandle());
     const { deps } = recordingDeps({
       loadConfigWithMeta: async () => SEVERAL,
@@ -728,7 +728,20 @@ describe("run mcp: an @verbatra/mcp that predates several file patterns", () => 
     expect(code).toBe(2);
     expect(startMcpServer).not.toHaveBeenCalled();
     expect(cap.err()).toContain("PACKAGE_OUTDATED");
-    expect(cap.err()).toContain("Install @verbatra/mcp 0.5.0 or newer");
+    expect(cap.err()).toContain("the installed @verbatra/mcp does not support");
+  });
+
+  it("refuses a one-item list too", async () => {
+    const startMcpServer = vi.fn(async () => makeMcpHandle());
+    const { deps } = recordingDeps({
+      loadConfigWithMeta: async () =>
+        makeLoadedConfig({ config: makeConfig({ files: { pattern: ["a/{locale}.json"] } }) }),
+      importMcp: async () => withoutMultiPattern(startMcpServer),
+    });
+    const cap = captureStreams();
+
+    expect(await run(["mcp"], deps, cap.streams)).toBe(2);
+    expect(startMcpServer).not.toHaveBeenCalled();
   });
 
   it.each([

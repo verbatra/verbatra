@@ -3,7 +3,7 @@ import type { McpServerHandle, McpStopCause } from "@verbatra/mcp";
 import { z } from "zod";
 import { CliUsageError } from "./cli-usage-error.js";
 import { loadEnvFiles, loadEnvFilesIn } from "./env.js";
-import { hasSeveralPatterns, multiPatternUnsupported } from "./multi-pattern-guard.js";
+import { hasPatternList, multiPatternUnsupported } from "./multi-pattern-guard.js";
 import { renderError, toRenderableError } from "./render.js";
 import {
   failedSession,
@@ -97,7 +97,7 @@ async function mcpLacksMultiPattern(
       cwd,
       ...(configPath !== undefined ? { configPath } : {}),
     });
-    return hasSeveralPatterns(loaded.config);
+    return hasPatternList(loaded.config);
   } catch {
     return false;
   }

@@ -54,6 +54,22 @@ describe("buildProjectSnapshot", () => {
     });
   });
 
+  it("redacts a secret-shaped value in every pattern, the second included", () => {
+    const secret = "sk-proj-Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z";
+    const loaded: LoadedConfig = {
+      config: baseStudioConfig({
+        files: { pattern: ["a/{locale}.json", `b/${secret}/{locale}.json`] },
+      }),
+      source: { kind: "override" },
+      glossary: { source: "none" },
+    };
+
+    const snapshot = buildProjectSnapshot(loaded, PROJECT_ROOT, NO_CAPABILITIES, false);
+
+    expect(snapshot.files.patterns).toEqual(["a/{locale}.json", "b/[REDACTED]/{locale}.json"]);
+    expect(JSON.stringify(snapshot)).not.toContain(secret);
+  });
+
   it("emits no patterns field for a one-item list", () => {
     const loaded: LoadedConfig = {
       config: baseStudioConfig({ files: { pattern: ["locales/{locale}.json"] } }),

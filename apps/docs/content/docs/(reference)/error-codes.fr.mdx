@@ -279,10 +279,10 @@ Une option d'`init` ne correspond pas au fournisseur ou est mal formée : `--bas
 
 ### PACKAGE_OUTDATED
 
-`studio` ou `mcp` a chargé un `@verbatra/studio` ou `@verbatra/mcp` plus ancien qui ne prend pas en charge une liste `files.pattern` de plusieurs motifs, et la config en contient une ; le serveur a été arrêté avant de servir quoi que ce soit.
+`studio` ou `mcp` a chargé un `@verbatra/studio` ou `@verbatra/mcp` plus ancien qui ne prend pas en charge une liste dans `files.pattern`, et la config en utilise une ; le serveur a été arrêté avant de servir quoi que ce soit. <AvailableFrom version="0.15.0" />
 
-- **Levé par** :`studio`, `mcp`
-- **Étape suivante** : Install the package version the message names, then run the command again, or reduce files.pattern to one pattern.
+- **Levé par** : `studio`, `mcp`
+- **Étape suivante** : Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 

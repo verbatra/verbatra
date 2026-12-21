@@ -279,10 +279,10 @@ O `init` não tem resposta para um valor: não pôde perguntar (sem terminal, `-
 
 ### PACKAGE_OUTDATED
 
-`studio` ou `mcp` carregou um `@verbatra/studio` ou `@verbatra/mcp` mais antigo, que não aceita uma lista `files.pattern` com vários padrões, e a config contém uma; o servidor foi parado antes de atender qualquer requisição.
+`studio` ou `mcp` carregou um `@verbatra/studio` ou `@verbatra/mcp` mais antigo, que não aceita uma lista em `files.pattern`, e a config usa uma; o servidor foi parado antes de atender qualquer requisição. <AvailableFrom version="0.15.0" />
 
-- **Gerado por**:`studio`, `mcp`
-- **Próximo passo**: Install the package version the message names, then run the command again, or reduce files.pattern to one pattern.
+- **Gerado por**: `studio`, `mcp`
+- **Próximo passo**: Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 

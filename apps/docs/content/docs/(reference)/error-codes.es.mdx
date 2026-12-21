@@ -279,10 +279,10 @@ Se dio `--out` en `types` o `pseudo` pero no nombra ninguna ruta.
 
 ### PACKAGE_OUTDATED
 
-`studio` o `mcp` cargó un `@verbatra/studio` o `@verbatra/mcp` más antiguo que no admite una lista `files.pattern` con varios patrones, y la config contiene una; el servidor se detuvo antes de servir nada.
+`studio` o `mcp` cargó un `@verbatra/studio` o `@verbatra/mcp` más antiguo que no admite una lista en `files.pattern`, y la config usa una; el servidor se detuvo antes de servir nada. <AvailableFrom version="0.15.0" />
 
-- **Lo lanza**:`studio`, `mcp`
-- **Siguiente paso**: Install the package version the message names, then run the command again, or reduce files.pattern to one pattern.
+- **Lo lanza**: `studio`, `mcp`
+- **Siguiente paso**: Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 
