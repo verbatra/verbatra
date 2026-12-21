@@ -1189,6 +1189,14 @@ Das Festhalten dieser Locale hätte `verbatra.provenance.json` über die Größe
 - **Exit-Code**: keiner
 - **Nächster Schritt**: Repariere oder lösche `verbatra.limits.json`; `verbatra doctor` nennt, was an der Datei nicht stimmt.
 
+### LOCK_ENTRIES_DROPPED
+
+`verbatra.lock.json` hielt Einträge für Keys, die weder in der Quelldatei noch in der Datei dieser Locale vorkommen, und der Lauf hat sie ersetzt. Die Keys wurden entweder aus beiden Dateien gelöscht oder gehören zu einer anderen Konfiguration im selben Verzeichnis, die sich die Lock-Datei und `verbatra.provenance.json` mit dieser teilt. Ihre Lock-Einträge und Provenienz-Einträge sind weg. Die Meldung nennt die Anzahl. Keys, die dieser Lauf bereinigt hat, zählen nicht. Ein Probelauf löst nichts aus, und der nächste Lauf findet nichts mehr zu verwerfen. `verbatra doctor` warnt unter Locale state, bevor ein Lauf sie löscht. <AvailableFrom version="0.14.1" />
+
+- **Ausgelöst von**: `translate`, `watch`, `import`
+- **Exit-Code**: keiner
+- **Nächster Schritt**: Teilt eine andere Konfiguration das Verzeichnis, gib jeder Konfiguration ein eigenes Projektverzeichnis und übergib es mit `--cwd`. Sonst ist nichts nötig.
+
 ### LOCALE_STATE_CARRIED_OVER
 
 Unter einer Schreibweise mit Unterstrich wie `pt_BR` festgehaltener Stand wurde zum konfigurierten `pt-BR` verschoben. Siehe [Ein umgeschriebener Locale-Code](/de/docs/the-lock-file#ein-umgeschriebener-locale-code).

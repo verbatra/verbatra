@@ -30,6 +30,7 @@ import { toneForLocale } from "../config/tone.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
+import { withLockEntriesDroppedNotice } from "../lock/foreign-lock-keys.js";
 import {
   assertLockAcquireTimeout,
   type LocaleWriteLockOptions,
@@ -445,7 +446,10 @@ async function runLiveLocale(
       if (context.cache !== undefined && result.cacheAdditions.length > 0) {
         context.cache.additions.set(targetLocale, additionsToRecord(result.cacheAdditions));
       }
-      return withProvenanceWriteNotice(result.summary, update.provenance);
+      return withLockEntriesDroppedNotice(
+        withProvenanceWriteNotice(result.summary, update.provenance),
+        result.foreignLockKeys,
+      );
     },
     context.lockOptions,
   );

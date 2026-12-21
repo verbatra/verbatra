@@ -71,7 +71,7 @@ verbatra translate --config verbatra.auth.config.ts
 ```
 
 <Callout type="warn" title="Nur der zuletzt gelaufene Namespace behält die Änderungserkennung">
-Alle Konfigurationen in einem Verzeichnis teilen sich `verbatra.lock.json`, und jeder Lauf ersetzt die Baselines der Locale durch seine eigenen Keys; ein bearbeiteter String eines früheren Namespace gilt also als synchron und wird nicht neu übersetzt. Um ihn neu zu übersetzen, lösche den Key (oder die Zieldatei), damit er als fehlend zählt.
+Alle Konfigurationen in einem Verzeichnis teilen sich `verbatra.lock.json` und `verbatra.provenance.json`, und jeder Lauf ersetzt die Einträge der Locale durch die Keys seiner eigenen Dateien. Ein bearbeiteter String eines früheren Namespace gilt dann als synchron und wird nicht neu übersetzt. verbatra warnt jetzt davor: `translate` und `import` lösen [`LOCK_ENTRIES_DROPPED`](/de/docs/error-codes#lock_entries_dropped) mit der Zahl der entfernten Einträge aus, und `verbatra doctor` warnt, bevor ein Lauf es tut. Damit jeder Namespace seinen Zustand behält, gib jeder Konfiguration ein eigenes Projektverzeichnis und übergib es mit `--cwd` (Muster dürfen mit `../` beginnen; Git-Ansichten behandeln solche Dateien als außerhalb des Projekts). Um einen verlorenen String neu zu übersetzen, lösche den Key (oder die Zieldatei), damit er als fehlend zählt.
 </Callout>
 
 ## XLIFF

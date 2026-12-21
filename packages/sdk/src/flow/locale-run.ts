@@ -25,6 +25,7 @@ import { isAbandoned, isCancelled, signalField } from "../cancellation.js";
 import type { SdkFs } from "../fs.js";
 import type { LocalePathResolver } from "../locale-path/resolver.js";
 import { carrySourcelessLockEntry } from "../lock/carry-forward.js";
+import { foreignLockKeys, heldKeysOf } from "../lock/foreign-lock-keys.js";
 import {
   type MachineAttribution,
   type PendingProvenance,
@@ -153,6 +154,7 @@ export interface LocaleRunResult {
   readonly lockEntries: Record<string, string>;
   readonly provenance: ProvenancePatch;
   readonly cacheAdditions: readonly CacheAddition[];
+  readonly foreignLockKeys: readonly string[];
 }
 
 interface Accepted {
@@ -583,6 +585,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
       lockEntries: {},
       provenance: { records: new Map() },
       cacheAdditions: [],
+      foreignLockKeys: [],
     };
   }
 
@@ -752,6 +755,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
     lockEntries: computeLockEntries(params, merged, withheld, generation.accepted),
     provenance: settleProvenance(pending, written, new Set(merged.keys())),
     cacheAdditions,
+    foreignLockKeys: foreignLockKeys(params.baseline, heldKeysOf(params.source, target)),
   };
 }
 

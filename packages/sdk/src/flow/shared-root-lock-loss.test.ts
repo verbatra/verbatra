@@ -1,0 +1,192 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { buildDelimited, readDelimited } from "@verbatra/exchange";
+import { describe, expect, it } from "vitest";
+import type { LoadedConfig } from "../config/load-config.js";
+import type { VerbatraConfig } from "../config/schema.js";
+import { baseConfig, makeStubProvider, makeTempDir, writeJsonFile } from "../test-support.js";
+import { doctor } from "./doctor.js";
+import type { LocaleNotice, LocaleSummary } from "./summary.js";
+import { translate } from "./translate-project.js";
+import { exportWorkbook } from "./workbook/export-workbook.js";
+import { importWorkbook } from "./workbook/import-workbook.js";
+
+const configFor = (folder: string): VerbatraConfig =>
+  baseConfig({ files: { pattern: `locales/${folder}/{locale}.json`, localeStyle: "posix" } });
+
+const alerting = configFor("alerting");
+const general = configFor("general");
+
+async function sharedRoot(): Promise<string> {
+  const dir = await makeTempDir();
+  await mkdir(join(dir, "locales", "alerting"), { recursive: true });
+  await mkdir(join(dir, "locales", "general"), { recursive: true });
+  await writeJsonFile(join(dir, "locales", "alerting", "en.json"), { a1: "One", a2: "Two" });
+  await writeJsonFile(join(dir, "locales", "general", "en.json"), { g1: "Hello" });
+  return dir;
+}
+
+async function run(dir: string, config: VerbatraConfig): Promise<readonly LocaleNotice[]> {
+  const { provider } = makeStubProvider();
+  const summary = await translate({ config, cwd: dir }, { createProvider: () => provider });
+  return droppedOf(summary.locales);
+}
+
+function droppedOf(locales: readonly LocaleSummary[]): readonly LocaleNotice[] {
+  return locales.flatMap((locale) =>
+    locale.notices.filter((notice) => notice.code === "LOCK_ENTRIES_DROPPED"),
+  );
+}
+
+async function localeStateCheck(dir: string, config: VerbatraConfig) {
+  const loaded: LoadedConfig = {
+    config,
+    source: { kind: "override" },
+    glossary: { source: "none" },
+  };
+  const result = await doctor({ cwd: dir }, { loadConfig: async () => loaded });
+  const found = result.checks.find((entry) => entry.id === "locale-state");
+  if (found === undefined) {
+    throw new Error("no locale-state check");
+  }
+  return found;
+}
+
+async function importFilled(dir: string, config: VerbatraConfig): Promise<readonly LocaleNotice[]> {
+  await exportWorkbook({ config, cwd: dir, format: "csv", out: "handoff" });
+  const path = join(dir, "handoff", "de.csv");
+  const data = readDelimited({ text: await readFile(path, "utf8"), locale: "de", format: "csv" });
+  const rows = (data.sheets[0]?.rows ?? []).map((row) => ({ ...row, translation: "Hallo" }));
+  await writeFile(path, buildDelimited({ locale: "de", rows }, "csv"), "utf8");
+  const summary = await importWorkbook({ config, cwd: dir, workbook: "handoff", format: "csv" });
+  return droppedOf(summary.locales);
+}
+
+describe("two configs sharing one project root", () => {
+  it("emits the notice with the other config's key count when translate replaces the lock", async () => {
+    const dir = await sharedRoot();
+    expect(await run(dir, alerting)).toEqual([]);
+
+    const notices = await run(dir, general);
+
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.message).toContain('2 keys recorded for "de" in verbatra.lock.json');
+    expect(notices[0]?.message).toContain("deleted from both files");
+    expect(notices[0]?.message).toContain("belong to another config in this directory");
+    expect(notices[0]?.message).toContain("--cwd");
+  });
+
+  it("emits the notice when a workbook import replaces the lock", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+
+    const notices = await importFilled(dir, general);
+
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.message).toContain("2 keys recorded");
+  });
+
+  it("warns under the config that did not write the lock, before any run erases the entries", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+    await run(dir, general);
+    const underAlerting = await localeStateCheck(dir, alerting);
+    const underGeneral = await localeStateCheck(dir, general);
+
+    expect(underAlerting.status).toBe("warn");
+    expect(underAlerting.detail).toContain('"de" 1');
+    expect(underAlerting.detail).toContain("--cwd");
+    expect(underGeneral.status).toBe("pass");
+
+    await run(dir, alerting);
+    const reversed = await localeStateCheck(dir, general);
+    expect(reversed.status).toBe("warn");
+    expect(reversed.detail).toContain('"de" 2');
+  });
+
+  it("warns without creating a new check id", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+    await run(dir, general);
+
+    const loaded: LoadedConfig = {
+      config: general,
+      source: { kind: "override" },
+      glossary: { source: "none" },
+    };
+    const result = await doctor({ cwd: dir }, { loadConfig: async () => loaded });
+
+    expect(result.checks.map((entry) => entry.id)).not.toContain("lock-ownership");
+  });
+});
+
+describe("a single config", () => {
+  it("emits nothing and the doctor passes", async () => {
+    const dir = await sharedRoot();
+
+    expect(await run(dir, alerting)).toEqual([]);
+    expect(await run(dir, alerting)).toEqual([]);
+    expect((await localeStateCheck(dir, alerting)).status).toBe("pass");
+  });
+
+  it("fires once with the neutral wording for a key deleted by hand from both files", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+    await writeJsonFile(join(dir, "locales", "alerting", "en.json"), { a1: "One" });
+    await writeJsonFile(join(dir, "locales", "alerting", "de.json"), { a1: "Eins" });
+
+    expect((await localeStateCheck(dir, alerting)).status).toBe("warn");
+    const first = await run(dir, alerting);
+    const second = await run(dir, alerting);
+
+    expect(first).toHaveLength(1);
+    expect(first[0]?.message).toContain('1 key recorded for "de"');
+    expect(first[0]?.message).toContain(
+      "either deleted from both files or belong to another config",
+    );
+    expect(second).toEqual([]);
+  });
+
+  it("does not count a key this run pruned", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+    await writeJsonFile(join(dir, "locales", "alerting", "en.json"), { a1: "One" });
+    const { provider } = makeStubProvider();
+
+    const summary = await translate(
+      { config: alerting, cwd: dir, prune: true },
+      { createProvider: () => provider },
+    );
+
+    expect(summary.locales.flatMap((locale) => locale.pruned)).toEqual(["a2"]);
+    expect(droppedOf(summary.locales)).toEqual([]);
+  });
+
+  it("keeps the write semantics: a key deleted from both files and re-added by hand is adopted", async () => {
+    const dir = await sharedRoot();
+    await run(dir, alerting);
+    await writeJsonFile(join(dir, "locales", "alerting", "en.json"), { a1: "One" });
+    await writeJsonFile(join(dir, "locales", "alerting", "de.json"), { a1: "Eins" });
+    await run(dir, alerting);
+    await writeJsonFile(join(dir, "locales", "alerting", "en.json"), { a1: "One", a2: "Second" });
+    await writeJsonFile(join(dir, "locales", "alerting", "de.json"), {
+      a1: "Eins",
+      a2: "Zweite",
+    });
+
+    const { provider, calls } = makeStubProvider();
+    const summary = await translate(
+      { config: alerting, cwd: dir },
+      { createProvider: () => provider },
+    );
+
+    const de = summary.locales[0];
+    expect(de?.protected).toEqual([]);
+    expect(de?.translated).toEqual([]);
+    expect(calls).toHaveLength(0);
+    const lock = JSON.parse(await readFile(join(dir, "verbatra.lock.json"), "utf8")) as {
+      locales: { de: Record<string, string> };
+    };
+    expect(Object.keys(lock.locales.de).sort()).toEqual(["a1", "a2"]);
+  });
+});
