@@ -120,6 +120,12 @@ verbatra translate --include-human
 
 已配置的 DeepL 或 Google Cloud Translation 提供商不支持的语言环境，会让整个运行以 `LOCALE_UNSUPPORTED_BY_PROVIDER` 被拒绝，退出码为 `2`，试运行和 `--estimate` 也是如此，且发生在产生任何花费之前。请用 `--locales` 排除它，或见[语言与语言环境](/zh-CN/docs/language-support#运行前检查支持情况)。提供商无法应用的术语表或语气只会增加一条通知（`GLOSSARY_UNSUPPORTED_BY_PROVIDER`、`FORMALITY_UNSUPPORTED_BY_PROVIDER`），`LOCALE_UNVERIFIED_BY_PROVIDER` 以及对 LLM 的 `LOCALE_NOT_WELL_TESTED` 也是如此。
 
+### 多个文件模式 [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+当 `files.pattern` 有多个条目时，每个源文件会被翻译到各自的目标文件，一个接一个进行，所以后面某个文件失败时，前面的文件已经写入，并会指明失败的文件。位于错误目标文件中的已翻译键会在不调用提供商的情况下移入其所属文件，并计为 `relocated`；旧副本只有使用 `--prune` 才会删除。如果被移动的键的源文本也变了，则改为重新翻译。同一个源键出现在两个源文件中，会以 [`SOURCE_KEY_CONFLICT`](/zh-CN/docs/error-codes#source_key_conflict) 拒绝。
+
 ### JSON 输出
 
 Schema：[`translate-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/translate-envelope.json) 校验整个信封（envelope）；其他 schema 见 [Schema](/zh-CN/docs/cli/output#schema)。

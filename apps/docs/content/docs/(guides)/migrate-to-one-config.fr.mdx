@@ -1,0 +1,66 @@
+---
+title: Migrer vers une seule configuration
+seoTitle: "Migrer plusieurs configurations en une seule"
+description: "Remplace une configuration par dossier par une liste files.pattern : écris-la, enregistre la base du lock une fois et lance un seul check."
+type: how-to
+---
+<AvailableFrom version="0.15.0" />
+
+Utilise ceci quand tu lances une configuration verbatra par dossier ou par espace de noms (un `--cwd` ou `--config` par configuration) et que les fichiers source de ces configurations ne partagent jamais une clé. Une [configuration à liste](/fr/docs/config-file#locales-et-fichiers) les remplace par un lock et un `check`. Elle ne marche que pour `i18next-json`. Les fichiers qui partagent des clés restent dans des configurations séparées ([Plusieurs espaces de noms](/fr/docs/formats#several-namespaces)).
+
+## Écris la configuration à liste
+
+Transforme le `files.pattern` de chaque ancienne configuration en une entrée, relative à la nouvelle racine du projet :
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/infrastructure/templates/translations/{locale}/mail.json",
+      "src/credentials/infrastructure/templates/translations/{locale}/mail.json",
+      "src/billing/infrastructure/templates/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
+Lance `verbatra check`. Une clé que deux fichiers source partagent est refusée avec [`SOURCE_KEY_CONFLICT`](/fr/docs/error-codes#source_key_conflict), qui nomme les deux fichiers ; déplace-la ou garde ces fichiers dans des configurations séparées.
+
+## Enregistre la base une fois
+
+Les anciennes configurations écrivaient `verbatra.lock.json` à chaque exécution. Dans un même répertoire, le lock ne contient que les clés de la configuration lancée en dernier, et chaque racine d'un montage `--cwd` a un lock que la configuration à liste ne lit jamais. Elle n'a donc pas de base pour la plupart des clés, et une modification faite sous une configuration antérieure avant la migration ne peut pas être détectée.
+
+Enregistre chaque hash source une fois, sans appel au fournisseur pour une valeur qui existe :
+
+- **Chaque clé cible a une valeur :** lance `verbatra translate`. Il garde les valeurs et enregistre la base, avec n'importe quel fournisseur, `none` compris.
+- **Des valeurs manquent, avec un fournisseur de traduction automatique :** lance `verbatra translate`. Il les remplit et enregistre le reste.
+- **Des valeurs manquent, avec `provider: none` :** passe-les à quelqu'un, puis importe :
+
+```bash
+verbatra export --include-unchanged --format csv --out handoff
+verbatra import handoff --format csv
+```
+
+Remplis la colonne `Translation` des lignes au statut `new` et laisse vides les lignes `unchanged` : c'est `--include-unchanged` qui fait enregistrer leur base par l'import. [Passer le relais à un traducteur](/fr/docs/manual-translation) décrit le classeur et les contrôles.
+
+Dès lors, une source modifiée est signalée périmée dans le fichier où elle se trouve. Les anciennes configurations et les fichiers lock des anciennes racines ne sont plus lus ; supprime-les quand `verbatra check` est d'accord.
+
+## Remplace les commandes par configuration
+
+Un script qui lançait `check` une fois par configuration devient une seule commande :
+
+```bash
+verbatra check --qa --cwd src/alerting/infrastructure/templates
+verbatra check --qa --cwd src/credentials/infrastructure/templates
+verbatra check --qa --cwd src/billing/infrastructure/templates
+```
+
+```bash
+verbatra check --qa
+```
+
+Elle se termine avec `1` pour une clé manquante, périmée ou `misplaced` dans n'importe quel fichier, donc une seule [étape de CI](/fr/docs/ci-and-exit-codes) les contrôle toutes. Une clé déplacée vers un autre fichier source est `misplaced` jusqu'à ce que `translate` déplace sa valeur ; rien n'est supprimé sans `--prune`.

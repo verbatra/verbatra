@@ -6,6 +6,7 @@
     "extract-keys",
     "estimating-cost",
     "protecting-human-translations",
+    "migrate-to-one-config",
     "../(help)/recovery-and-rollback",
     "---自動化---",
     "ci-and-exit-codes",

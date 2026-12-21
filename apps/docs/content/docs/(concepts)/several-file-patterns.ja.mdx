@@ -1,0 +1,59 @@
+---
+title: 複数のファイルパターン
+seoTitle: "verbatra が複数の files.pattern を扱う仕組み"
+description: "どのファイルがキーを所有するか、別のファイルにあるキー、古いコピー、孤立キーとは何か、translate がファイルごとに書き込む仕組みを説明します。"
+type: concept
+---
+<AvailableFrom version="0.15.0" />
+
+`i18next-json` の設定では `files.pattern` をリストにできます。1 ファイルにつき 1 エントリなので、1 つの設定と 1 つのロックファイルで複数のフォルダーや名前空間をまかなえます。このページは、それによって何が変わるかを説明します。構文は[設定ファイル](/ja/docs/config-file#ロケールとファイル)に、複数の設定からの移行は[設定を 1 つにまとめる](/ja/docs/migrate-to-one-config)にあります。パターンが 1 つのときはこれまでどおりに動作し、以下のフィールドは付きません。
+
+## 所有 [#ownership]
+
+キーは、ソースファイルがそのキーを持つパターンに属します。同じキーまたは同じ複数形ファミリーが 2 つのソースファイルにあると [`SOURCE_KEY_CONFLICT`](/ja/docs/error-codes#source_key_conflict) で拒否され、[`doctor`](/ja/docs/sdk/inspect#doctor) の `source-file` チェックも失敗します。設定の読み込みでは、空のリスト、同じパスを指す 2 つのエントリ（大文字小文字が違っていても、先頭に `./` があっても）、`i18next-json` 以外の形式のリストが [`CONFIG_INVALID`](/ja/docs/error-codes#config_invalid) で拒否されます。SDK のパスリゾルバーを直接呼び出した場合は、空のリストを [`LOCALE_LAYOUT_INVALID`](/ja/docs/error-codes#locale_layout_invalid) で、同じ絶対パスに解決される 2 つのパターンを [`LOCALE_PATH_COLLISION`](/ja/docs/error-codes#locale_path_collision) で拒否します。
+
+## 誤配置キー、余分なコピー、孤立キー [#misplaced-keys-stray-copies-and-orphans]
+
+- **誤配置キー（`misplaced`）:** 翻訳済みキーが、ソースキーの属するファイルとは別のターゲットファイルにあります。欠落でも古いわけでもありませんが、保留として数えられます。ロケールは同期していない扱いになり、[`translate`](/ja/docs/cli/translate#several-file-patterns) が移動するまで `check` と `diff` は `1` で終了します。
+- **余分なコピー（`stray copy`）:** 所有するファイルと別のファイルの両方にキーがあります。所有するファイルの値が使われ、もう一方のコピーはそのファイル自身の孤立キーになります。
+- **孤立キー:** どのソースファイルにもないキーで、そのキーを持つ各ファイルとともに報告されます。
+- **ロックエントリ:** `verbatra doctor` は Locale state で、どのファイルにもないロックエントリを警告し、確認のために読めなかったロケールファイルを挙げます。実行はそれらを削除します（[`LOCK_ENTRIES_DROPPED`](/ja/docs/error-codes#lock_entries_dropped)）。
+
+## 実行の書き込み方 [#how-runs-write]
+
+`translate` は各ソースファイルをそれぞれのターゲットファイルに 1 つずつ書き込みます。後のファイルで失敗しても、前のファイルは書き込み済みのままで、エラーは失敗したファイルを示します。[`applyValueReplace`](/ja/docs/sdk/edit) は、`localeFailures` の項目の `files` に、そのロケールに対して実行が書き込もうとしていた各ファイルと、書き込まれたかどうかを列挙します。
+
+誤配置キーはプロバイダーを呼ばずに所有するファイルへ移され、`relocated` として数えられます。古いコピーは `--prune` のときだけ消えます。ソーステキストも変わった移動対象のキーは、代わりに翻訳されます。
+
+`pseudo` はパターンごとに 1 つのファイルを書き込みます。`watch` はすべてのソースファイルを監視し、どれかが変わるとすべてのパターンに対して 1 回の実行を始めます。SDK の `Watcher` リスナーは、分かっていれば変更された絶対パスを受け取ります。`extract` は書き込みを拒否します。新しいキーには所有するファイルがないためです（[`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/ja/docs/error-codes#extract_multi_pattern_unsupported)）。ドライランは受け付けられ、すべてのソースファイルを読みます。書き込むには、場所ごとに専用の設定と `--cwd` で `extract` を 1 回ずつ実行してください。
+
+## 結果のフィールド [#result-fields]
+
+JSON 出力のパスはプロジェクトルートからの相対ですが、`pseudo` だけは例外で、`path`、`paths`、`writtenPaths` は絶対パスです。
+
+| 対象 | フィールド | 意味 |
+| --- | --- | --- |
+| `check`、`checkFile` | `misplaced` | キーごとの `{ key, expectedIn, foundIn }`。`inSync` を false にする |
+| `diff` | `misplaced`、`strayCopies`、`orphanedIn` | 誤配置キー、`{ key, keptIn, copiesIn }`（`keptIn` は使われているファイル、`copiesIn` はそれ以外）、`{ key, files }`（孤立した各キーのファイル） |
+| `translate` | `relocated` | プロバイダーを呼ばずに移動したキー |
+| `types`（`generateTypes`）、`extract` のドライラン | `sourcePaths` | 読み込んだすべてのソースファイル（設定の順） |
+| `pseudo` | `paths`、`writtenPaths` | パターンごとに 1 つのファイル、内容が変わったファイル |
+| `localeGitStatus` | `pattern` | ロケール自身のファイルのパターン |
+
+## 履歴、git、パスのヘルパー [#history-git-and-path-helpers]
+
+[`keyHistory`](/ja/docs/sdk/history#keyhistory) は、いまそのキーを所有するファイルをたどります。ソースファイルがそのキーを持つファイル、なければそのキーを持つ最初のターゲットファイル、それもなければ設定の順にすべてのパターンのファイルで、履歴のある最初のものが採用されます。キーがファイル間を移る前のコミットは一覧に出ません。`localeHistory` はそのロケールのいずれかのファイルに触れたコミットを一覧にし、`localeGitDiff` はロケールのファイルを統合して、`files` に各ファイルとその状態を並べます。Studio はファイルごとに **Key changes** ボタンを 1 つ表示します。
+
+[`createLocalePathResolver`](/ja/docs/sdk/exchange#createlocalepathresolver) では、`pathsFor(locale)` が設定の順にパターンごとの絶対パスを返し、`ownerOf(path)` がそのパスを所有する `{ locale, pattern }` または `undefined` を返し、複数パターンのとき `pathFor` は `LOCALE_LAYOUT_INVALID` を投げます。`localeWatchPaths` は `paths` にパターンごとのファイルを返します。
+
+## MCP [#mcp]
+
+<AvailableFrom version="0.5.0" pkg="@verbatra/mcp" />
+
+設定が複数のパターンを列挙しているとき、`project.snapshot` は `files.patterns` を追加し、`status.check` は誤配置キーだけを報告し、`status.diff` は余分なコピーと孤立ファイルも報告します。`files.pattern` がリストの設定は、インストール済みの `@verbatra/mcp` がまだリストに対応していないと [`PACKAGE_OUTDATED`](/ja/docs/error-codes#package_outdated) で拒否されます。CLI に同梱されているバージョンをインストールしてください。
+
+## Studio [#studio]
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+ツール `verbatra_status_check` は誤配置キーだけを報告し、`verbatra_status_diff` は余分なコピーと孤立ファイルも報告します。古い `@verbatra/studio` も、リスト形式の設定を `PACKAGE_OUTDATED` で拒否します。

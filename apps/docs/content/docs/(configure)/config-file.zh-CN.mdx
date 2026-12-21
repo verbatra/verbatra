@@ -41,13 +41,11 @@ export default defineConfig({
 });
 ```
 
-参见[语言环境与文件](#语言环境与文件)、[provider](#provider)、[glossary](#glossary)、[network](#network)、[敏感数据](/zh-CN/docs/data-handling#敏感内容防护)、[预算](#maxtokens-与-budgetbehavior)、[rates](#rates) 和 [extract](#extract)。
-
 `defineConfig` 只为它的参数提供类型：`options.model` 会补全提供商的模型 ID，但运行时任何非空字符串都会被接受。
 
 ## 所有配置项
 
-未知的键名在每一层都会被拒绝，只有 `$schema` 和键名由你自己命名的映射除外，例如 `maxLength`、`rates.table`、`localeMap` 和内联的 `glossary`，因此 API 密钥无法放进配置。
+未知的键名在每一层都会被拒绝，只有 `$schema` 和键名由你自己命名的映射除外，例如 `maxLength`、`rates.table`、`localeMap` 和内联的 `glossary`。
 
 | 配置项 | 类型 | 默认值 | 引入版本 | 作用 |
 | --- | --- | --- | --- | --- |
@@ -55,7 +53,7 @@ export default defineConfig({
 | `sourceLocale` | 语言环境代码 | 必填 | 0.1.0 | 源字符串所用的语言环境。 |
 | `targetLocales` | 语言环境代码数组 | 必填 | 0.1.0 | 至少一个；不能包含 `sourceLocale`，也不能有两个忽略大小写后相同的值。 |
 | `format` | 格式 ID | 必填 | 0.1.0 | 语言文件的[格式](/zh-CN/docs/formats)，或指向外部适配器（[编写自定义格式适配器](/zh-CN/docs/custom-format-adapters)）的 `custom:` ID。 |
-| `files.pattern` | 字符串 | 必填 | 0.1.0 | 每个语言文件的路径，含 `{locale}` 占位符。 |
+| `files.pattern` | 字符串或字符串数组 | 必填 | 0.1.0 | 每个语言文件的路径，含 `{locale}` 占位符；多个文件用列表 <AvailableFrom version="0.15.0" />。 |
 | `files.localeStyle` | `"literal"`、`"posix"`、`"android"` | `"literal"` | 0.7.0 | `{locale}` 在路径中的写法。 |
 | `provider.id` | 提供商 ID | 必填 | 0.1.0 | 翻译提供商，设为 `none` 表示不用机器翻译。 |
 | `provider.options` | 对象 | 必填，`none` 除外 | 0.1.0 | 提供商的专有选项（见[提供商](/zh-CN/docs/providers)）。 |
@@ -88,7 +86,26 @@ export default defineConfig({
 
 ### 语言环境与文件
 
-- **`files.pattern`** 必须包含 `{locale}`（它唯一的占位符），并相对于项目根目录解析：`locales/{locale}.json` 变成 `locales/de.json`。它是字面路径，不是 glob，所以一份配置对应每个语言环境一个文件（见[命名空间布局](/zh-CN/docs/formats#命名空间布局)）；`apple-xcstrings` 把所有语言环境解析到同一个消息目录文件（见 [Xcode String Catalogs](/zh-CN/docs/formats#xcode-string-catalogs-xcstrings)）。
+- **`files.pattern`** 必须包含 `{locale}`（它唯一的占位符），并相对于项目根目录解析：`locales/{locale}.json` 变成 `locales/de.json`。它是字面路径，不是 glob（见[命名空间布局](/zh-CN/docs/formats#命名空间布局)）；`apple-xcstrings` 把所有语言环境解析到同一个消息目录文件（见 [Xcode String Catalogs](/zh-CN/docs/formats#xcode-string-catalogs-xcstrings)）。
+- **模式列表**每项指向一个文件，仅适用于 `i18next-json`；其他格式会得到 `CONFIG_INVALID`。每个键属于其源文件包含它的那个模式：
+  - 同一个键或同一个复数族出现在两个源文件中，会被 [`SOURCE_KEY_CONFLICT`](/zh-CN/docs/error-codes#source_key_conflict) 拒绝；空列表，以及仅大小写不同却指向同一路径的条目，同样会被拒绝。
+  - 位于不属于其键的文件中的译文会被报告为 `misplaced`，由 `translate` 移动。没有任何源文件包含的键是孤立键，会连同其文件一起报告。使用列表时 [`extract`](/zh-CN/docs/cli/extract) 拒绝写入（[`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/zh-CN/docs/error-codes#extract_multi_pattern_unsupported)）。迁移见[改用单一配置](/zh-CN/docs/migrate-to-one-config)。
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/translations/{locale}/mail.json",
+      "src/billing/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
 - **`files.localeStyle`** 决定占位符展开成什么：
   - `literal` 按配置原样写出标签，大多数布局都需要这样。
   - `posix` 为 gettext 和 Java 的 `messages_{locale}.properties` 把 `-` 替换为 `_`（`pt-BR` 变成 `pt_BR`）；`de-1996` 这样的变体没有 posix 写法。`gettext-po` 按 gettext 的方式书写文字（见下一节）。
@@ -214,10 +231,9 @@ maxLength: {
 }
 ```
 
-- **写在这里，或写在 `verbatra.limits.json` 中**：<AvailableFrom version="0.13.0" /> 键按字面匹配，不当作 glob；两处都没有设置的键永不测量。`setKeyLengthLimit` 只接受源键，因此 Studio 无法限制生成的复数形式；手写的、针对其自身键的条目会生效。锁文件旁边的文件接受 `{ "version": 1, "maxLength": { ... } }`，同一个键以配置为准，并由 [`setKeyLengthLimit`](/zh-CN/docs/sdk/config#setkeylengthlimit) 写入。
-- **字素簇**：长度按用户感知的字符计算，包括空白：一个表情符号、一个带重音的字母或一个 CJK 字符都算一个。长度正好等于上限时不算超出。
+- **写在这里，或写在 `verbatra.limits.json` 中**：<AvailableFrom version="0.13.0" /> 键按字面匹配，不当作 glob。`setKeyLengthLimit` 只接受源键，因此生成的复数形式需要手写条目。锁文件旁边的文件接受 `{ "version": 1, "maxLength": { ... } }`，同一个键以配置为准，并由 [`setKeyLengthLimit`](/zh-CN/docs/sdk/config#setkeylengthlimit) 写入。
 - **何时检查**：`translate` 为该键产生的每个值，包括复用缓存的值；已是最新的键只有在 `check --qa`、`check --file` 或 [`export --include-unchanged`](/zh-CN/docs/cli/export) 读取它时才检查。
-- **仅供参考**：超出限制的值仍会写入并锁定，并标记 [`MAX_LENGTH_EXCEEDED`](/zh-CN/docs/error-codes#max_length_exceeded) 以待审校。
+- **仅供参考**：超出限制的值仍会写入并锁定，并标记 [`MAX_LENGTH_EXCEEDED`](/zh-CN/docs/error-codes#max_length_exceeded)。
 
 ### maxTokens 与 budgetBehavior
 
@@ -275,8 +291,6 @@ extract: {
 
 - **`framework`** 必须指定一个有提取器的框架（见[调用形式](/zh-CN/docs/cli/extract#它能找到什么)）；其他值会被拒绝。
 - **`roots`** 相对于项目根目录解析；**`exclude`** 添加目录名（不是路径），在根目录下的任何位置匹配，并入[始终跳过的集合](/zh-CN/docs/cli/extract#扫描边界)。
-- **`literals.ignore`** 匹配字面量的完整文本，空白会被合并，引用会被解码（见[未翻译的字面量](/zh-CN/docs/cli/doctor#未翻译的字面量)）。
-- **`unused.ignore`** 匹配解码后的键（见 [`diff --unused`](/zh-CN/docs/cli/diff#未使用的源键)）。
 
 ## 查找顺序
 
@@ -354,7 +368,7 @@ provider:
 
 ### 文档无法检查的内容
 
-只有加载配置时才会检查这些规则：`targetLocales` 的规则和[语言环境代码](#语言环境代码)，[`localeMap`](/zh-CN/docs/providers#发送给提供商的语言环境代码) 与 `tone` 映射的键，`openai-compatible` 的 `baseUrl` 和 [`apiKeyEnvVar`](/zh-CN/docs/providers#openai-compatible) 规则，有效的 [`network.allowedHosts`](/zh-CN/docs/network-policy) 地址和范围，符合[安全规则](/zh-CN/docs/data-handling#敏感内容防护)的 `sensitiveData.patterns`，以及内联的[版本 2 术语表](#按语言环境的术语表版本-2)的术语规则。
+只有加载配置时才会检查这些规则：`targetLocales` 的规则和[语言环境代码](#语言环境代码)，[`localeMap`](/zh-CN/docs/providers#发送给提供商的语言环境代码) 与 `tone` 映射的键，`openai-compatible` 的 `baseUrl` 和 [`apiKeyEnvVar`](/zh-CN/docs/providers#openai-compatible) 规则，有效的 [`network.allowedHosts`](/zh-CN/docs/network-policy) 地址和范围，符合[安全规则](/zh-CN/docs/data-handling#敏感内容防护)的 `sensitiveData.patterns`，以及内联的[版本 2 术语表](#按语言环境的术语表版本-2)的术语规则。`files.pattern` 列表的规则同样只在加载时检查。
 
 ## 工作目录与 .env
 
@@ -364,5 +378,3 @@ provider:
 
 - [`CONFIG_NOT_FOUND`](/zh-CN/docs/error-codes#config_not_found)：查找的任何位置都没有配置，或 `--config` 指定的路径不存在。
 - [`CONFIG_INVALID`](/zh-CN/docs/error-codes#config_invalid)：找到了配置但无法使用。错误信息会列出每个问题及其键路径；遇到未知键时还会附上“API 密钥来自环境变量”的提示。解析失败会给出文件名（YAML 还会给出行号和列号），但从不引用其内容，并且每条错误信息都会经过密钥脱敏。
-
-两种情况下 CLI 都以退出码 `2` 退出。

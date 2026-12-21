@@ -1,0 +1,59 @@
+---
+title: Mehrere Datei-Patterns
+seoTitle: "Mehrere files.pattern-Einträge pro Konfiguration"
+description: "Welche Datei einen Key besitzt, was falsch abgelegte Keys, Streukopien und verwaiste Keys sind, wie translate sie verschiebt und Datei für Datei schreibt."
+type: concept
+---
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` darf in einer `i18next-json`-Konfiguration eine Liste sein: ein Eintrag je Datei, sodass eine Konfiguration und eine Lock-Datei mehrere Ordner oder Namespaces abdecken. Diese Seite beschreibt, was sich dadurch ändert. Die Syntax steht in [der Konfigurationsdatei](/de/docs/config-file#locales-und-dateien), der Umstieg von mehreren Konfigurationen in [Zu einer Konfiguration migrieren](/de/docs/migrate-to-one-config). Ein einzelnes Pattern verhält sich wie zuvor und trägt die folgenden Felder nie.
+
+## Zuständigkeit [#ownership]
+
+Ein Key gehört zu dem Pattern, dessen Quelldatei ihn hält. Derselbe Key oder dieselbe Plural-Familie in zwei Quelldateien wird mit [`SOURCE_KEY_CONFLICT`](/de/docs/error-codes#source_key_conflict) abgelehnt, und auch die Prüfung `source-file` von [`doctor`](/de/docs/sdk/inspect#doctor) schlägt dann fehl. Beim Laden der Konfiguration werden eine leere Liste, zwei Einträge, die denselben Pfad benennen (auch bei anderer Groß- und Kleinschreibung oder mit führendem `./`), und eine Liste für ein anderes Format als `i18next-json` mit [`CONFIG_INVALID`](/de/docs/error-codes#config_invalid) abgelehnt. Der SDK-Pfad-Resolver lehnt bei direktem Aufruf eine leere Liste mit [`LOCALE_LAYOUT_INVALID`](/de/docs/error-codes#locale_layout_invalid) und zwei Patterns, die auf denselben absoluten Pfad auflösen, mit [`LOCALE_PATH_COLLISION`](/de/docs/error-codes#locale_path_collision) ab.
+
+## Falsch abgelegte Keys, Streukopien und verwaiste Keys [#misplaced-keys-stray-copies-and-orphans]
+
+- **Falsch abgelegter Key (`misplaced`):** Ein übersetzter Key liegt in einer anderen Ziel-Datei als der, zu der sein Quell-Key gehört. Er fehlt nicht und ist nicht veraltet, zählt aber als ausstehend: Die Locale ist nicht synchron, und `check` und `diff` enden mit `1`, bis [`translate`](/de/docs/cli/translate#several-file-patterns) ihn verschiebt.
+- **Streukopie (`stray copy`):** Die zuständige Datei und eine weitere Datei halten den Key. Der Wert der zuständigen Datei gilt, und die andere Kopie ist ein verwaister Key ihrer eigenen Datei.
+- **Verwaister Key:** Ein Key, den keine Quelldatei hält; er wird mit jeder Datei gemeldet, die ihn hält.
+- **Lock-Einträge:** `verbatra doctor` warnt unter Locale state vor Lock-Einträgen, die keine Datei hält, und nennt eine Locale-Datei, die es zum Prüfen nicht lesen konnte. Ein Lauf entfernt sie ([`LOCK_ENTRIES_DROPPED`](/de/docs/error-codes#lock_entries_dropped)).
+
+## Wie Läufe schreiben [#how-runs-write]
+
+`translate` schreibt jede Quelldatei in ihre eigene Ziel-Datei, eine Datei nach der anderen. Scheitert eine spätere Datei, bleiben die früheren geschrieben, und der Fehler nennt die scheiternde Datei. [`applyValueReplace`](/de/docs/sdk/edit) listet im Feld `files` eines `localeFailures`-Eintrags jede Datei, die der Lauf für diese Locale schreiben wollte, und ob sie geschrieben wurde.
+
+Ein falsch abgelegter Key wird ohne Provider-Aufruf in die Datei verschoben, die ihn besitzt, und als `relocated` gezählt; die alte Kopie verschwindet nur mit `--prune`. Ein verschobener Key, dessen Quelltext sich auch geändert hat, wird stattdessen übersetzt.
+
+`pseudo` schreibt eine Datei je Pattern. `watch` beobachtet jede Quelldatei, und eine Änderung an irgendeiner startet einen Lauf über alle Patterns; der `Watcher`-Listener des SDK erhält den absoluten Pfad der Änderung, wenn er bekannt ist. `extract` weigert sich zu schreiben, weil ein neuer Key keine zuständige Datei hat ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/de/docs/error-codes#extract_multi_pattern_unsupported)); ein Probelauf ist erlaubt und liest jede Quelldatei. Zum Schreiben führst du `extract` je Ort mit eigener Konfiguration und `--cwd` aus.
+
+## Ergebnisfelder [#result-fields]
+
+Pfade sind in der JSON-Ausgabe relativ zur Projektwurzel, außer bei `pseudo`: Dort sind `path`, `paths` und `writtenPaths` absolut.
+
+| Stelle | Feld | Bedeutung |
+| --- | --- | --- |
+| `check`, `checkFile` | `misplaced` | `{ key, expectedIn, foundIn }` je Key; setzt `inSync` auf false |
+| `diff` | `misplaced`, `strayCopies`, `orphanedIn` | die falsch abgelegten Keys; `{ key, keptIn, copiesIn }`, wobei `keptIn` die verwendete Datei ist und `copiesIn` die übrigen; `{ key, files }`, die Dateien jedes verwaisten Keys |
+| `translate` | `relocated` | Keys, die ohne Provider-Aufruf verschoben wurden |
+| `types` (`generateTypes`), Probelauf von `extract` | `sourcePaths` | jede gelesene Quelldatei in Konfigurationsreihenfolge |
+| `pseudo` | `paths`, `writtenPaths` | eine Datei je Pattern; die, deren Inhalt sich geändert hat |
+| `localeGitStatus` | `pattern` | das Pattern der eigenen Datei einer Locale |
+
+## Verlauf, Git und Pfad-Helfer [#history-git-and-path-helpers]
+
+[`keyHistory`](/de/docs/sdk/history#keyhistory) folgt der Datei, die den Key jetzt besitzt: der, deren Quelldatei ihn hält, sonst der ersten Ziel-Datei, die ihn hält, sonst jeder Datei in Konfigurationsreihenfolge; die erste mit Verlauf gewinnt. Commits aus der Zeit, bevor der Key zwischen Dateien wanderte, werden nicht aufgelistet. `localeHistory` listet Commits, die irgendeine Datei der Locale berühren, und `localeGitDiff` führt die Dateien der Locale zusammen, wobei `files` jede mit ihrem Status listet. Studio zeigt einen Button **Key changes** je Datei.
+
+In [`createLocalePathResolver`](/de/docs/sdk/exchange#createlocalepathresolver) liefert `pathsFor(locale)` einen absoluten Pfad je Pattern in Konfigurationsreihenfolge, `ownerOf(path)` das `{ locale, pattern }`, dem ein Pfad gehört, oder `undefined`, und `pathFor` wirft bei mehreren Patterns `LOCALE_LAYOUT_INVALID`. `localeWatchPaths` liefert in `paths` eine Datei je Pattern.
+
+## MCP [#mcp]
+
+<AvailableFrom version="0.5.0" pkg="@verbatra/mcp" />
+
+`project.snapshot` ergänzt `files.patterns`, wenn die Konfiguration mehrere auflistet, `status.check` meldet nur die falsch abgelegten Keys, `status.diff` zusätzlich die Streukopien und verwaisten Dateien. Eine Konfiguration, deren `files.pattern` eine Liste ist, wird mit [`PACKAGE_OUTDATED`](/de/docs/error-codes#package_outdated) abgelehnt, wenn das installierte `@verbatra/mcp` noch keine Listen kennt: Installiere die Version, die mit der CLI ausgeliefert wird.
+
+## Studio [#studio]
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+Das Tool `verbatra_status_check` meldet nur die falsch abgelegten Keys, `verbatra_status_diff` zusätzlich die Streukopien und verwaisten Dateien. Ein älteres `@verbatra/studio` lehnt eine Listen-Konfiguration ebenfalls mit `PACKAGE_OUTDATED` ab.

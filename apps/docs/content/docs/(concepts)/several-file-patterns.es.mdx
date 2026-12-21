@@ -1,0 +1,59 @@
+---
+title: Varios patrones de archivo
+seoTitle: "Varias entradas files.pattern en una config"
+description: "Qué archivo posee una clave, qué son las claves mal ubicadas, copias sueltas y huérfanas, cómo las mueve translate y escribe archivo por archivo."
+type: concept
+---
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` puede ser una lista en una configuración `i18next-json`: una entrada por archivo, de modo que una configuración y un archivo de bloqueo cubren varias carpetas o espacios de nombres. Esta página explica qué cambia con ello. La sintaxis está en [el archivo de configuración](/es/docs/config-file#locales-y-archivos); el paso desde varias configuraciones, en [Migrar a una sola configuración](/es/docs/migrate-to-one-config). Un solo patrón se comporta como antes y nunca lleva los campos de abajo.
+
+## Propiedad [#ownership]
+
+Una clave pertenece al patrón cuyo archivo de origen la contiene. La misma clave o familia de plurales en dos archivos de origen se rechaza con [`SOURCE_KEY_CONFLICT`](/es/docs/error-codes#source_key_conflict), y la comprobación `source-file` de [`doctor`](/es/docs/sdk/inspect#doctor) también falla. Al cargar la configuración se rechazan con [`CONFIG_INVALID`](/es/docs/error-codes#config_invalid) una lista vacía, dos entradas que nombran la misma ruta (incluso con otra capitalización o con un `./` al inicio) y una lista para un formato distinto de `i18next-json`. El resolvedor de rutas del SDK, llamado directamente, rechaza una lista vacía con [`LOCALE_LAYOUT_INVALID`](/es/docs/error-codes#locale_layout_invalid) y dos patrones que resuelven a la misma ruta absoluta con [`LOCALE_PATH_COLLISION`](/es/docs/error-codes#locale_path_collision).
+
+## Claves mal ubicadas, copias sueltas y huérfanas [#misplaced-keys-stray-copies-and-orphans]
+
+- **Clave mal ubicada (`misplaced`):** una clave traducida está en un archivo de destino distinto de aquel al que pertenece su clave de origen. No falta ni está desactualizada, pero cuenta como pendiente: el locale queda desincronizado, y `check` y `diff` terminan con `1`, hasta que [`translate`](/es/docs/cli/translate#several-file-patterns) la mueve.
+- **Copia suelta (`stray copy`):** el archivo propietario y otro archivo tienen la clave. Vale el valor del propietario y la otra copia es una huérfana de su propio archivo.
+- **Huérfana:** una clave que ningún archivo de origen contiene; se informa con cada archivo que la contiene.
+- **Entradas del archivo de bloqueo:** `verbatra doctor` avisa, en Locale state, de las entradas que ningún archivo contiene y nombra un archivo de locale que no pudo leer para comprobarlas. Una ejecución las elimina ([`LOCK_ENTRIES_DROPPED`](/es/docs/error-codes#lock_entries_dropped)).
+
+## Cómo escriben las ejecuciones [#how-runs-write]
+
+`translate` escribe cada archivo de origen en su propio archivo de destino, uno tras otro. Si falla un archivo posterior, los anteriores quedan escritos y el error nombra el archivo que falló. [`applyValueReplace`](/es/docs/sdk/edit) lista, en el campo `files` de un elemento de `localeFailures`, cada archivo que la ejecución iba a escribir para ese locale y si se escribió.
+
+Una clave mal ubicada se mueve al archivo que la posee sin llamar al proveedor y se cuenta como `relocated`; la copia antigua solo desaparece con `--prune`. Una clave movida cuyo texto de origen también cambió se traduce en su lugar.
+
+`pseudo` escribe un archivo por patrón. `watch` vigila cada archivo de origen, y un cambio en cualquiera inicia una ejecución sobre todos los patrones; el listener del `Watcher` del SDK recibe la ruta absoluta que cambió cuando se conoce. `extract` se niega a escribir, porque una clave nueva no tiene archivo propietario ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/es/docs/error-codes#extract_multi_pattern_unsupported)); un dry run se acepta y lee todos los archivos de origen. Para escribir, ejecuta `extract` una vez por ubicación con su propia configuración y `--cwd`.
+
+## Campos del resultado [#result-fields]
+
+Las rutas son relativas a la raíz del proyecto en la salida JSON, salvo en `pseudo`: allí `path`, `paths` y `writtenPaths` son absolutas.
+
+| Superficie | Campo | Significado |
+| --- | --- | --- |
+| `check`, `checkFile` | `misplaced` | `{ key, expectedIn, foundIn }` por clave; pone `inSync` en false |
+| `diff` | `misplaced`, `strayCopies`, `orphanedIn` | las claves mal ubicadas; `{ key, keptIn, copiesIn }`, donde `keptIn` es el archivo en uso y `copiesIn` los demás; `{ key, files }`, los archivos de cada clave huérfana |
+| `translate` | `relocated` | claves movidas sin llamar al proveedor |
+| `types` (`generateTypes`), dry run de `extract` | `sourcePaths` | cada archivo de origen leído, en el orden de la configuración |
+| `pseudo` | `paths`, `writtenPaths` | un archivo por patrón; los que cambiaron de contenido |
+| `localeGitStatus` | `pattern` | el patrón del archivo propio de un locale |
+
+## Historial, git y ayudas de rutas [#history-git-and-path-helpers]
+
+[`keyHistory`](/es/docs/sdk/history#keyhistory) sigue el archivo que ahora posee la clave: aquel cuyo archivo de origen la contiene, si no el primer archivo de destino que la contiene, si no cada archivo en el orden de la configuración; gana el primero con historial. Los commits anteriores al cambio de archivo de la clave no se listan. `localeHistory` lista los commits que tocan cualquier archivo del locale, y `localeGitDiff` fusiona los archivos del locale, con `files` listando cada uno con su estado. Studio muestra un botón **Key changes** por archivo.
+
+En [`createLocalePathResolver`](/es/docs/sdk/exchange#createlocalepathresolver), `pathsFor(locale)` devuelve una ruta absoluta por patrón en el orden de la configuración, `ownerOf(path)` devuelve el `{ locale, pattern }` al que pertenece una ruta o `undefined`, y `pathFor` lanza `LOCALE_LAYOUT_INVALID` con varios patrones. `localeWatchPaths` devuelve un archivo por patrón en `paths`.
+
+## MCP [#mcp]
+
+<AvailableFrom version="0.5.0" pkg="@verbatra/mcp" />
+
+`project.snapshot` añade `files.patterns` cuando la configuración lista varios, `status.check` informa solo de las claves mal ubicadas, y `status.diff` añade las copias sueltas y los archivos huérfanos. Una configuración cuyo `files.pattern` es una lista se rechaza con [`PACKAGE_OUTDATED`](/es/docs/error-codes#package_outdated) cuando el `@verbatra/mcp` instalado no conoce las listas: instala la versión que se distribuye con la CLI.
+
+## Studio [#studio]
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+La herramienta `verbatra_status_check` informa solo de las claves mal ubicadas, y `verbatra_status_diff` añade las copias sueltas y los archivos huérfanos. Un `@verbatra/studio` anterior también rechaza una configuración con lista con `PACKAGE_OUTDATED`.

@@ -61,17 +61,25 @@ files: {
 },
 ```
 
-### Una configuración por namespace
+### Varios namespaces [#several-namespaces]
 
-Para varios namespaces, escribe una configuración por cada uno y ejecútalas una tras otra:
+<AvailableFrom version="0.15.0" />
 
-```bash
-verbatra translate --config verbatra.common.config.ts
-verbatra translate --config verbatra.auth.config.ts
+Los namespaces que no comparten ninguna clave van en una sola configuración de `i18next-json`, con un patrón por archivo:
+
+```ts title="verbatra.config.ts"
+files: {
+  pattern: [
+    "public/locales/{locale}/common.json",
+    "public/locales/{locale}/auth.json",
+  ],
+},
 ```
 
-<Callout type="warn" title="Solo el namespace que se ejecutó en último lugar conserva la detección de cambios">
-Todas las configuraciones de un mismo directorio comparten `verbatra.lock.json` y `verbatra.provenance.json`, y cada ejecución reemplaza las entradas del locale con las claves de sus propios archivos. Una cadena editada de un namespace anterior se lee entonces como sincronizada y no se vuelve a traducir. verbatra ahora avisa: `translate`, `import` y `watch` lanzan [`LOCK_ENTRIES_DROPPED`](/es/docs/error-codes#lock_entries_dropped) con el número de entradas eliminadas, y `verbatra doctor` avisa antes de que lo haga una ejecución. Para que cada namespace conserve su estado, dale a cada configuración su propia raíz de proyecto y pásala con `--cwd` (los patrones pueden empezar por `../`; las vistas de git tratan esos archivos como ajenos al proyecto). Para volver a traducir una cadena perdida, borra la clave (o el archivo de destino) para que cuente como faltante.
+Un solo lock los cubre a todos, y una clave pertenece al archivo cuya fuente la contiene ([reglas](/es/docs/config-file#locales-y-archivos)). Una clave compartida falla con [`SOURCE_KEY_CONFLICT`](/es/docs/error-codes#source_key_conflict).
+
+<Callout type="warn" title="Los namespaces que se solapan conservan su propia raíz">
+Los namespaces que comparten claves, y todos los formatos salvo `i18next-json`, necesitan una configuración cada uno. Las configuraciones de un mismo directorio comparten `verbatra.lock.json` y `verbatra.provenance.json`, y cada ejecución reemplaza las entradas del locale por las claves de sus propios archivos, de modo que las ediciones de una configuración anterior figuran como sincronizadas. `translate`, `import` y `watch` emiten [`LOCK_ENTRIES_DROPPED`](/es/docs/error-codes#lock_entries_dropped), y `verbatra doctor` avisa antes. Da a cada una su propia raíz de proyecto y pásala con `--cwd` (los patrones pueden empezar por `../`; las vistas de git tratan esos archivos como externos). Borra una clave perdida (o su archivo de destino) para volver a traducirla.
 </Callout>
 
 ```bash

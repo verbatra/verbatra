@@ -61,17 +61,25 @@ files: {
 },
 ```
 
-### 名前空間ごとに 1 つの設定
+### 複数の名前空間 [#several-namespaces]
 
-複数の名前空間がある場合は、名前空間ごとに設定を 1 つ書き、順番に実行します。
+<AvailableFrom version="0.15.0" />
 
-```bash
-verbatra translate --config verbatra.common.config.ts
-verbatra translate --config verbatra.auth.config.ts
+キーを共有しない名前空間は、1 つの `i18next-json` 設定にまとめ、ファイルごとに 1 パターンを書きます。
+
+```ts title="verbatra.config.ts"
+files: {
+  pattern: [
+    "public/locales/{locale}/common.json",
+    "public/locales/{locale}/auth.json",
+  ],
+},
 ```
 
-<Callout type="warn" title="変更検出が保たれるのは最後に実行した名前空間だけ">
-同じディレクトリにあるすべての設定が `verbatra.lock.json` と `verbatra.provenance.json` を共有し、実行のたびにロケールのエントリがその設定のファイルのキーで置き換わります。そのため、先に実行した名前空間の編集済み文字列は同期している状態として扱われ、翻訳し直されません。verbatra はこれを警告するようになりました。`translate`、`import`、`watch` は削除したエントリ数とともに [`LOCK_ENTRIES_DROPPED`](/ja/docs/error-codes#lock_entries_dropped) を通知し、`verbatra doctor` は実行より先に警告します。すべての名前空間の状態を保つには、設定ごとに専用のプロジェクトルートを用意し、`--cwd` で渡します（パターンは `../` で始められます。git の表示ではそのようなファイルはプロジェクトの外として扱われます）。失われた文字列を翻訳し直すには、キー（またはターゲットファイル）を削除して、欠落として扱われるようにします。
+ロックは 1 つですべてをカバーし、キーはソースにそのキーがあるファイルに属します（[ルール](/ja/docs/config-file#ロケールとファイル)）。共有されたキーは [`SOURCE_KEY_CONFLICT`](/ja/docs/error-codes#source_key_conflict) で失敗します。
+
+<Callout type="warn" title="重なる名前空間は専用のルートを保つ">
+キーを共有する名前空間と、`i18next-json` 以外のすべてのフォーマットは、設定を 1 つずつ用意します。同じディレクトリにある設定は `verbatra.lock.json` と `verbatra.provenance.json` を共有し、実行のたびにロケールのエントリがその設定のファイルのキーで置き換わるため、先の設定での編集は同期済みとして扱われます。`translate`、`import`、`watch` は [`LOCK_ENTRIES_DROPPED`](/ja/docs/error-codes#lock_entries_dropped) を通知し、`verbatra doctor` は実行の前に警告します。設定ごとに専用のプロジェクトルートを用意して `--cwd` で渡してください（パターンは `../` で始められます。git の表示ではそのようなファイルは外側として扱われます）。失われたキー（またはターゲットファイル）を削除すると、翻訳し直せます。
 </Callout>
 
 ```bash

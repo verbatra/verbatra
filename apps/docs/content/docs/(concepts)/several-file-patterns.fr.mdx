@@ -1,0 +1,59 @@
+---
+title: Plusieurs motifs de fichier
+seoTitle: "Plusieurs entrées files.pattern par config"
+description: "Quel fichier possède une clé, ce que sont les clés mal placées, copies égarées et orphelines, comment translate les déplace et écrit fichier par fichier."
+type: concept
+---
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` peut être une liste dans une configuration `i18next-json` : une entrée par fichier, de sorte qu'une configuration et un fichier de verrou couvrent plusieurs dossiers ou espaces de noms. Cette page décrit ce que cela change. La syntaxe est dans [le fichier de configuration](/fr/docs/config-file#locales-et-fichiers) ; le passage depuis plusieurs configurations est dans [Migrer vers une seule configuration](/fr/docs/migrate-to-one-config). Un seul motif se comporte comme avant et ne porte jamais les champs ci-dessous.
+
+## Propriété [#ownership]
+
+Une clé appartient au motif dont le fichier source la contient. La même clé ou la même famille de pluriels dans deux fichiers source est refusée avec [`SOURCE_KEY_CONFLICT`](/fr/docs/error-codes#source_key_conflict), et la vérification `source-file` de [`doctor`](/fr/docs/sdk/inspect#doctor) échoue aussi. Le chargement de la configuration refuse avec [`CONFIG_INVALID`](/fr/docs/error-codes#config_invalid) une liste vide, deux entrées qui nomment le même chemin (même avec une autre casse ou un `./` en tête) et une liste pour un format autre que `i18next-json`. Le résolveur de chemins du SDK, appelé directement, refuse une liste vide avec [`LOCALE_LAYOUT_INVALID`](/fr/docs/error-codes#locale_layout_invalid) et deux motifs qui résolvent vers le même chemin absolu avec [`LOCALE_PATH_COLLISION`](/fr/docs/error-codes#locale_path_collision).
+
+## Clés mal placées, copies égarées et orphelines [#misplaced-keys-stray-copies-and-orphans]
+
+- **Clé mal placée (`misplaced`) :** une clé traduite se trouve dans un autre fichier cible que celui auquel appartient sa clé source. Elle n'est ni manquante ni périmée, mais elle compte comme en attente : la locale n'est pas synchronisée, et `check` et `diff` se terminent par `1`, jusqu'à ce que [`translate`](/fr/docs/cli/translate#several-file-patterns) la déplace.
+- **Copie égarée (`stray copy`) :** le fichier propriétaire et un autre fichier contiennent la clé. La valeur du propriétaire l'emporte et l'autre copie est une orpheline de son propre fichier.
+- **Orpheline :** une clé qu'aucun fichier source ne contient ; elle est signalée avec chaque fichier qui la contient.
+- **Entrées du fichier de verrou :** `verbatra doctor` avertit, sous Locale state, des entrées qu'aucun fichier ne contient et nomme un fichier de locale qu'il n'a pas pu lire pour les vérifier. Une exécution les supprime ([`LOCK_ENTRIES_DROPPED`](/fr/docs/error-codes#lock_entries_dropped)).
+
+## Comment les exécutions écrivent [#how-runs-write]
+
+`translate` écrit chaque fichier source dans son propre fichier cible, l'un après l'autre. Si un fichier ultérieur échoue, les précédents restent écrits et l'erreur nomme le fichier fautif. [`applyValueReplace`](/fr/docs/sdk/edit) liste, dans le champ `files` d'un élément de `localeFailures`, chaque fichier que l'exécution allait écrire pour cette locale et s'il a été écrit.
+
+Une clé mal placée est déplacée dans le fichier qui la possède sans appel au fournisseur et comptée comme `relocated` ; l'ancienne copie ne disparaît qu'avec `--prune`. Une clé déplacée dont le texte source a aussi changé est traduite à la place.
+
+`pseudo` écrit un fichier par motif. `watch` surveille chaque fichier source, et un changement dans l'un d'eux lance une exécution sur tous les motifs ; l'écouteur du `Watcher` du SDK reçoit le chemin absolu modifié quand il est connu. `extract` refuse d'écrire, car une nouvelle clé n'a pas de fichier propriétaire ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/fr/docs/error-codes#extract_multi_pattern_unsupported)) ; une exécution à blanc est acceptée et lit chaque fichier source. Pour écrire, lance `extract` une fois par emplacement avec sa propre configuration et `--cwd`.
+
+## Champs du résultat [#result-fields]
+
+Les chemins sont relatifs à la racine du projet dans la sortie JSON, sauf pour `pseudo` : ses `path`, `paths` et `writtenPaths` sont absolus.
+
+| Surface | Champ | Signification |
+| --- | --- | --- |
+| `check`, `checkFile` | `misplaced` | `{ key, expectedIn, foundIn }` par clé ; met `inSync` à false |
+| `diff` | `misplaced`, `strayCopies`, `orphanedIn` | les clés mal placées ; `{ key, keptIn, copiesIn }`, où `keptIn` est le fichier utilisé et `copiesIn` les autres ; `{ key, files }`, les fichiers de chaque clé orpheline |
+| `translate` | `relocated` | clés déplacées sans appel au fournisseur |
+| `types` (`generateTypes`), exécution à blanc de `extract` | `sourcePaths` | chaque fichier source lu, dans l'ordre de la configuration |
+| `pseudo` | `paths`, `writtenPaths` | un fichier par motif ; ceux dont le contenu a changé |
+| `localeGitStatus` | `pattern` | le motif du fichier propre à une locale |
+
+## Historique, git et aides de chemin [#history-git-and-path-helpers]
+
+[`keyHistory`](/fr/docs/sdk/history#keyhistory) suit le fichier qui possède la clé maintenant : celui dont le fichier source la contient, sinon le premier fichier cible qui la contient, sinon chaque fichier dans l'ordre de la configuration ; le premier avec un historique l'emporte. Les commits antérieurs au déplacement de la clé entre fichiers ne sont pas listés. `localeHistory` liste les commits qui touchent un fichier quelconque de la locale, et `localeGitDiff` fusionne les fichiers de la locale, `files` listant chacun avec son état. Studio affiche un bouton **Key changes** par fichier.
+
+Dans [`createLocalePathResolver`](/fr/docs/sdk/exchange#createlocalepathresolver), `pathsFor(locale)` renvoie un chemin absolu par motif dans l'ordre de la configuration, `ownerOf(path)` renvoie le `{ locale, pattern }` auquel appartient un chemin ou `undefined`, et `pathFor` lève `LOCALE_LAYOUT_INVALID` avec plusieurs motifs. `localeWatchPaths` renvoie un fichier par motif dans `paths`.
+
+## MCP [#mcp]
+
+<AvailableFrom version="0.5.0" pkg="@verbatra/mcp" />
+
+`project.snapshot` ajoute `files.patterns` quand la configuration en liste plusieurs, `status.check` ne signale que les clés mal placées, et `status.diff` ajoute les copies égarées et les fichiers orphelins. Une configuration dont `files.pattern` est une liste est refusée avec [`PACKAGE_OUTDATED`](/fr/docs/error-codes#package_outdated) quand le `@verbatra/mcp` installé ne connaît pas encore les listes : installe la version livrée avec la CLI.
+
+## Studio [#studio]
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+L'outil `verbatra_status_check` ne signale que les clés mal placées, et `verbatra_status_diff` ajoute les copies égarées et les fichiers orphelins. Un `@verbatra/studio` plus ancien refuse aussi une configuration à liste avec `PACKAGE_OUTDATED`.

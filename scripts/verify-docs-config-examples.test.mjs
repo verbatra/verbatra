@@ -33,8 +33,8 @@ const BASE_CONFIG = {
 };
 
 const EXCERPTS = {
-  "(configure)/config-file": { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} },
-  "(configure)/formats": { 0: {} },
+  "(configure)/config-file": { 2: {}, 3: {}, 4: {}, 5: {}, 6: {} },
+  "(configure)/formats": { 0: {}, 1: {} },
   "(configure)/network-policy": { 0: {}, 1: {}, 2: {} },
   "(configure)/providers": {
     0: {},

@@ -1,0 +1,66 @@
+---
+title: Zu einer Konfiguration migrieren
+seoTitle: "Mehrere Konfigurationen zu einer migrieren"
+description: "Ersetze eine Konfiguration pro Ordner durch eine files.pattern-Liste: schreib sie, erfass die Lock-Baseline einmal und führ ein check statt vieler aus."
+type: how-to
+---
+<AvailableFrom version="0.15.0" />
+
+Nutze das, wenn du pro Ordner oder Namespace eine verbatra-Konfiguration betreibst (je ein `--cwd` oder `--config`) und die Quelldateien dieser Konfigurationen nie einen Key teilen. Eine [Listen-Konfiguration](/de/docs/config-file#locales-und-dateien) ersetzt sie durch ein Lock und ein `check`. Sie funktioniert nur für `i18next-json`. Dateien, die Keys teilen, bleiben in getrennten Konfigurationen ([Mehrere Namespaces](/de/docs/formats#several-namespaces)).
+
+## Die Listen-Konfiguration schreiben
+
+Mach aus dem `files.pattern` jeder alten Konfiguration einen Eintrag, relativ zur neuen Projektwurzel:
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/infrastructure/templates/translations/{locale}/mail.json",
+      "src/credentials/infrastructure/templates/translations/{locale}/mail.json",
+      "src/billing/infrastructure/templates/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
+Führ `verbatra check` aus. Ein Key, den zwei Quelldateien teilen, wird mit [`SOURCE_KEY_CONFLICT`](/de/docs/error-codes#source_key_conflict) abgelehnt und nennt beide Dateien; verschieb ihn oder lass diese Dateien in getrennten Konfigurationen.
+
+## Die Baseline einmal erfassen
+
+Die alten Konfigurationen haben `verbatra.lock.json` bei jedem Lauf geschrieben. In einem Verzeichnis enthält das Lock nur die Keys der zuletzt gelaufenen Konfiguration, und jede Wurzel eines `--cwd`-Aufbaus hat ein Lock, das die Listen-Konfiguration nie liest. Für die meisten Keys fehlt ihr also die Baseline, und eine Änderung, die du vor der Migration unter einer früheren Konfiguration gemacht hast, lässt sich nicht erkennen.
+
+Erfass jeden Quell-Hash einmal, ohne Provider-Aufruf für einen vorhandenen Wert:
+
+- **Jeder Ziel-Key hat einen Wert:** Führ `verbatra translate` aus. Es behält die Werte und erfasst die Baseline, mit jedem Provider einschließlich `none`.
+- **Einige Werte fehlen, mit einem Maschinen-Provider:** Führ `verbatra translate` aus. Es füllt sie und erfasst den Rest.
+- **Einige Werte fehlen, unter `provider: none`:** Gib sie ab und importier sie dann:
+
+```bash
+verbatra export --include-unchanged --format csv --out handoff
+verbatra import handoff --format csv
+```
+
+Füll die Spalte `Translation` der Zeilen mit dem Status `new` und lass die `unchanged`-Zeilen leer: Erst `--include-unchanged` sorgt dafür, dass der Import ihre Baseline erfasst. [Übergabe an eine Übersetzerin oder einen Übersetzer](/de/docs/manual-translation) behandelt die Arbeitsmappe und die Prüfungen.
+
+Ab jetzt gilt eine geänderte Quelle in der Datei, in der sie steht, als veraltet. Die alten Konfigurationen und die Lock-Dateien der alten Wurzeln werden nicht mehr gelesen; lösch sie, sobald `verbatra check` zustimmt.
+
+## Die Befehle pro Konfiguration ersetzen
+
+Ein Skript, das `check` einmal pro Konfiguration ausgeführt hat, wird zu einem Befehl:
+
+```bash
+verbatra check --qa --cwd src/alerting/infrastructure/templates
+verbatra check --qa --cwd src/credentials/infrastructure/templates
+verbatra check --qa --cwd src/billing/infrastructure/templates
+```
+
+```bash
+verbatra check --qa
+```
+
+Es endet mit `1` bei einem fehlenden, veralteten oder verschobenen (`misplaced`) Key in einer beliebigen Datei, ein [CI-Schritt](/de/docs/ci-and-exit-codes) schützt also alle. Ein Key, der in eine andere Quelldatei gewandert ist, gilt als `misplaced`, bis `translate` seinen Wert verschiebt; ohne `--prune` wird nichts entfernt.

@@ -41,13 +41,11 @@ export default defineConfig({
 });
 ```
 
-Siehe [Locales und Dateien](#locales-und-dateien), [provider](#provider), [glossary](#glossary), [network](#network), [sensible Inhalte](/de/docs/data-handling#schutz-für-sensible-inhalte), [Budget](#maxtokens-und-budgetbehavior), [rates](#rates) und [extract](#extract).
-
 `defineConfig` typisiert sein Argument nur: `options.model` vervollständigt die Modell-IDs des Providers, zur Laufzeit gilt aber jeder nicht-leere String.
 
 ## Jeder Key
 
-Unbekannte Keys werden auf jeder Ebene außer `$schema` und Maps, deren Keys du selbst benennst, etwa `maxLength`, `rates.table`, `localeMap` und ein Inline-`glossary`, abgelehnt, also kann kein API-Key in der Konfiguration leben.
+Unbekannte Keys werden auf jeder Ebene außer `$schema` und Maps, deren Keys du selbst benennst, etwa `maxLength`, `rates.table`, `localeMap` und ein Inline-`glossary`, abgelehnt.
 
 | Key | Typ | Standard | Seit | Wirkung |
 | --- | --- | --- | --- | --- |
@@ -55,7 +53,7 @@ Unbekannte Keys werden auf jeder Ebene außer `$schema` und Maps, deren Keys du 
 | `sourceLocale` | Locale-Code | erforderlich | 0.1.0 | Die Locale, in der deine Quellstrings geschrieben sind. |
 | `targetLocales` | Array von Locale-Codes | erforderlich | 0.1.0 | Mindestens eine; nie `sourceLocale`, nie zwei, die sich nur in der Groß- und Kleinschreibung unterscheiden. |
 | `format` | Format-ID | erforderlich | 0.1.0 | Das [Format](/de/docs/formats) deiner Locale-Dateien, oder eine `custom:`-Id für einen [Adapter von außerhalb](/de/docs/custom-format-adapters). |
-| `files.pattern` | String | erforderlich | 0.1.0 | Der Pfad zu jeder Locale-Datei, mit einem `{locale}`-Token. |
+| `files.pattern` | String oder String-Array | erforderlich | 0.1.0 | Der Pfad zu jeder Locale-Datei, mit einem `{locale}`-Token; eine Liste für mehrere Dateien <AvailableFrom version="0.15.0" />. |
 | `files.localeStyle` | `"literal"`, `"posix"`, `"android"` | `"literal"` | 0.7.0 | Wie `{locale}` im Pfad geschrieben wird. |
 | `provider.id` | Provider-ID | erforderlich | 0.1.0 | Der Übersetzungs-Provider, oder `none` für keine maschinelle Übersetzung. |
 | `provider.options` | Objekt | erforderlich, außer bei `none` | 0.1.0 | Die [eigenen Optionen](/de/docs/providers) des Providers. |
@@ -88,7 +86,26 @@ Unbekannte Keys werden auf jeder Ebene außer `$schema` und Maps, deren Keys du 
 
 ### Locales und Dateien
 
-- **`files.pattern`** muss `{locale}` enthalten, sein einziges Token, und wird gegen die Projektwurzel aufgelöst: `locales/{locale}.json` wird zu `locales/de.json`. Es ist ein wörtlicher Pfad, nie ein Glob, eine Konfiguration adressiert also eine Datei pro Locale ([Namespace-Layouts](/de/docs/formats#namespace-layouts)); `apple-xcstrings` löst jede Locale zum selben Katalog auf ([Xcode String Catalogs](/de/docs/formats#xcode-string-catalogs-xcstrings)).
+- **`files.pattern`** muss `{locale}` enthalten, sein einziges Token, und wird gegen die Projektwurzel aufgelöst: `locales/{locale}.json` wird zu `locales/de.json`. Es ist ein wörtlicher Pfad, nie ein Glob ([Namespace-Layouts](/de/docs/formats#namespace-layouts)); `apple-xcstrings` löst jede Locale zum selben Katalog auf ([Xcode String Catalogs](/de/docs/formats#xcode-string-catalogs-xcstrings)).
+- **Eine Liste von Mustern** nennt pro Eintrag eine Datei, nur für `i18next-json`; jedes andere Format bekommt `CONFIG_INVALID`. Jeder Key gehört zu dem Muster, dessen Quelldatei ihn enthält:
+  - Derselbe Key oder dieselbe Plural-Familie in zwei Quelldateien wird mit [`SOURCE_KEY_CONFLICT`](/de/docs/error-codes#source_key_conflict) abgelehnt, ebenso eine leere Liste und Einträge, die denselben Pfad nennen, auch bei anderer Groß- und Kleinschreibung.
+  - Eine Übersetzung in einer Datei, der ihr Key nicht gehört, gilt als `misplaced`, und `translate` verschiebt sie. Ein Key, den keine Quelle enthält, ist verwaist und wird mit seiner Datei gemeldet. [`extract`](/de/docs/cli/extract) schreibt mit einer Liste nicht ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/de/docs/error-codes#extract_multi_pattern_unsupported)). Umstieg: [Zu einer Konfiguration migrieren](/de/docs/migrate-to-one-config).
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/translations/{locale}/mail.json",
+      "src/billing/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
 - **`files.localeStyle`** entscheidet, wozu das Token expandiert:
   - `literal` schreibt das Tag wie konfiguriert, wie es die meisten Layouts brauchen.
   - `posix` ersetzt `-` durch `_` für gettext und Javas `messages_{locale}.properties` (aus `pt-BR` wird `pt_BR`); eine Variante wie `de-1996` hat keine posix-Schreibweise. `gettext-po` schreibt Schriften auf die gettext-Art (nächster Abschnitt).
@@ -214,10 +231,9 @@ maxLength: {
 }
 ```
 
-- **Hier oder in `verbatra.limits.json`.** <AvailableFrom version="0.13.0" /> Keys werden wörtlich verglichen, nie als Globs; ein Key, der an keinem der beiden Orte gesetzt ist, wird nie gemessen. `setKeyLengthLimit` nimmt nur Keys der Quelle, also kann Studio für eine erzeugte Pluralform kein Limit setzen; ein von Hand geschriebener Eintrag für ihren eigenen Key gilt. Die eingecheckte Datei neben der Lock-Datei nimmt `{ "version": 1, "maxLength": { ... } }`, die Konfiguration gewinnt pro Key, und [`setKeyLengthLimit`](/de/docs/sdk/config#setkeylengthlimit) schreibt sie.
-- **Graphemcluster.** Die Länge zählt wahrgenommene Zeichen, Leerraum eingeschlossen: Ein Emoji, ein Buchstabe mit Akzent oder ein CJK-Zeichen zählt als eines. Die Grenze ist inklusiv.
+- **Hier oder in `verbatra.limits.json`.** <AvailableFrom version="0.13.0" /> Keys werden wörtlich verglichen, nie als Globs. `setKeyLengthLimit` nimmt nur Keys der Quelle, eine erzeugte Pluralform braucht also einen handgeschriebenen Eintrag. Die eingecheckte Datei neben der Lock-Datei nimmt `{ "version": 1, "maxLength": { ... } }`, die Konfiguration gewinnt pro Key, und [`setKeyLengthLimit`](/de/docs/sdk/config#setkeylengthlimit) schreibt sie.
 - **Wann.** Jeder Wert, den `translate` für den Key erzeugt, Cache-Wiederverwendungen eingeschlossen; ein aktueller Key nur, wenn `check --qa`, `check --file` oder [`export --include-unchanged`](/de/docs/cli/export) ihn liest.
-- **Beratend.** Eine Überschreitung wird trotzdem geschrieben und gelockt und als [`MAX_LENGTH_EXCEEDED`](/de/docs/error-codes#max_length_exceeded) zum Review markiert.
+- **Beratend.** Eine Überschreitung wird trotzdem geschrieben und gelockt und als [`MAX_LENGTH_EXCEEDED`](/de/docs/error-codes#max_length_exceeded) markiert.
 
 ### maxTokens und budgetBehavior
 
@@ -275,8 +291,6 @@ extract: {
 
 - **`framework`** muss eines mit Extractor nennen ([Aufrufformen](/de/docs/cli/extract#was-er-findet)); jedes andere wird abgelehnt.
 - **`roots`** werden gegen die Projektwurzel aufgelöst; **`exclude`** ergänzt Verzeichnisnamen (keine Pfade), die überall unterhalb eines Roots passen, zur [immer übersprungenen Menge](/de/docs/cli/extract#grenzen-des-scans).
-- **`literals.ignore`** trifft den ganzen Text eines Literals, Leerraum zusammengefasst und Referenzen aufgelöst ([Nicht übersetzte Literale](/de/docs/cli/doctor#nicht-übersetzte-literale)).
-- **`unused.ignore`** gleicht den dekodierten Key ab ([`diff --unused`](/de/docs/cli/diff#ungenutzte-quell-keys)).
 
 ## Suchreihenfolge
 
@@ -354,7 +368,7 @@ provider:
 
 ### Was das Dokument nicht prüfen kann
 
-Nur das Laden der Konfiguration prüft diese Regeln: die Regeln für `targetLocales` und [Locale-Codes](#locale-codes), die Keys von [`localeMap`](/de/docs/providers#an-den-provider-gesendete-locale-codes) und der `tone`-Map und die Regeln für `baseUrl` und [`apiKeyEnvVar`](/de/docs/providers#openai-compatible) von `openai-compatible`, gültige Adressen und Bereiche in [`network.allowedHosts`](/de/docs/network-policy), `sensitiveData.patterns` innerhalb der [Sicherheitsregeln für Muster](/de/docs/data-handling#schutz-für-sensible-inhalte) und die Begriffsregeln eines Inline-Glossars der [Version 2](#glossar-pro-locale-version-2).
+Nur das Laden der Konfiguration prüft diese Regeln: die Regeln für `targetLocales` und [Locale-Codes](#locale-codes), die Keys von [`localeMap`](/de/docs/providers#an-den-provider-gesendete-locale-codes) und der `tone`-Map und die Regeln für `baseUrl` und [`apiKeyEnvVar`](/de/docs/providers#openai-compatible) von `openai-compatible`, gültige Adressen und Bereiche in [`network.allowedHosts`](/de/docs/network-policy), `sensitiveData.patterns` innerhalb der [Sicherheitsregeln für Muster](/de/docs/data-handling#schutz-für-sensible-inhalte) und die Begriffsregeln eines Inline-Glossars der [Version 2](#glossar-pro-locale-version-2). Auch die Listenregeln von `files.pattern` prüft nur das Laden.
 
 ## Das Arbeitsverzeichnis und .env
 
@@ -364,5 +378,3 @@ Das Arbeitsverzeichnis (wo du verbatra ausführst, oder `--cwd`) startet die Kon
 
 - [`CONFIG_NOT_FOUND`](/de/docs/error-codes#config_not_found): an keinem der durchsuchten Orte eine Konfiguration, oder der `--config`-Pfad existiert nicht.
 - [`CONFIG_INVALID`](/de/docs/error-codes#config_invalid): Eine Konfiguration wurde gefunden, ist aber nicht verwendbar. Die Meldung listet jedes Problem mit seinem Key-Pfad; ein unbekannter Key bekommt den Hinweis, dass API-Keys aus der Umgebung kommen. Ein Parse-Fehler nennt die Datei (bei YAML mit Zeile und Spalte), zitiert aber nie ihren Inhalt, und jede Meldung läuft durch die API-Key-Schwärzung.
-
-Die CLI endet in beiden Fällen mit Exit `2`.
