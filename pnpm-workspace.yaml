@@ -93,6 +93,12 @@ overrides:
   # GHSA-mrhx-c7xc-m3w5 (high): zod vulnerable <4.6.6. Lifts the 4.6.5 copy @modelcontextprotocol/server
   # pulls through fumadocs-core (apps/docs, private). The <5 ceiling keeps it on the v4 line.
   zod@<4.6.6: ">=4.6.7 <5"
+  # GHSA-2756-j7rr-9464 (high): unzipper Zip Slip arbitrary file write through a sibling-prefix path
+  # validation bypass. Vulnerable <=0.12.4; lifts the 0.10.14 copy exceljs pulls on the published
+  # sdk/exchange path. exceljs declares unzipper ^0.10.11 and uses only unzip.Parse in its streaming
+  # WorkbookReader (lib/stream/xlsx/workbook-reader.js), an API unchanged in 0.12, and the 0.12 line
+  # drops fstream, rimraf and the glob@7 copy behind them. The <0.13 ceiling keeps it on the 0.12 line.
+  unzipper@<0.12.5: ">=0.12.5 <0.13"
   # GHSA-j3f2-48v5-ccww: protobufjs DoS via an infinite loop parsing a crafted descriptor.
   # Vulnerable >=7.5.0 <=7.6.4. GHSA-85hq-9rm8-3w8q (malformed input decoded across field and message
   # boundaries) and GHSA-vr58-973w-rrxh (unbounded recursion in Any.fromObject) extend the vulnerable
