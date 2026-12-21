@@ -17,6 +17,14 @@ import { projectCwd } from "../../config/project-root.js";
 import type { VerbatraConfig } from "../../config/schema.js";
 import { errorMessage, InputFileError, SdkError } from "../../errors.js";
 import { defaultFs, type SdkFs } from "../../fs.js";
+import {
+  type LayoutContext,
+  readSourceLayout,
+  readTargetLayout,
+  type SourceLayout,
+  type SourcePatternRead,
+  type TargetLayout,
+} from "../../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../../locale-path/resolver.js";
 import { carrySourcelessLockEntry } from "../../lock/carry-forward.js";
 import {
@@ -43,6 +51,7 @@ import {
 import {
   type PendingProvenance,
   type ProvenancePatch,
+  type ProvenanceWriteOutcome,
   settleProvenance,
 } from "../../lock/provenance-file.js";
 import {
@@ -64,9 +73,9 @@ import {
   partition,
   withProjectRelativeMessages,
 } from "../locale-failure.js";
-import { readTargetResource } from "../read-target.js";
+import { entriesRetained, foreignKeysOf, unionOf } from "../locale-files.js";
+import { readTargetFile, readTargetResource } from "../read-target.js";
 import { assertReviewer } from "../review-decision.js";
-import { readSourceResource } from "../source.js";
 import { inSourceOrder } from "../source-order.js";
 import type { LocaleSummary, RunSummary } from "../summary.js";
 import { writeTargetResource } from "../write-target.js";
@@ -317,9 +326,13 @@ function computeSheetLockEntries(
   merged: ReadonlyMap<string, TranslationEntry>,
   baseline: ReadonlyMap<string, string>,
   accepted: ImportLocaleResult["accepted"],
+  owns: (key: string) => boolean = () => true,
 ): Record<string, string> {
   const entries = new Map<string, string>();
   for (const key of merged.keys()) {
+    if (!owns(key)) {
+      continue;
+    }
     const sourceEntry = source.entries.get(key);
     if (sourceEntry === undefined) {
       carrySourcelessLockEntry(entries, baseline, key);
@@ -341,6 +354,8 @@ interface SheetContext {
   readonly resolver: LocalePathResolver;
   readonly adapter: FormatAdapter;
   readonly fs: SdkFs;
+  readonly layoutContext: LayoutContext;
+  readonly sourceLayout: SourceLayout;
   readonly source: LocaleResource;
   readonly sourceInvalidIcuKeys: readonly string[];
   readonly dryRun: boolean;
@@ -407,17 +422,23 @@ function lineOf(reported: { readonly line?: number }): { readonly line?: number 
   return reported.line === undefined ? {} : { line: reported.line };
 }
 
-async function runSheet(
-  ctx: SheetContext,
-  sheet: WorkbookSheet,
-  lock: LockFile,
-): Promise<{
-  summary: LocaleSummary;
-  lockEntries: Record<string, string>;
-  provenance: ProvenancePatch;
-  cacheAdditions: Record<string, CacheAddition>;
-  foreignLockKeys: readonly string[];
-}> {
+interface SheetOutput {
+  readonly summary: LocaleSummary;
+  readonly lockEntries: Record<string, string>;
+  readonly provenance: ProvenancePatch;
+  readonly cacheAdditions: Record<string, CacheAddition>;
+  readonly foreignLockKeys: readonly string[];
+  readonly committed?: true;
+}
+
+interface FileCommitInput {
+  readonly entries: Record<string, string>;
+  readonly provenance: ProvenancePatch;
+}
+
+type FileCommitter = (input: FileCommitInput) => Promise<ReadonlyMap<string, string>>;
+
+function assertConfiguredSheet(ctx: SheetContext, sheet: WorkbookSheet): void {
   if (!ctx.config.targetLocales.includes(sheet.locale)) {
     throw new SdkError(
       "CONFIG_INVALID",
@@ -428,16 +449,16 @@ async function runSheet(
             "It may be a renamed, added, or reordered tab; leave every language tab named exactly as exported.",
     );
   }
-  const target = await readTargetResource({
-    resolver: ctx.resolver,
-    format: ctx.config.format,
-    locale: sheet.locale,
-    adapter: ctx.adapter,
-    fs: ctx.fs,
-  });
-  const baseline = baselineFor(lock, sheet.locale);
+}
+
+function importSheetRows(
+  ctx: SheetContext,
+  sheet: WorkbookSheet,
+  target: LocaleResource,
+  baseline: ReadonlyMap<string, string>,
+): ImportLocaleResult {
   const states = ctx.states?.get(sheet.locale);
-  const imported = importLocale({
+  return importLocale({
     sheet,
     source: ctx.source,
     target,
@@ -452,18 +473,47 @@ async function runSheet(
       .map((duplicate) => ({ key: duplicate.key, row: duplicate.row, ...lineOf(duplicate) })),
     ...(states !== undefined ? { states } : {}),
   });
+}
+
+function dryRunOutput(
+  ctx: SheetContext,
+  imported: ImportLocaleResult,
+  merged: ReadonlyMap<string, TranslationEntry>,
+): SheetOutput {
+  const approved = recordableApprovals(imported.approved, merged, ctx.source);
+  return {
+    summary: withApprovalNotice(imported.summary, approved, true),
+    lockEntries: {},
+    provenance: { records: new Map() },
+    cacheAdditions: {},
+    foreignLockKeys: [],
+  };
+}
+
+async function runSheet(
+  ctx: SheetContext,
+  sheet: WorkbookSheet,
+  lock: LockFile,
+  commit?: FileCommitter,
+): Promise<SheetOutput> {
+  assertConfiguredSheet(ctx, sheet);
+  if (ctx.sourceLayout.patterns.length > 1) {
+    return runSheetPatterns(ctx, sheet, lock, commit);
+  }
+  const target = await readTargetResource({
+    resolver: ctx.resolver,
+    format: ctx.config.format,
+    locale: sheet.locale,
+    adapter: ctx.adapter,
+    fs: ctx.fs,
+  });
+  const baseline = baselineFor(lock, sheet.locale);
+  const imported = importSheetRows(ctx, sheet, target, baseline);
   const { accepted } = imported;
   const merged = mergeAccepted(ctx.source, target, accepted);
 
   if (ctx.dryRun) {
-    const approved = recordableApprovals(imported.approved, merged, ctx.source);
-    return {
-      summary: withApprovalNotice(imported.summary, approved, true),
-      lockEntries: {},
-      provenance: { records: new Map() },
-      cacheAdditions: {},
-      foreignLockKeys: [],
-    };
+    return dryRunOutput(ctx, imported, merged);
   }
 
   let written: LocaleResource = { ...target, entries: merged };
@@ -507,6 +557,163 @@ async function runSheet(
   };
 }
 
+interface PatternCommit {
+  readonly ctx: SheetContext;
+  readonly sheet: WorkbookSheet;
+  readonly imported: ImportLocaleResult;
+  readonly layout: TargetLayout;
+  readonly held: Map<number, ReadonlySet<string>>;
+  readonly commit: FileCommitter | undefined;
+}
+
+function ownedBy(ctx: SheetContext, index: number): (key: string) => boolean {
+  return (key) => {
+    const owner = ctx.sourceLayout.ownerOfKey(key);
+    return owner === undefined || owner === index;
+  };
+}
+
+function acceptedBy(
+  ctx: SheetContext,
+  accepted: ImportLocaleResult["accepted"],
+  index: number,
+): ImportLocaleResult["accepted"] {
+  return new Map([...accepted].filter(([key]) => ctx.sourceLayout.ownerOfKey(key) === index));
+}
+
+async function commitPattern(
+  run: PatternCommit,
+  pattern: SourcePatternRead,
+  baseline: ReadonlyMap<string, string>,
+): Promise<{
+  readonly baseline: ReadonlyMap<string, string>;
+  readonly approved: ReadonlySet<string>;
+}> {
+  const { ctx, sheet, imported, layout, held } = run;
+  const file = layout.patterns[pattern.index];
+  /* v8 ignore next 3 -- the layout holds one file per configured pattern. */
+  if (file === undefined) {
+    return { baseline, approved: new Set() };
+  }
+  const accepted = acceptedBy(ctx, imported.accepted, pattern.index);
+  const merged = mergeAccepted(ctx.source, file.resource, accepted);
+  let written: LocaleResource = { ...file.resource, entries: merged };
+  if (accepted.size > 0) {
+    await writeTargetResource(
+      ctx.adapter,
+      {
+        locale: sheet.locale,
+        namespace: file.resource.namespace,
+        format: ctx.config.format,
+        entries: merged,
+      },
+      file.path,
+      ctx.cwd,
+      { sourcePath: pattern.path },
+    );
+    written = (
+      await readTargetFile({
+        path: file.path,
+        label: file.label,
+        format: ctx.config.format,
+        locale: sheet.locale,
+        adapter: ctx.adapter,
+        fs: ctx.fs,
+      })
+    ).resource;
+  }
+  held.set(pattern.index, new Set(written.entries.keys()));
+  const approvedHere = new Set(
+    [...imported.approved].filter((key) => ctx.sourceLayout.ownerOfKey(key) === pattern.index),
+  );
+  const approved = recordableApprovals(approvedHere, written.entries, ctx.source);
+  const retain = unionOf(held);
+  const patch = importProvenance(written, merged, accepted);
+  const provenance = await withHandoffApprovals(
+    { ...patch, retain },
+    {
+      cwd: ctx.cwd,
+      fs: ctx.fs,
+      locale: sheet.locale,
+      approved,
+      written,
+      source: ctx.source,
+      reviewer: ctx.reviewer,
+    },
+  );
+  const owned = computeSheetLockEntries(
+    ctx.source,
+    merged,
+    baseline,
+    accepted,
+    ownedBy(ctx, pattern.index),
+  );
+  const next = await run.commit?.({
+    entries: entriesRetained(baseline, retain, owned),
+    provenance,
+  });
+  return { baseline: next ?? baseline, approved };
+}
+
+function groupedByPattern(ctx: SheetContext, imported: ImportLocaleResult): ImportLocaleResult {
+  const rank = (key: string): number =>
+    ctx.sourceLayout.ownerOfKey(key) ?? ctx.sourceLayout.patterns.length;
+  const grouped = (keys: readonly string[]): string[] =>
+    keys
+      .map((key) => ({ key, rank: rank(key) }))
+      .sort((left, right) => left.rank - right.rank)
+      .map(({ key }) => key);
+  const { summary } = imported;
+  return {
+    ...imported,
+    summary: {
+      ...summary,
+      translated: grouped(summary.translated),
+      invalidIcuSource: grouped(summary.invalidIcuSource),
+    },
+  };
+}
+
+async function runSheetPatterns(
+  ctx: SheetContext,
+  sheet: WorkbookSheet,
+  lock: LockFile,
+  commit: FileCommitter | undefined,
+): Promise<SheetOutput> {
+  const layout = await readTargetLayout({
+    ...ctx.layoutContext,
+    source: ctx.sourceLayout,
+    locale: sheet.locale,
+  });
+  const baseline = baselineFor(lock, sheet.locale);
+  const imported = groupedByPattern(ctx, importSheetRows(ctx, sheet, layout.merged, baseline));
+  if (ctx.dryRun) {
+    const merged = mergeAccepted(ctx.source, layout.merged, imported.accepted);
+    return dryRunOutput(ctx, imported, merged);
+  }
+  const held = new Map<number, ReadonlySet<string>>(
+    layout.patterns.map((file) => [file.index, new Set(file.resource.entries.keys())]),
+  );
+  const run: PatternCommit = { ctx, sheet, imported, layout, held, commit };
+  let current = baseline;
+  const approved = new Set<string>();
+  for (const pattern of ctx.sourceLayout.patterns) {
+    const done = await commitPattern(run, pattern, current);
+    current = done.baseline;
+    for (const key of done.approved) {
+      approved.add(key);
+    }
+  }
+  return {
+    summary: withApprovalNotice(imported.summary, approved, false),
+    lockEntries: {},
+    provenance: { records: new Map() },
+    cacheAdditions: sheetCacheAdditions(imported.accepted),
+    foreignLockKeys: foreignKeysOf(baseline, ctx.sourceLayout, layout),
+    committed: true,
+  };
+}
+
 interface SheetImport {
   readonly ctx: SheetContext;
   readonly lock: LockFile;
@@ -534,18 +741,26 @@ async function importSheet(run: SheetImport, sheet: WorkbookSheet): Promise<Loca
         await readLockFile(lockFilePath(ctx.cwd), ctx.fs),
         run.carryOver.lock,
       );
-      const result = await runSheet(ctx, sheet, heldLock);
-      const update = await updateLockFileLocale(
-        ctx.cwd,
-        ctx.fs,
-        sheet.locale,
-        { mode: "replace", entries: result.lockEntries },
-        result.provenance,
-        run.recordOptions,
-      );
+      const outcomes: ProvenanceWriteOutcome[] = [];
+      const commit: FileCommitter = async (input) => {
+        const update = await updateLockFileLocale(
+          ctx.cwd,
+          ctx.fs,
+          sheet.locale,
+          { mode: "replace", entries: input.entries },
+          input.provenance,
+          run.recordOptions,
+        );
+        outcomes.push(update.provenance);
+        return baselineFor(update.lock, sheet.locale);
+      };
+      const result = await runSheet(ctx, sheet, heldLock, commit);
+      if (result.committed === undefined) {
+        await commit({ entries: result.lockEntries, provenance: result.provenance });
+      }
       collectSheetAdditions(run.cacheAdditions, sheet.locale, result.cacheAdditions);
       return withLockEntriesDroppedNotice(
-        withProvenanceWriteNotice(result.summary, update.provenance),
+        outcomes.reduce(withProvenanceWriteNotice, result.summary),
         result.foreignLockKeys,
       );
     },
@@ -622,7 +837,9 @@ export async function importWorkbook(
   const adapter = selectAdapter(config.format, deps.adapterRegistry, deps.fs);
   const resolver = createLocalePathResolver(cwd, config);
 
-  const source = await readSourceResource(config, resolver, fs, adapter);
+  const layoutContext: LayoutContext = { config, cwd, resolver, fs, adapter };
+  const sourceLayout = await readSourceLayout(layoutContext);
+  const source = sourceLayout.merged;
   const workbookPath = resolve(cwd, input.workbook);
   const guessed = input.format === undefined && inferredImportFormat(input.workbook) === undefined;
   const format = guessed
@@ -655,6 +872,8 @@ export async function importWorkbook(
     resolver,
     adapter,
     fs,
+    layoutContext,
+    sourceLayout,
     source: source.resource,
     sourceInvalidIcuKeys: source.invalidIcuKeys,
     dryRun,

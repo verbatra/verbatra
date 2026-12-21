@@ -34,11 +34,13 @@ const CASES: readonly FlowCase[] = [
   { name: "diff", supported: true, flow: ({ config, cwd }) => diff({ config, cwd }) },
   {
     name: "translate",
+    supported: true,
     flow: ({ config, cwd }) =>
       translate({ config, cwd }, { createProvider: () => makeStubProvider().provider }),
   },
   {
     name: "import",
+    supported: true,
     handoff: true,
     flow: (context) =>
       importWorkbook({
@@ -49,6 +51,7 @@ const CASES: readonly FlowCase[] = [
   },
   {
     name: "export",
+    supported: true,
     flow: ({ config, cwd }) =>
       exportWorkbook({ config, cwd, format: "csv", includeUnchanged: true, out: "export" }),
   },

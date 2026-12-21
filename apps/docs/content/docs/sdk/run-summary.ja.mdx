@@ -39,6 +39,7 @@ interface LocaleSummary {
   sensitiveWithheld: string[];   // keys sensitiveData kept from the provider (block or redact)
   generated: string[];           // CLDR plural forms synthesized this run
   unfilled: string[];            // blank import rows, or keys a human-only translate left for a human
+  relocated?: string[];          // keys moved into the file that owns them without a provider call; several-pattern configs only
   protected: { key: string; reason: string; suggestion?: string; suggestionStatus?: string }[]; // keys left for a person
   malformedRows: { row: number; line?: number; column: string }[]; // import only: rows the reader could not parse
   duplicateKeys: { key: string; row: number; line?: number }[];    // import only: later rows for a duplicated key

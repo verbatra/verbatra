@@ -4,7 +4,7 @@ import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { defaultFs, type SdkFs } from "../fs.js";
 import { readSourceLayout } from "../locale-path/layout-index.js";
-import { readLocaleView } from "../locale-path/merged-view.js";
+import { readLocaleView, readMergedTarget } from "../locale-path/merged-view.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { baselineFor } from "../lock/lock-file.js";
 import type { ProvenanceRecord } from "../lock/provenance-file.js";
@@ -42,13 +42,12 @@ export async function readTarget(
   fs: SdkFs,
   locale: string,
 ): Promise<LocaleResource> {
-  return readTargetResource({
-    resolver: createLocalePathResolver(cwd, config),
-    format: config.format,
-    locale,
-    adapter,
-    fs,
-  });
+  const resolver = createLocalePathResolver(cwd, config);
+  if (resolver.pathsFor(locale).length === 1) {
+    return readTargetResource({ resolver, format: config.format, locale, adapter, fs });
+  }
+  const context = { config, cwd, resolver, fs, adapter };
+  return readMergedTarget(context, await readSourceLayout(context), locale);
 }
 
 export interface LocaleDiffsWithSource {

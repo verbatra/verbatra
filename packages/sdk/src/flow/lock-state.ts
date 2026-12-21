@@ -7,9 +7,9 @@ import { type ProvenanceSummary, summarizeProvenance } from "../lock/key-provena
 import { baselineFor, lockFilePath } from "../lock/lock-file.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import { readTarget } from "./diff-locales.js";
+import { readSourceMerged } from "./layout-source.js";
 import { readCarriedOverState } from "./locale-carry-over.js";
 import { selectLocales } from "./select-locales.js";
-import { readSource } from "./source.js";
 
 /** One locale's lock-file baseline and the drift measured against it. */
 export interface LockLocaleState {
@@ -151,7 +151,7 @@ export async function lockState(
 
   const { lock, provenanceFor } = await readCarriedOverState(cwd, fs, locales);
   const adapter = selectAdapter(config.format, deps.adapterRegistry, deps.fs);
-  const source = await readSource(config, cwd, fs, adapter);
+  const source = await readSourceMerged(config, cwd, fs, adapter);
 
   const localeStates = await Promise.all(
     locales.map(async (locale) => {
