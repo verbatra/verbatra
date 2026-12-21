@@ -200,6 +200,43 @@ describe("createProjectWatcher: debounce and coalescing", () => {
     });
   });
 
+  it("a change on pattern 2's target file of a two-pattern config emits a targets refresh with the changed key", async () => {
+    const harness = multiWatcherHarness();
+    const refresh = collectRefresh();
+    const config = baseStudioConfig({
+      targetLocales: ["de"],
+      files: { pattern: ["locales/{locale}.json", "extra/{locale}/app.json"] },
+    });
+    const watcher = await createProjectWatcher(
+      { config, projectRoot: PROJECT_ROOT, debounceMs: 50 },
+      {
+        createWatcher: harness.createWatcher,
+        readLocaleSnapshot: sequencedReadLocaleSnapshot({
+          en: [snapshot("en")],
+          de: [snapshot("de", { k: "h1" }), snapshot("de", { k: "h2" })],
+        }),
+      },
+    );
+    watcher.onRefresh(refresh.listener);
+    expect(harness.calls[1]?.paths).toEqual([
+      join(PROJECT_ROOT, "locales/de.json"),
+      join(PROJECT_ROOT, "extra/de/app.json"),
+    ]);
+
+    harness.emit(1);
+    await vi.advanceTimersByTimeAsync(50);
+    await flushMicrotasks();
+
+    expect(refresh.events).toEqual([
+      {
+        reason: "targets",
+        at: expect.any(String),
+        locale: "de",
+        delta: { added: 0, changed: 1, removed: 0 },
+      },
+    ]);
+  });
+
   it("simultaneous changes in two different categories raise two distinct, correctly tagged events", async () => {
     const harness = multiWatcherHarness();
     const refresh = collectRefresh();
