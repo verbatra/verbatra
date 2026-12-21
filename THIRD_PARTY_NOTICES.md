@@ -325,7 +325,7 @@ published at https://verbatra.kreitz-webdev.de/licenses.
   - License text: text-1
 - @rolldown/binding-linux-x64-gnu@1.3.4
   - No license file in the package; license text: text-1
-- @rolldown/pluginutils@1.1.2
+- @rolldown/pluginutils@1.0.1
   - Copyright (c) 2026-present, rolldown/plugins repository contributors
   - License text: text-1
 - @schummar/icu-type-parser@1.21.5
