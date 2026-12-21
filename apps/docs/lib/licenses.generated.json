@@ -1,5 +1,5 @@
 {
-  "packageCount": 352,
+  "packageCount": 351,
   "groups": [
     {
       "license": "MIT",
@@ -196,7 +196,7 @@
         },
         {
           "name": "@next/env",
-          "version": "16.5.1",
+          "version": "16.5.3",
           "copyright": ["Copyright (c) 2025 Vercel, Inc."],
           "author": "Next.js Team",
           "textId": "text-5",
@@ -220,7 +220,7 @@
         },
         {
           "name": "@next/swc-linux-x64-gnu",
-          "version": "16.5.1",
+          "version": "16.5.3",
           "copyright": [],
           "author": null,
           "textId": null,
@@ -1870,7 +1870,7 @@
         },
         {
           "name": "next",
-          "version": "16.5.1",
+          "version": "16.5.3",
           "copyright": ["Copyright (c) 2025 Vercel, Inc."],
           "author": null,
           "textId": "text-5",
@@ -2269,7 +2269,7 @@
         },
         {
           "name": "tw-animate-css",
-          "version": "1.4.0",
+          "version": "1.5.0",
           "copyright": ["Copyright (c) 2025 Wombosvideo"],
           "author": "Luca Bosin",
           "textId": "text-1",
@@ -2819,14 +2819,6 @@
           "version": "0.7.6",
           "copyright": ["Copyright (c) 2009-2011, Mozilla Foundation and contributors"],
           "author": "Nick Fitzgerald",
-          "textId": "text-28",
-          "notice": null
-        },
-        {
-          "name": "source-map-js",
-          "version": "1.2.2",
-          "copyright": ["Copyright (c) 2009-2011, Mozilla Foundation and contributors"],
-          "author": "Valentin 7rulnik Semirulnik",
           "textId": "text-28",
           "notice": null
         },
