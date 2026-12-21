@@ -8,8 +8,9 @@ import {
 import type { VerbatraConfig } from "../config/schema.js";
 import { errorMessage } from "../errors.js";
 import type { SdkFs } from "../fs.js";
+import { readMergedSource } from "../locale-path/merged-view.js";
+import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { type DoctorFinding, passFinding, warnFinding } from "./doctor-finding.js";
-import { readSource } from "./source.js";
 
 const LISTED_KEYS = 5;
 
@@ -35,7 +36,17 @@ async function sourceKeys(
     return "the format has no adapter";
   }
   try {
-    return new Set((await readSource(config, cwd, fs, adapter)).resource.entries.keys());
+    return new Set(
+      (
+        await readMergedSource({
+          config,
+          cwd,
+          resolver: createLocalePathResolver(cwd, config),
+          fs,
+          adapter,
+        })
+      ).resource.entries.keys(),
+    );
   } catch (error) {
     return errorMessage(error);
   }

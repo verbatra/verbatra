@@ -152,6 +152,32 @@ describe("run check --file: exit code", () => {
     );
   });
 
+  it("fails a target file that holds a misplaced key", async () => {
+    const summary = makeCheckFileSummary({
+      locales: [
+        {
+          locale: "de",
+          incompletePlurals: [],
+          qa: { checked: 1, errors: 0, warnings: 0, findings: [] },
+          misplaced: [
+            {
+              key: "gamma",
+              expectedIn: "locales/de/admin.json",
+              foundIn: ["locales/de/common.json"],
+            },
+          ],
+        },
+      ],
+    });
+    const { deps } = recordingDeps({ checkFile: async () => summary });
+    const cap = captureStreams();
+
+    expect(await run(["check", "--file", "locales/de/common.json"], deps, cap.streams)).toBe(1);
+    expect(cap.out()).toContain(
+      "gamma is in locales/de/common.json, belongs in locales/de/admin.json",
+    );
+  });
+
   it("fails an incomplete plural only under --strict", async () => {
     const summary = makeCheckFileSummary({
       locales: [

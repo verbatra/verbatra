@@ -3,12 +3,13 @@ import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { readSourceLayout } from "../locale-path/layout-index.js";
+import { readMergedTarget } from "../locale-path/merged-view.js";
+import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { type KeyProvenance, keyProvenance } from "../lock/key-provenance.js";
 import { selectAdapter } from "../selection/select-adapter.js";
-import { readTarget } from "./diff-locales.js";
 import { readCarriedOverBaselines, readCarriedOverProvenance } from "./locale-carry-over.js";
 import { selectLocales } from "./select-locales.js";
-import { readSource } from "./source.js";
 
 /** Input for {@link keyValue}. */
 export interface KeyValueInput {
@@ -96,7 +97,15 @@ export async function keyValue(
     throw new SdkError("UNKNOWN_LOCALE", `Locale "${input.locale}" could not be resolved.`);
   }
 
-  const source = await readSource(config, cwd, fs, adapter);
+  const layoutContext = {
+    config,
+    cwd,
+    resolver: createLocalePathResolver(cwd, config),
+    fs,
+    adapter,
+  };
+  const sourceLayout = await readSourceLayout(layoutContext);
+  const source = sourceLayout.merged;
   const sourceEntry = source.resource.entries.get(input.key);
   if (sourceEntry === undefined) {
     throw new SdkError(
@@ -109,7 +118,7 @@ export async function keyValue(
     source: sourceEntry.value,
     ...(sourceEntry.description !== undefined ? { description: sourceEntry.description } : {}),
   };
-  const target = await readTarget(cwd, config, adapter, fs, locale);
+  const target = await readMergedTarget(layoutContext, sourceLayout, locale);
   const targetEntry = target.entries.get(input.key);
   if (targetEntry === undefined) {
     return context;

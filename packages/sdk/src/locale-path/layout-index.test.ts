@@ -127,6 +127,13 @@ describe("readSourceLayout with several patterns", () => {
         'The source key "a" in locales/en/admin.json is a value, but the key "a.b" in locales/en/common.json is nested under it. Each source key must live in exactly one source file.',
     },
     {
+      name: "a nested path against a dotted key",
+      common: { a: { b: "B" } },
+      admin: { "a.b": "A" },
+      message:
+        'The source key "a.b" is defined in both locales/en/common.json and locales/en/admin.json. Each source key must live in exactly one source file.',
+    },
+    {
       name: "an excluded leaf against a string",
       common: { count: 3 },
       admin: { count: "three" },
@@ -138,6 +145,34 @@ describe("readSourceLayout with several patterns", () => {
     const error = await sourceError(context);
     expect(error.code).toBe("SOURCE_KEY_CONFLICT");
     expect(error.message).toBe(message);
+  });
+
+  it.each([
+    {
+      name: "a dotted key against a deeper nested path",
+      common: { "a.b": "A" },
+      admin: { a: { b: { c: "C" } } },
+    },
+    {
+      name: "a deeper nested path against a dotted key",
+      common: { a: { b: { c: "C" } } },
+      admin: { "a.b": "A" },
+    },
+    { name: "a shared branch", common: { a: { x: "X" } }, admin: { a: { y: "Y" } } },
+    { name: "excluded leaves with the same key", common: { count: 3 }, admin: { count: 4 } },
+    {
+      name: "a bare key and a plural family elsewhere",
+      common: { x: "X" },
+      admin: { x_one: "1", x_other: "2" },
+    },
+    {
+      name: "a cardinal and an ordinal family",
+      common: { n_one: "1", n_other: "2" },
+      admin: { n_ordinal_one: "1st", n_ordinal_other: "nth" },
+    },
+  ])("accepts $name", async ({ common, admin }) => {
+    const { context } = await multiProject(common, admin);
+    await expect(readSourceLayout(context)).resolves.toBeDefined();
   });
 
   it("refuses a plural family split across files (E2)", async () => {
@@ -195,6 +230,15 @@ describe("readSourceLayout with several patterns", () => {
 });
 
 describe("readSourceLayout with one pattern", () => {
+  it("takes the single-pattern path for a one-element array", async () => {
+    const dir = await makeTempDir();
+    await put(dir, "locales/en.json", { a: "A" });
+    const spy = vi.mocked(sourceModule.readSourceResource);
+    spy.mockClear();
+    await readSourceLayout(contextFor(dir, configFor(["locales/{locale}.json"])));
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it("delegates to readSourceResource and keeps the absolute-path message", async () => {
     const dir = await makeTempDir();
     await put(dir, "locales/en.json", { a: "A", b: "B" });
@@ -225,7 +269,7 @@ async function layouts(): Promise<{ dir: string; context: LayoutContext; source:
 }
 
 describe("readTargetLayout with several patterns", () => {
-  it("reads every file once, merges with the owner winning, and reports findings", async () => {
+  it("orders the merged view by each key's position in its owner file (first holder when the owner lacks it) and reports findings", async () => {
     const { dir, context, source } = await layouts();
     await put(dir, "locales/de/common.json", {
       one: "eins",
@@ -238,8 +282,8 @@ describe("readTargetLayout with several patterns", () => {
     expect([...layout.merged.entries].map(([key, entry]) => [key, entry.value])).toEqual([
       ["one", "eins"],
       ["three", "drei-misplaced"],
-      ["four", "vier"],
       ["gone", "weg"],
+      ["four", "vier"],
       ["five", "fuenf"],
     ]);
     expect(layout.holders.get("four")).toEqual([0, 1]);
@@ -253,6 +297,32 @@ describe("readTargetLayout with several patterns", () => {
       "locales/de/common.json",
       "locales/de/admin.json",
     ]);
+  });
+
+  it("owns generated plural forms through the family and records pattern and existence", async () => {
+    const { dir, context } = await multiProject({ item_one: "1", item_other: "n" }, { other: "o" });
+    const source = await readSourceLayout(context);
+    expect(source.ownerOfKey("item_few")).toBe(0);
+    expect(source.ownerOfKey("item_one")).toBe(0);
+    expect(source.ownerOfKey("nothing")).toBeUndefined();
+    await put(dir, "locales/de/common.json", { item_one: "1", item_few: "f" });
+    await put(dir, "locales/de/admin.json", { item_many: "m", item_other: "n" });
+    const layout = await readTargetLayout({ ...context, source, locale: "de" });
+    expect(layout.findings.orphans).toEqual([]);
+    expect(layout.findings.misplaced).toEqual([
+      { key: "item_many", ownerIndex: 0, heldBy: [1] },
+      { key: "item_other", ownerIndex: 0, heldBy: [1] },
+    ]);
+    expect(layout.patterns.map((p) => [p.pattern, p.existed])).toEqual([
+      [MULTI[0], true],
+      [MULTI[1], true],
+    ]);
+  });
+
+  it("reports a missing target file as not existing", async () => {
+    const { context, source } = await layouts();
+    const layout = await readTargetLayout({ ...context, source, locale: "de" });
+    expect(layout.patterns.map((p) => p.existed)).toEqual([false, false]);
   });
 
   it("reads a missing target file as empty for that pattern only", async () => {

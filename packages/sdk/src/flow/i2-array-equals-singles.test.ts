@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  expectArrayEqualsSingles,
+  type HarnessContext,
+  type HarnessFlow,
+  runI2,
+  runSingles,
+} from "../multi-pattern-test-support.js";
+import { makeStubProvider } from "../test-support.js";
+import { check } from "./check.js";
+import { diff } from "./diff.js";
+import { pseudolocalize } from "./pseudo.js";
+import { translate } from "./translate-project.js";
+import { exportWorkbook } from "./workbook/export-workbook.js";
+import { importWorkbook } from "./workbook/import-workbook.js";
+
+interface FlowCase {
+  readonly name: string;
+  readonly flow: HarnessFlow;
+  readonly handoff?: boolean;
+  readonly writesLock?: boolean;
+  readonly supported?: boolean;
+}
+
+function handoffOf(context: HarnessContext): string {
+  if (context.handoff === undefined) {
+    throw new Error("the import case needs the handoff option");
+  }
+  return context.handoff;
+}
+
+const CASES: readonly FlowCase[] = [
+  { name: "check", supported: true, flow: ({ config, cwd }) => check({ config, cwd }) },
+  { name: "diff", supported: true, flow: ({ config, cwd }) => diff({ config, cwd }) },
+  {
+    name: "translate",
+    writesLock: true,
+    flow: ({ config, cwd }) =>
+      translate({ config, cwd }, { createProvider: () => makeStubProvider().provider }),
+  },
+  {
+    name: "import",
+    handoff: true,
+    writesLock: true,
+    flow: (context) =>
+      importWorkbook({
+        config: context.config,
+        cwd: context.cwd,
+        workbook: handoffOf(context),
+      }),
+  },
+  {
+    name: "export",
+    flow: ({ config, cwd }) =>
+      exportWorkbook({ config, cwd, format: "csv", includeUnchanged: true, out: "export" }),
+  },
+  {
+    name: "pseudo",
+    flow: async ({ config, cwd }) => {
+      const { path: _path, ...rest } = await pseudolocalize({ config, cwd });
+      return rest;
+    },
+  },
+];
+
+beforeEach(() => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "i2-harness-key");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe.each(CASES)(
+  "I2 array equals single runs: $name",
+  ({ name, flow, handoff, writesLock, supported }) => {
+    const options = handoff === true ? { handoff } : {};
+
+    it(`runs ${name} green once per single-pattern config and captures artifacts`, async () => {
+      const singles = await runSingles(flow, options);
+
+      expect(singles).toHaveLength(3);
+      for (const single of singles) {
+        expect(single.result).not.toBeNull();
+        expect(single.lock !== null).toBe(writesLock === true);
+      }
+    });
+
+    const arrayCase = supported === true ? it : it.fails;
+    arrayCase(
+      `one array config runs ${name} to the same artifacts as the single runs`,
+      async () => {
+        expectArrayEqualsSingles(await runI2(flow, options));
+      },
+    );
+  },
+);
