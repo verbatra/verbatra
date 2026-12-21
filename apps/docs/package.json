@@ -62,7 +62,7 @@
     "@verbatra/sdk": "workspace:*",
     "@verbatra/studio": "workspace:*",
     "@verbatra/ui": "workspace:*",
-    "jsdom": "31.3.0",
+    "jsdom": "catalog:",
     "parse5": "catalog:",
     "playwright": "catalog:",
     "sharp": "0.35.6",
