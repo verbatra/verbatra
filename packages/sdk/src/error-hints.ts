@@ -58,6 +58,8 @@ const SDK_ERROR_HINTS = {
     "Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.",
   LOCALE_PATH_COLLISION:
     "Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.",
+  SOURCE_KEY_CONFLICT:
+    "Keep each key, and each plural family, in exactly one source file, or move the files that share keys into separate configs.",
   CONCURRENCY_INVALID: "Pass a concurrency that is a whole number of at least 1.",
   CONCURRENCY_BUDGET_CONFLICT:
     "Run with a concurrency of 1 while a token budget applies, or remove the budget.",

@@ -22,14 +22,27 @@ function attributeTargetRead(error: unknown, locale: string, path: string): unkn
   );
 }
 
-export async function readTargetResource(input: ReadTargetResourceInput): Promise<LocaleResource> {
-  const path = input.resolver.pathFor(input.locale);
-  if (!(await input.fs.fileExists(path))) {
+export interface ReadTargetFileInput {
+  readonly path: string;
+  readonly label: string;
+  readonly format: FormatId;
+  readonly locale: string;
+  readonly adapter: FormatAdapter;
+  readonly fs: SdkFs;
+}
+
+export async function readTargetFile(input: ReadTargetFileInput): Promise<LocaleResource> {
+  if (!(await input.fs.fileExists(input.path))) {
     return { locale: input.locale, namespace: "", format: input.format, entries: new Map() };
   }
   try {
-    return (await input.adapter.read(path, input.locale)).resource;
+    return (await input.adapter.read(input.path, input.locale)).resource;
   } catch (error) {
-    throw attributeTargetRead(error, input.locale, path);
+    throw attributeTargetRead(error, input.locale, input.label);
   }
+}
+
+export async function readTargetResource(input: ReadTargetResourceInput): Promise<LocaleResource> {
+  const path = input.resolver.pathFor(input.locale);
+  return readTargetFile({ ...input, path, label: path });
 }

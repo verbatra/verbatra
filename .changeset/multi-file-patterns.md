@@ -9,4 +9,5 @@ Several file patterns per locale in one config
 - **Validation:** an empty list, a list for another format, and two entries that name the same path are refused with a clear error.
 - **SDK:** the locale path resolver gains `pathsFor(locale)` and `ownerOf(path)`, and refuses two patterns that resolve to the same file. `pathFor` throws for a resolver with several patterns. `formatPatterns` renders one or several patterns for messages.
 - **Init:** the note shown when several file patterns fit equally well now says `init` proposes one pattern string and that only `i18next-json` accepts a list.
+- **Source keys:** the same key, or one plural family, in two source files of a list config is refused with `SOURCE_KEY_CONFLICT`, which names the key and both files. A missing source file of any pattern is `SOURCE_UNREADABLE` naming that file.
 - **Upgrade:** the published type `VerbatraConfig["files"]["pattern"]` widens from `string` to `string | string[]`. Code that reads it as a string must narrow it first, or render it with `formatPatterns`.
