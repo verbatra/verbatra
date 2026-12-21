@@ -125,10 +125,30 @@ export interface ChangeRow {
   readonly diffLocales: readonly string[];
   readonly clean: boolean;
   readonly perFile?: true;
+  readonly scope?: string;
+}
+
+function distinguishingSegments(paths: readonly string[]): ReadonlyMap<string, string> {
+  if (paths.length === 0) {
+    return new Map();
+  }
+  const split = paths.map((path) => path.split("/"));
+  const depth = Math.min(...split.map((segments) => segments.length));
+  let at = 0;
+  for (let index = 0; index < depth; index += 1) {
+    if (new Set(split.map((segments) => segments[index])).size > 1) {
+      at = index;
+      break;
+    }
+  }
+  return new Map(paths.map((path, row) => [path, split[row]?.[at] ?? path]));
 }
 
 export function changeRows(files: readonly GitFile[]): readonly ChangeRow[] {
   const offered = new Set<string>();
+  const scopes = distinguishingSegments(
+    files.filter((file) => file.pattern !== undefined).map((file) => file.path),
+  );
   return files.map((file) => {
     const perFile = file.pattern !== undefined;
     const diffLocales = file.locales.filter((locale) => perFile || !offered.has(locale));
@@ -142,6 +162,7 @@ export function changeRows(files: readonly GitFile[]): readonly ChangeRow[] {
       diffLocales,
       clean: false,
       ...(perFile ? { perFile: true as const } : {}),
+      ...(perFile && scopes.has(file.path) ? { scope: scopes.get(file.path) as string } : {}),
     };
   });
 }
@@ -162,7 +183,8 @@ export function isOpenRow(row: ChangeRow, open: OpenDiff | undefined): boolean {
 }
 
 export function sameDiff(first: OpenDiff, second: OpenDiff): boolean {
-  return first.locale === second.locale && (first.perFile !== true || first.path === second.path);
+  const scoped = first.perFile === true || second.perFile === true;
+  return first.locale === second.locale && (!scoped || first.path === second.path);
 }
 
 export function diffScopePath(open: OpenDiff | undefined): string | undefined {

@@ -120,13 +120,13 @@ export function watchedFiles(cwd: string, config: VerbatraConfig): WatchedFile[]
   const patterns = filePatterns(config);
   const byPath = new Map<string, { locales: string[]; pattern: string }>();
   for (const locale of [config.sourceLocale, ...config.targetLocales]) {
-    resolver.pathsFor(locale).forEach((path, index) => {
+    for (const path of resolver.pathsFor(locale)) {
       const held = byPath.get(path);
       byPath.set(path, {
         locales: [...(held?.locales ?? []), locale],
-        pattern: held?.pattern ?? patterns[index] ?? "",
+        pattern: held?.pattern ?? resolver.ownerOf(path)?.pattern ?? "",
       });
-    });
+    }
   }
   const labelled = patterns.length > 1;
   const entries: { path: string; locales: string[]; siblingOf?: string; pattern?: string }[] = [];

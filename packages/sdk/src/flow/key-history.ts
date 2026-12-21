@@ -3,8 +3,7 @@ import { contentHash, isCustomFormatId } from "@verbatra/core";
 import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { SdkError } from "../errors.js";
-import { defaultFs, type SdkFs } from "../fs.js";
-import { readSourceLayout, readTargetLayout } from "../locale-path/layout-index.js";
+import { type LayoutContext, readSourceLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { type KeyOrigin, keyProvenance } from "../lock/key-provenance.js";
 import { parseLockFileRead } from "../lock/lock-file.js";
@@ -12,7 +11,7 @@ import { parseProvenanceRead } from "../lock/provenance-file.js";
 import { ownValue } from "../record-utils.js";
 import { redact } from "../redact.js";
 import { selectAdapter } from "../selection/select-adapter.js";
-import { readWorkingSide, type Side, type SideInput } from "./git-diff.js";
+import { boundedSourceFs, readWorkingSide, type Side, type SideInput } from "./git-diff.js";
 import { defaultGitExecFile, type GitExecFile } from "./git-exec.js";
 import {
   COMMIT_AUTHOR_MAX_CHARS,
@@ -46,6 +45,7 @@ import {
   type ReadDecision,
 } from "./key-history-limits.js";
 import { clipText, makeScrubber, type Scrubber } from "./key-scrub.js";
+import { readTargetFile } from "./read-target.js";
 import { assertTargetLocale } from "./select-locales.js";
 import { diffValues, type KeyHistorySegment } from "./value-diff.js";
 
@@ -414,26 +414,12 @@ type SourceHash =
 
 const SOURCE_SKIPPED: SourceHash = { kind: "skipped" };
 
-function boundedSourceFs(totalBytes: number): SdkFs {
-  let remaining = totalBytes;
-  return {
-    ...defaultFs,
-    async readFileBounded(path, maxBytes) {
-      const outcome = await defaultFs.readFileBounded(path, Math.min(maxBytes, remaining));
-      if (outcome.kind === "ok") {
-        remaining -= Buffer.byteLength(outcome.content, "utf8");
-      }
-      return outcome;
-    },
-  };
-}
-
 async function currentSourceHash(scope: Scope, cwd: string): Promise<SourceHash> {
   if (scope.expired()) {
     return SOURCE_SKIPPED;
   }
   try {
-    const fs = boundedSourceFs(scope.limits.fileCap);
+    const fs = boundedSourceFs(scope.limits.fileCap, Array.isArray(scope.config.files.pattern));
     const source = await readSourceLayout({
       config: scope.config,
       cwd,
@@ -884,26 +870,48 @@ async function owningPattern(
   input: KeyHistoryInput,
   cwd: string,
   fileCap: number,
-): Promise<number> {
-  try {
-    const { config, locale, key } = input;
-    const fs = boundedSourceFs(fileCap);
-    const context = {
-      config,
-      cwd,
-      resolver: createLocalePathResolver(cwd, config),
-      fs,
-      adapter: selectAdapter(config.format, undefined, fs),
-    };
-    const source = await readSourceLayout(context);
-    const owner = source.ownerOfKey(key);
-    if (owner !== undefined) {
-      return owner;
+): Promise<number | undefined> {
+  const { config, locale, key } = input;
+  const resolver = createLocalePathResolver(cwd, config);
+  const fs = boundedSourceFs(fileCap, true);
+  const adapter = selectAdapter(config.format, undefined, fs);
+  const owner = await sourceOwner({ config, cwd, resolver, fs, adapter }, key);
+  if (owner.kind === "owned") {
+    return owner.index;
+  }
+  const paths = resolver.pathsFor(locale);
+  let unreadable = owner.kind === "failed";
+  for (const [index, path] of paths.entries()) {
+    try {
+      const read = await readTargetFile({
+        path,
+        label: path,
+        format: config.format,
+        locale,
+        adapter,
+        fs,
+      });
+      if (read.resource.entries.has(key)) {
+        return index;
+      }
+    } catch {
+      unreadable = true;
     }
-    const target = await readTargetLayout({ ...context, source, locale });
-    return target.holders.get(key)?.[0] ?? 0;
+  }
+  return unreadable ? undefined : 0;
+}
+
+type SourceOwner =
+  | { readonly kind: "owned"; readonly index: number }
+  | { readonly kind: "unowned" }
+  | { readonly kind: "failed" };
+
+async function sourceOwner(context: LayoutContext, key: string): Promise<SourceOwner> {
+  try {
+    const index = (await readSourceLayout(context)).ownerOfKey(key);
+    return index === undefined ? { kind: "unowned" } : { kind: "owned", index };
   } catch {
-    return 0;
+    return { kind: "failed" };
   }
 }
 
@@ -929,7 +937,9 @@ async function owningPattern(
  *
  * When `files.pattern` lists several patterns, the history follows the one file that owns the key
  * now: the file whose source file holds the key, else the first target file that holds it, else
- * the first pattern's file. It does not follow a key across a move between files: the commits
+ * the first pattern's file. When the source cannot be read to decide (an unreadable file, or
+ * `SOURCE_KEY_CONFLICT`), the target files are searched the same way, and if one of them cannot be
+ * read either and none holds the key the result is `working-file-unreadable`. It does not follow a key across a move between files: the commits
  * before the move, when the key lived in another file, are not listed, the same limit as for
  * renames.
  *
@@ -1009,7 +1019,10 @@ export async function keyHistory(
   }
   const limits = localeLimits(format);
   const owning = paths.length === 1 ? 0 : await owningPattern(input, cwd, limits.fileCap);
-  const absolutePath = paths[owning] ?? "";
+  const absolutePath = owning === undefined ? undefined : paths[owning];
+  if (absolutePath === undefined) {
+    return { available: false, reason: "working-file-unreadable" };
+  }
   const watched = watchedFiles(cwd, input.config);
   const mainPath = toPosix(relative(cwd, absolutePath));
   const file = watched.find(

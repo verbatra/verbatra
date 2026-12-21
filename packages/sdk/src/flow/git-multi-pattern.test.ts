@@ -123,6 +123,14 @@ describe("git flows over several patterns", () => {
     expect(diff).toEqual({ available: false, reason: "working-file-unreadable" });
   });
 
+  it("refuses a path that leaves the project the same way", async () => {
+    const fx = await twoFileRepo();
+
+    const diff = await localeGitDiff({ config: CONFIG, cwd: fx.root, locale: "de", path: "../x" });
+
+    expect(diff).toEqual({ available: false, reason: "working-file-unreadable" });
+  });
+
   it("reads a pattern added after HEAD as all added and a deleted file as all removed", async () => {
     const fx = await twoFileRepo();
     await fx.write("c/de.json", json({ extra: "Extra" }));
@@ -292,5 +300,85 @@ describe("git flows over several patterns", () => {
       "second file only",
       "first",
     ]);
+  });
+
+  it("searches the target files when the source has a key conflict", async () => {
+    const fx = await twoFileRepo();
+    await fx.write("a/en.json", json({ one: "One", two: "Two" }));
+    await fx.write("b/de.json", json({ two: "Zwei neu" }));
+    await fx.commitAll("second file");
+
+    const history = await keyHistory({ config: CONFIG, cwd: fx.root, locale: "de", key: "two" });
+
+    expect(history.available && history.revisions.map((revision) => revision.subject)).toEqual([
+      "second file",
+      "first",
+    ]);
+  });
+
+  it("searches the target files when a source file is missing", async () => {
+    const fx = await twoFileRepo();
+    await fx.git(["rm", "-q", "b/en.json"]);
+    await fx.write("b/de.json", json({ two: "Zwei neu" }));
+    await fx.commitAll("second file");
+
+    const history = await keyHistory({ config: CONFIG, cwd: fx.root, locale: "de", key: "two" });
+
+    expect(history.available && history.revisions[0]?.value).toBe("Zwei neu");
+  });
+
+  it("takes the first holder when the source cannot decide and two target files hold the key", async () => {
+    const fx = await twoFileRepo();
+    await fx.write("a/en.json", json({ one: "One", two: "Two" }));
+    await fx.write("a/de.json", json({ one: "Eins", two: "aus a" }));
+    await fx.commitAll("both hold it");
+
+    const history = await keyHistory({ config: CONFIG, cwd: fx.root, locale: "de", key: "two" });
+
+    expect(history.available && history.revisions[0]?.value).toBe("aus a");
+  });
+
+  it("is unavailable, not the first file, when ownership cannot be resolved", async () => {
+    const fx = await twoFileRepo();
+    await fx.write("a/en.json", json({ one: "One", two: "Two" }));
+    await fx.write("a/de.json", "{ not json");
+    await fx.commitAll("broken");
+
+    const history = await keyHistory({
+      config: CONFIG,
+      cwd: fx.root,
+      locale: "de",
+      key: "nowhere",
+    });
+
+    expect(history).toEqual({ available: false, reason: "working-file-unreadable" });
+  });
+
+  it("gives each source file its own size cap when deciding ownership", async () => {
+    const fx = await twoFileRepo();
+    const filler = "x".repeat(2_500_000);
+    await fx.write("a/en.json", json({ one: "One", filler }));
+    await fx.write("b/en.json", json({ two: "Two", filler2: filler }));
+    await fx.write("b/de.json", json({ two: "Zwei neu" }));
+    await fx.commitAll("big sources");
+
+    const history = await keyHistory({ config: CONFIG, cwd: fx.root, locale: "de", key: "two" });
+
+    expect(history.available && history.revisions[0]?.value).toBe("Zwei neu");
+  });
+
+  it("falls back to the first holder in a diff when the source has a key conflict", async () => {
+    const fx = await twoFileRepo();
+    await fx.write("a/en.json", json({ one: "One", two: "Two" }));
+    await fx.write("a/de.json", json({ one: "Eins", two: "stray" }));
+    await fx.commitAll("conflicting source");
+    await fx.write("a/de.json", json({ one: "Eins", two: "stray neu" }));
+
+    const diff = await localeGitDiff({ config: CONFIG, cwd: fx.root, locale: "de" });
+
+    expect(diff).toMatchObject({
+      available: true,
+      changed: [{ key: "two", before: "stray", after: "stray neu" }],
+    });
   });
 });

@@ -3,7 +3,7 @@ import { isCustomFormatId } from "@verbatra/core";
 import type { AdapterRegistry } from "@verbatra/format-adapters";
 import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
-import { defaultFs } from "../fs.js";
+import { defaultFs, type SdkFs } from "../fs.js";
 import { emittingHolder, readSourceLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { selectAdapter } from "../selection/select-adapter.js";
@@ -69,9 +69,9 @@ export type LocaleGitDiffResult =
   | {
       /** `true`: the comparison was made. */
       readonly available: true;
-      /** The locale's file path relative to the project directory, with `/` separators. */
+      /** The locale's file path relative to the project directory, with `/` separators. With several patterns, the first pattern's file (or the file named by the input `path`). */
       readonly path: string;
-      /** How git sees the file. A `conflicted` file carries no difference, and neither does an `unchanged` one. */
+      /** How git sees the file. A `conflicted` file carries no difference, and neither does an `unchanged` one. With several patterns it is the locale-wide state; each file's own state is in `files`. */
       readonly state: LocaleGitDiffState;
       /** Keys in the working tree and not at `HEAD`, in working-tree order. */
       readonly added: readonly LocaleGitDiffEntry[];
@@ -393,6 +393,22 @@ function unitState(states: readonly FileState[]): LocaleGitDiffState {
   return states[0]?.state ?? "unchanged";
 }
 
+export function boundedSourceFs(totalBytes: number, perPath = false): SdkFs {
+  const remaining = new Map<string, number>();
+  return {
+    ...defaultFs,
+    async readFileBounded(path, maxBytes) {
+      const key = perPath ? path : "";
+      const left = remaining.get(key) ?? totalBytes;
+      const outcome = await defaultFs.readFileBounded(path, Math.min(maxBytes, left));
+      if (outcome.kind === "ok") {
+        remaining.set(key, left - Buffer.byteLength(outcome.content, "utf8"));
+      }
+      return outcome;
+    },
+  };
+}
+
 async function ownerOfKeyIn(
   cwd: string,
   config: VerbatraConfig,
@@ -402,9 +418,10 @@ async function ownerOfKeyIn(
     return () => undefined;
   }
   try {
-    const adapter = selectAdapter(config.format, undefined, defaultFs);
+    const fs = boundedSourceFs(LOCALE_GIT_BLOB_MAX_BYTES, true);
+    const adapter = selectAdapter(config.format, undefined, fs);
     const resolver = createLocalePathResolver(cwd, config);
-    const source = await readSourceLayout({ config, cwd, resolver, fs: defaultFs, adapter });
+    const source = await readSourceLayout({ config, cwd, resolver, fs, adapter });
     return (key) => source.ownerOfKey(key);
   } catch {
     return () => undefined;
@@ -550,8 +567,7 @@ export async function localeGitDiff(
   const files = reportFiles
     ? listed.map((unit) => ({ path: unit.main.path, state: unitState(statesOf(unit)) }))
     : undefined;
-  const [first] = listed;
-  const firstPath = (first as DiffUnit).main.path;
+  const firstPath = listed[0]?.main.path ?? "";
   const states = listed.flatMap(statesOf);
   const state = states[0]?.state;
   if (state === undefined) {

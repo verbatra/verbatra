@@ -414,6 +414,14 @@ function FileRow({
                   <span dir="ltr" className="font-mono normal-case">
                     {locale}
                   </span>
+                  {row.scope === undefined ? null : (
+                    <>
+                      ,{" "}
+                      <span dir="ltr" className="font-mono normal-case">
+                        {row.scope}
+                      </span>
+                    </>
+                  )}
                   )
                 </span>
                 <span className="sr-only"> in {row.path}</span>

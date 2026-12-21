@@ -465,4 +465,29 @@ describe("rows over several patterns", () => {
 
     expect(rows).toMatchObject([{ path: "b/de.json", clean: true, perFile: true }]);
   });
+
+  it("labels each file by the first path segment that tells the files apart", () => {
+    const rows = changeRows([
+      { ...file("src/a/mail/de.json", ["de"]), pattern: "p1" },
+      { ...file("src/b/mail/de.json", ["de"]), pattern: "p2" },
+    ]);
+
+    expect(rows.map((row) => row.scope)).toEqual(["a", "b"]);
+  });
+
+  it("labels a lone pattern file by its top-level segment and a plain file by nothing", () => {
+    const [lone] = changeRows([{ ...file("a/de.json", ["de"]), pattern: "p1" }]);
+    const [plain] = changeRows([file("locales/de.json", ["de"])]);
+
+    expect(lone?.scope).toBe("a");
+    expect(plain).not.toHaveProperty("scope");
+  });
+
+  it("compares per-file opens symmetrically", () => {
+    const scoped = { locale: "de", path: "a/de.json", position: 0, perFile: true as const };
+    const plain = { locale: "de", path: "b/de.json", position: 0 };
+
+    expect(sameDiff(scoped, plain)).toBe(sameDiff(plain, scoped));
+    expect(sameDiff(scoped, plain)).toBe(false);
+  });
 });

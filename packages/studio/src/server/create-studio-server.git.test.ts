@@ -92,7 +92,7 @@ describe("git.status and git.localeDiff over HTTP", () => {
           expect(foreign.status).toBe(200);
           expect(foreign.body).toMatchObject({
             ok: true,
-            result: { available: false },
+            result: { available: false, reason: "working-file-unreadable" },
           });
         },
         { token: TOKEN, loader: fixtureLoader(project), cwd: project.root },

@@ -585,4 +585,20 @@ describe("ChangesSection over several patterns", () => {
       "b/de.json",
     );
   });
+
+  it("names the distinguishing part of each file in its toggle", () => {
+    const view = render(section({ status: status(FILES) }));
+
+    expect(view.all("[data-git-toggle]").map((toggle) => toggle.textContent)).toEqual([
+      "Key changes (de, a) in a/de.json",
+      "Key changes (de, b) in b/de.json",
+    ]);
+  });
+
+  it("leaves a single pattern's toggle and panel without a scope", () => {
+    const view = render(section({ status: status([DE_FILE]), open: DE_OPEN, diff: diffOf() }));
+
+    expect(view.get("[data-git-toggle]").textContent).toBe("Key changes (de) in locales/de.json");
+    expect(view.query("[data-git-scope]")).toBeNull();
+  });
 });
