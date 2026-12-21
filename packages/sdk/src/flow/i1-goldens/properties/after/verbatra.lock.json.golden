@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "locales": {
+    "de": {
+      "farewell": "e448282738417b4d",
+      "greeting": "bfb948f7104ee8e0",
+      "menu.body": "2154d378126c7b5c",
+      "menu.title": "90eff4a439de89f6"
+    },
+    "fr": {
+      "farewell": "e448282738417b4d",
+      "greeting": "bfb948f7104ee8e0",
+      "menu.body": "2154d378126c7b5c",
+      "menu.title": "90eff4a439de89f6"
+    }
+  }
+}

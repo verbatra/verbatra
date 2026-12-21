@@ -20,6 +20,11 @@ import { defaultFs, type SdkFs } from "../../fs.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../../locale-path/resolver.js";
 import { carrySourcelessLockEntry } from "../../lock/carry-forward.js";
 import {
+  foreignLockKeys,
+  heldKeysOf,
+  withLockEntriesDroppedNotice,
+} from "../../lock/foreign-lock-keys.js";
+import {
   assertLockAcquireTimeout,
   type LocaleWriteLockOptions,
   type LockWaitListener,
@@ -411,6 +416,7 @@ async function runSheet(
   lockEntries: Record<string, string>;
   provenance: ProvenancePatch;
   cacheAdditions: Record<string, CacheAddition>;
+  foreignLockKeys: readonly string[];
 }> {
   if (!ctx.config.targetLocales.includes(sheet.locale)) {
     throw new SdkError(
@@ -456,6 +462,7 @@ async function runSheet(
       lockEntries: {},
       provenance: { records: new Map() },
       cacheAdditions: {},
+      foreignLockKeys: [],
     };
   }
 
@@ -483,9 +490,10 @@ async function runSheet(
     });
   }
   const approved = recordableApprovals(imported.approved, written.entries, ctx.source);
+  const lockEntries = computeSheetLockEntries(ctx.source, merged, baseline, accepted);
   return {
     summary: withApprovalNotice(imported.summary, approved, false),
-    lockEntries: computeSheetLockEntries(ctx.source, merged, baseline, accepted),
+    lockEntries,
     provenance: await withHandoffApprovals(importProvenance(written, merged, accepted), {
       cwd: ctx.cwd,
       fs: ctx.fs,
@@ -496,6 +504,7 @@ async function runSheet(
       reviewer: ctx.reviewer,
     }),
     cacheAdditions: sheetCacheAdditions(accepted),
+    foreignLockKeys: foreignLockKeys(baseline, heldKeysOf(ctx.source, target), lockEntries),
   };
 }
 
@@ -522,7 +531,11 @@ async function importSheet(run: SheetImport, sheet: WorkbookSheet): Promise<Loca
     writeLockKeyFor(ctx.config.format, sheet.locale),
     ctx.fs,
     async () => {
-      const result = await runSheet(ctx, sheet, run.lock);
+      const live = withLockLocalesMoved(
+        await readLockFile(lockFilePath(ctx.cwd), ctx.fs),
+        run.carryOver.lock,
+      );
+      const result = await runSheet(ctx, sheet, live);
       const update = await updateLockFileLocale(
         ctx.cwd,
         ctx.fs,
@@ -532,7 +545,10 @@ async function importSheet(run: SheetImport, sheet: WorkbookSheet): Promise<Loca
         run.recordOptions,
       );
       collectSheetAdditions(run.cacheAdditions, sheet.locale, result.cacheAdditions);
-      return withProvenanceWriteNotice(result.summary, update.provenance);
+      return withLockEntriesDroppedNotice(
+        withProvenanceWriteNotice(result.summary, update.provenance),
+        result.foreignLockKeys,
+      );
     },
     run.lockOptions,
   );

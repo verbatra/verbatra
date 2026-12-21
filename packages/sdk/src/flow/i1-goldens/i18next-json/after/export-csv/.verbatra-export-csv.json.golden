@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "format": "csv",
+  "locales": [
+    "de",
+    "fr"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "locales": {
+    "de": {
+      "farewell": "e448282738417b4d",
+      "greeting": "2a00299eab22cfd0",
+      "items_one": "5d61cda3a44c2b3a",
+      "items_other": "883c4a727e7dcaa1",
+      "nested.body": "700a4d430e6c4fcb",
+      "nested.title": "90eff4a439de89f6"
+    },
+    "fr": {
+      "farewell": "e448282738417b4d",
+      "greeting": "2a00299eab22cfd0",
+      "items_one": "5d61cda3a44c2b3a",
+      "items_other": "883c4a727e7dcaa1",
+      "nested.body": "700a4d430e6c4fcb",
+      "nested.title": "90eff4a439de89f6"
+    }
+  }
+}

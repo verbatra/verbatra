@@ -1,0 +1,10 @@
+{
+  "greeting": "Hello {{name}}",
+  "farewell": "Goodbye",
+  "nested": {
+    "title": "Title",
+    "body": "Read <b>this</b> now"
+  },
+  "items_one": "{{count}} item",
+  "items_other": "{{count}} items"
+}

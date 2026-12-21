@@ -1,0 +1,7 @@
+﻿Key,Source,Current translation,Status,Translation,Source hash,Context,Review status,Review reasons
+farewell,Goodbye,[fr] Goodbye,unchanged,,e448282738417b4d,,ok,
+greeting,Hello {{name}},[fr] Hello {{name}},unchanged,,2a00299eab22cfd0,,ok,
+items_one,{{count}} item,[fr] {{count}} item,unchanged,,5d61cda3a44c2b3a,,ok,
+items_other,{{count}} items,[fr] {{count}} items,unchanged,,883c4a727e7dcaa1,,ok,
+nested.body,Read <b>this</b> now,[fr] Read <b>this</b> now,unchanged,,700a4d430e6c4fcb,,ok,
+nested.title,Title,[fr] Title,unchanged,,90eff4a439de89f6,,ok,

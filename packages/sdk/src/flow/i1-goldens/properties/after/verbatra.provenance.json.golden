@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "locales": {
+    "de": {
+      "greeting": {"origin":"machine","provider":"stub","valueHash":"9e92cfb29ba976a2"},
+      "menu.body": {"origin":"machine","provider":"stub","valueHash":"62db82f0d4631580"},
+      "menu.title": {"origin":"machine","provider":"stub","valueHash":"7bb67f1572f43206"}
+    },
+    "fr": {
+      "farewell": {"origin":"machine","provider":"stub","valueHash":"f57ad43c4915c4ee"},
+      "greeting": {"origin":"machine","provider":"stub","valueHash":"ed649e80a203e083"},
+      "menu.body": {"origin":"machine","provider":"stub","valueHash":"0de646fb6300f209"},
+      "menu.title": {"origin":"machine","provider":"stub","valueHash":"e940c8c2d314e1cf"}
+    }
+  }
+}

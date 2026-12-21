@@ -1,0 +1,5 @@
+﻿Key,Source,Current translation,Status,Translation,Source hash,Context,Review status,Review reasons
+farewell,Goodbye,[fr] Goodbye,unchanged,,e448282738417b4d,,ok,
+greeting,Hello {0},[fr] Hello {0},unchanged,,bfb948f7104ee8e0,,ok,
+menu.body,Read this now,[fr] Read this now,unchanged,,2154d378126c7b5c,,ok,
+menu.title,Title,[fr] Title,unchanged,,90eff4a439de89f6,,ok,

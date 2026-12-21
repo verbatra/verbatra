@@ -1,0 +1,61 @@
+{
+  "inSync": false,
+  "locales": [
+    {
+      "locale": "de",
+      "missing": 3,
+      "stale": 0,
+      "upToDate": 1,
+      "emptySource": 0,
+      "inSync": false,
+      "provenance": {
+        "byOrigin": {
+          "machine": 0,
+          "memory": 0,
+          "fuzzy": 0,
+          "agent": 0,
+          "human": 0,
+          "import": 0,
+          "unknown": 0,
+          "unrecorded": 1,
+          "external": 0
+        },
+        "byReviewState": {
+          "unreviewed": 1,
+          "approved": 0,
+          "rejected": 0
+        }
+      },
+      "protected": 0,
+      "incompletePlurals": []
+    },
+    {
+      "locale": "fr",
+      "missing": 4,
+      "stale": 0,
+      "upToDate": 0,
+      "emptySource": 0,
+      "inSync": false,
+      "provenance": {
+        "byOrigin": {
+          "machine": 0,
+          "memory": 0,
+          "fuzzy": 0,
+          "agent": 0,
+          "human": 0,
+          "import": 0,
+          "unknown": 0,
+          "unrecorded": 0,
+          "external": 0
+        },
+        "byReviewState": {
+          "unreviewed": 0,
+          "approved": 0,
+          "rejected": 0
+        }
+      },
+      "protected": 0,
+      "incompletePlurals": []
+    }
+  ]
+}

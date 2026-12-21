@@ -1,0 +1,13 @@
+{
+  "path": "<ROOT>/verbatra-translations",
+  "locales": [
+    {
+      "locale": "de",
+      "rows": 6
+    },
+    {
+      "locale": "fr",
+      "rows": 6
+    }
+  ]
+}

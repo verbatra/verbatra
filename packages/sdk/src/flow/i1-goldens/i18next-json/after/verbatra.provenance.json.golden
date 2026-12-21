@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "locales": {
+    "de": {
+      "greeting": {"origin":"machine","provider":"stub","valueHash":"89d6276c5fc4e0cf"},
+      "items_one": {"origin":"machine","provider":"stub","valueHash":"379fbcde81555ac6"},
+      "items_other": {"origin":"machine","provider":"stub","valueHash":"d9c8a315c409218f"},
+      "nested.body": {"origin":"machine","provider":"stub","valueHash":"e764fc7bbb20f0d5"},
+      "nested.title": {"origin":"machine","provider":"stub","valueHash":"7bb67f1572f43206"}
+    },
+    "fr": {
+      "farewell": {"origin":"machine","provider":"stub","valueHash":"f57ad43c4915c4ee"},
+      "greeting": {"origin":"machine","provider":"stub","valueHash":"23dfcaa0310a702c"},
+      "items_one": {"origin":"machine","provider":"stub","valueHash":"5ef29b7f0cfea9fd"},
+      "items_other": {"origin":"machine","provider":"stub","valueHash":"54e7c6e314ba1c4a"},
+      "nested.body": {"origin":"machine","provider":"stub","valueHash":"5d6cc906797c7a7a"},
+      "nested.title": {"origin":"machine","provider":"stub","valueHash":"e940c8c2d314e1cf"}
+    }
+  }
+}

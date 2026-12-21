@@ -1,0 +1,14 @@
+{
+  "greeting": "‏‮Hello‬‏ {{name}}",
+  "farewell": "‏‮Goodbye‬‏",
+  "nested": {
+    "title": "‏‮Title‬‏",
+    "body": "‏‮Read‬‏ <b>‏‮this‬‏</b> ‏‮now‬‏"
+  },
+  "items_one": "{{count}} ‏‮item‬‏",
+  "items_other": "{{count}} ‏‮items‬‏",
+  "items_zero": "{{count}} ‏‮items‬‏",
+  "items_two": "{{count}} ‏‮items‬‏",
+  "items_few": "{{count}} ‏‮items‬‏",
+  "items_many": "{{count}} ‏‮items‬‏"
+}
