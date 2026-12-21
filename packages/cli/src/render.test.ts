@@ -17,6 +17,7 @@ import {
   renderDiffHuman,
   renderError,
   renderExportHuman,
+  renderExtractHuman,
   renderHuman,
   renderLockWait,
   renderLockWaitHuman,
@@ -31,9 +32,12 @@ import {
 } from "./render.js";
 import {
   makeExportTmxResult,
+  makeExtractResult,
   makeImportTmxResult,
   makeLocale,
+  makePseudoResult,
   makeSummary,
+  makeTypesResult,
 } from "./test-support.js";
 
 describe("displayPath: paths relative to the working directory", () => {
@@ -1534,5 +1538,39 @@ describe("render: misplaced keys of a multi-pattern config", () => {
       qa: { errors: 0, warnings: 0, invalidSourceKeys: [] },
     });
     expect(text).toContain("belongs in locales/de/admin.json");
+  });
+});
+
+describe("render: pseudo, types and extract name every file of a multi-pattern config", () => {
+  it("prints one line per pseudolocale file and leaves the single-file line unchanged", () => {
+    const several = renderPseudoHuman(
+      makePseudoResult({
+        path: "/p/a/en-XA.json",
+        paths: ["/p/a/en-XA.json", "/p/b/en-XA.json"],
+        writtenPaths: ["/p/a/en-XA.json"],
+      }),
+      "/p",
+    );
+    const single = renderPseudoHuman(makePseudoResult({ path: "/p/a/en-XA.json" }), "/p");
+
+    expect(several).toContain("  wrote a/en-XA.json\n  unchanged b/en-XA.json");
+    expect(single.split("\n").filter((line) => line.includes("wrote"))).toEqual([
+      "  wrote a/en-XA.json",
+    ]);
+  });
+
+  it("lists every source file in the types and extract lines", () => {
+    const sourcePaths = ["a/en.json", "b/en.json"];
+
+    expect(renderTypesHuman(makeTypesResult({ sourcePaths }))).toContain(
+      "from a/en.json, b/en.json",
+    );
+    expect(renderExtractHuman(makeExtractResult({ sourcePaths, dryRun: true }))).toContain(
+      "no new keys found in the merged source (a/en.json, b/en.json)",
+    );
+    const added = [{ key: "nav.home", value: "Home", file: "src/nav.ts", line: 1 }];
+    const text = renderExtractHuman(makeExtractResult({ sourcePaths, dryRun: true, added }));
+    expect(text).toContain("1 key missing from the merged source (a/en.json, b/en.json)");
+    expect(text).not.toContain("would add");
   });
 });

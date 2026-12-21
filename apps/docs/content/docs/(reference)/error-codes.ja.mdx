@@ -85,6 +85,7 @@ verbatra が報告するすべての失敗には、安定したコードが付�
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | なし |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -593,6 +594,13 @@ CLI 自身がこれらのコードを報告します。同じ一覧は、`@verba
 
 - **発生元**：SDK のみ
 - **次の手順**：Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` が、複数の `files.pattern` エントリを持つ設定のソースカタログへ書き込もうとしました。コードで見つかった新しいキーには、所有するファイルがありません。ソースのルートを読む前に拒否されます。ドライランは受け付けられ、すべてのファイルを読みます。 <AvailableFrom version="0.15.0" />
+
+- **発生元**：`extract`
+- **次の手順**：Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 

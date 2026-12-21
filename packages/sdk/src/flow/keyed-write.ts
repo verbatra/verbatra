@@ -5,6 +5,7 @@ import { SdkError } from "../errors.js";
 import type { SdkFs } from "../fs.js";
 import { readSourceLayout, readTargetLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
+import { requiredAt } from "./required-at.js";
 import { displayPath, writeTargetResource } from "./write-target.js";
 
 export interface KeyedWrite {
@@ -70,22 +71,16 @@ export async function planKeyedWrites(
   const groups = groupByOwner(writes, source.ownerOfKey);
   const files = [...groups]
     .sort(([left], [right]) => left - right)
-    .flatMap(([index, owned]) => {
-      const file = layout.patterns[index];
-      const sourceFile = source.patterns[index];
-      /* v8 ignore next 3 -- the layout holds one file per configured pattern. */
-      if (file === undefined || sourceFile === undefined) {
-        return [];
-      }
-      return [
-        {
-          label: file.label,
-          path: file.path,
-          sourcePath: sourceFile.path,
-          resource: file.resource,
-          writes: owned,
-        },
-      ];
+    .map(([index, owned]) => {
+      const file = requiredAt(layout.patterns, index);
+      const sourceFile = requiredAt(source.patterns, index);
+      return {
+        label: file.label,
+        path: file.path,
+        sourcePath: sourceFile.path,
+        resource: file.resource,
+        writes: owned,
+      };
     });
   return { files, multi: true };
 }

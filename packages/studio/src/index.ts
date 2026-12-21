@@ -1,4 +1,3 @@
-export { SUPPORTS_MULTI_PATTERN } from "./multi-pattern-support.js";
 export { startStudioServer } from "./server/create-studio-server.js";
 export { DEFAULT_STUDIO_PORT } from "./server/default-port.js";
 export type { StudioServerErrorCode } from "./server/errors.js";
@@ -14,3 +13,4 @@ export type {
   StudioWatcher,
   StudioWatcherOptions,
 } from "./server/types.js";
+export { SUPPORTS_MULTI_PATTERN } from "./shared/multi-pattern-support.js";

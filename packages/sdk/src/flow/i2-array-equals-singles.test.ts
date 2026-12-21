@@ -1,3 +1,4 @@
+import { relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   expectArrayEqualsSingles,
@@ -69,9 +70,17 @@ const CASES: readonly FlowCase[] = [
   },
   {
     name: "pseudo",
+    supported: true,
     flow: async ({ config, cwd }) => {
-      const { path: _path, ...rest } = await pseudolocalize({ config, cwd });
-      return rest;
+      const { path, paths, writtenPaths, ...rest } = await pseudolocalize({ config, cwd });
+      expect(path).toBe(paths?.[0] ?? path);
+      const files = paths ?? [path];
+      const written = writtenPaths ?? (rest.written ? files : []);
+      return {
+        ...rest,
+        paths: files.map((file) => relative(cwd, file)),
+        writtenPaths: written.map((file) => relative(cwd, file)),
+      };
     },
   },
 ];

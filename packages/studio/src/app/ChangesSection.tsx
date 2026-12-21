@@ -31,6 +31,7 @@ import {
   withOpenRow,
 } from "../client/git-changes.js";
 import type { StructuredError } from "../client/state.js";
+import { breakAfterSlashes } from "./break-after-slashes.js";
 import { ErrorMessage } from "./ErrorMessage.js";
 import { Loading } from "./Loading.js";
 import { cn } from "./lib/cn.js";
@@ -381,7 +382,7 @@ function FileRow({
           data-git-path=""
           className="min-w-0 flex-1 basis-48 font-mono text-sm wrap-anywhere"
         >
-          {row.path}
+          {breakAfterSlashes(row.path)}
         </span>
       </div>
       {row.diffLocales.length > 0 ? (

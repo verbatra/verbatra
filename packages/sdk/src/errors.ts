@@ -215,6 +215,9 @@
  *   `readDirectory`, so no source file can be discovered. The member is optional on {@link SdkFs}
  *   precisely so an implementation written before extraction existed keeps compiling; this is the
  *   error it gets if it is then handed to {@link extract}.
+ * - `EXTRACT_MULTI_PATTERN_UNSUPPORTED`: {@link extract} was asked to write the source catalog of a
+ *   config that lists several `files.pattern` entries, where a new key found in code has no owning
+ *   file. Thrown before any source root is read. A dry run is accepted and reads every file.
  * - `TYPES_OUTPUT_CONFLICT`: {@link generateTypes} refused its output path. Before anything is
  *   read or written, it refuses a path that names no file, is absolute, climbs out of the working
  *   directory, or does not end in `.ts`, `.mts` or `.cts`, and one naming a configured locale
@@ -332,6 +335,7 @@ export type SdkErrorCode =
   | "SOURCE_UNWRITABLE"
   | "EXTRACT_NOT_CONFIGURED"
   | "EXTRACT_FS_UNSUPPORTED"
+  | "EXTRACT_MULTI_PATTERN_UNSUPPORTED"
   | "TYPES_OUTPUT_CONFLICT"
   | "TYPES_UNWRITABLE"
   | "TMX_OUTPUT_CONFLICT"

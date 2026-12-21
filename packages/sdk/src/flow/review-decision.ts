@@ -40,6 +40,7 @@ import { selectAdapter } from "../selection/select-adapter.js";
 import { readTarget } from "./diff-locales.js";
 import { readSourceMerged } from "./layout-source.js";
 import { carryOverBeforeWrite } from "./locale-carry-over.js";
+import { requiredAt } from "./required-at.js";
 import { selectLocales } from "./select-locales.js";
 import type { ValueMarker } from "./value-marker.js";
 import { writeTargetResource } from "./write-target.js";
@@ -324,15 +325,30 @@ async function rejectFiles(context: ReviewContext, reviewed: ReviewedValue): Pro
   const layoutContext = { config, cwd, resolver, fs, adapter };
   const source = await readSourceLayout(layoutContext);
   const layout = await readTargetLayout({ ...layoutContext, source, locale });
-  return (layout.holders.get(key) ?? []).flatMap((index) => {
-    const file = layout.patterns[index];
-    const owner = source.patterns[index] ?? source.patterns[0];
-    /* v8 ignore next 3 -- the layout holds one file per configured pattern, and a holder is one of them. */
-    if (file === undefined || owner === undefined) {
-      return [];
-    }
-    return [{ path: file.path, sourcePath: owner.path, resource: file.resource }];
+  const files = (layout.holders.get(key) ?? []).map((index) => {
+    const file = requiredAt(layout.patterns, index);
+    const holderSource = requiredAt(source.patterns, index);
+    return { path: file.path, sourcePath: holderSource.path, resource: file.resource };
   });
+  assertCopiesMatch(context, reviewed, files);
+  return files;
+}
+
+function assertCopiesMatch(
+  context: ReviewContext,
+  reviewed: ReviewedValue,
+  files: readonly RejectFile[],
+): void {
+  const reviewedHash = valueHash(reviewed.value);
+  for (const file of files) {
+    const held = file.resource.entries.get(context.key)?.value;
+    if (held !== undefined && valueHash(held) !== reviewedHash) {
+      throw new SdkError(
+        "REVIEW_REJECT_UNSUPPORTED",
+        `The ${context.locale} locale file ${displayPath(context, file.path)} holds a different copy of "${context.key}" than the one that was reviewed, so it was not rejected and nothing was written. Resolve or prune that copy first.`,
+      );
+    }
+  }
 }
 
 async function targetSnapshot(context: ReviewContext, path: string): Promise<Uint8Array> {

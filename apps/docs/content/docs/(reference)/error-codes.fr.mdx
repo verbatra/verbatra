@@ -84,6 +84,7 @@ Chaque code d'erreur avec sa famille et les codes de sortie avec lesquels il peu
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | aucun |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -592,6 +593,13 @@ Le fichier de la locale source n'a pas pu être écrit (`extract` uniquement) ; 
 
 - **Levé par** : le SDK uniquement
 - **Étape suivante** : Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` devait écrire le catalogue source d'une configuration qui liste plusieurs entrées `files.pattern`, où une nouvelle clé trouvée dans le code n'a pas de fichier propriétaire. Il est refusé avant la lecture de toute racine de code. Un essai à blanc est accepté et lit chaque fichier. <AvailableFrom version="0.15.0" />
+
+- **Levé par** : `extract`
+- **Étape suivante** : Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 

@@ -13,6 +13,7 @@ import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { errorMessage, SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { readMergedSource } from "../locale-path/merged-view.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import {
   assertLockAcquireTimeout,
@@ -24,6 +25,7 @@ import {
 import { assertLocksHeld } from "../lock/lock-ownership.js";
 import type { ScanProgressListener } from "../progress/types.js";
 import { selectAdapter } from "../selection/select-adapter.js";
+import { requiredAt } from "./required-at.js";
 import { requireExtractionConfig, runScan } from "./source-scan.js";
 import { callSiteKeysOf } from "./unused-key-forms.js";
 
@@ -46,6 +48,12 @@ export interface AddedKey {
 export interface ExtractResult {
   /** The source locale file the run targeted, relative to the run's working directory. */
   readonly sourcePath: string;
+  /**
+   * Every source locale file the run read, in config order, relative to the run's working
+   * directory. Present only when `files.pattern` lists several patterns, where
+   * {@link ExtractResult.sourcePath} is the first of them. Such a config only runs as a dry run.
+   */
+  readonly sourcePaths?: readonly string[];
   /** How many source files were read and scanned. */
   readonly scannedFiles: number;
   /** Keys that were not in the catalog and were added, in the order they were found. */
@@ -127,6 +135,10 @@ async function readExistingResource(
       { cause: error },
     );
   }
+}
+
+function multiPatternWriteMessage(count: number): string {
+  return `extract cannot write with ${count} files.pattern entries: a new key found in code has no owning file. Use a separate config per location (CLI: --cwd), or preview over the merged source with a dry run.`;
 }
 
 function presentCallSiteKeys(
@@ -219,7 +231,9 @@ function toAddedKey(key: ExtractedKey): AddedKey {
  * `readDirectory`, so no source file can be discovered.
  * @throws {@link SdkError} `UNKNOWN_FORMAT`: no adapter is registered for the configured format.
  * @throws {@link SdkError} `LOCALE_LAYOUT_INVALID`: the `files.pattern` and `files.localeStyle`
- * cannot be combined, or a configured locale has no valid path spelling under that style.
+ * cannot be combined or a configured locale has no valid path spelling under that style.
+ * @throws {@link SdkError} `EXTRACT_MULTI_PATTERN_UNSUPPORTED`: a write run (no `dryRun`) over a
+ * config that lists several `files.pattern` entries. Thrown before any source root is read.
  * @throws {@link SdkError} `LOCALE_PATH_COLLISION`: two configured locales resolve to the same path.
  * @throws {@link SdkError} `SOURCE_INVALID`: a source catalog exists but could not be parsed.
  * @throws {@link SdkError} `SOURCE_UNWRITABLE`: the source catalog could not be written. The
@@ -249,11 +263,21 @@ export async function extract(input: ExtractInput, deps: ExtractDeps = {}): Prom
   const fs = deps.fs ?? defaultFs;
   const adapter = selectAdapter(input.config.format, deps.adapterRegistry, fs);
   const resolver = createLocalePathResolver(cwd, input.config);
-  const sourcePath = resolver.pathFor(input.config.sourceLocale);
-  const scan = await runScan(extraction, cwd, fs, deps.createExtractor, input.onProgress);
+  const sourcePaths = resolver.pathsFor(input.config.sourceLocale);
+  const sourcePath = requiredAt(sourcePaths, 0);
+  const merged = sourcePaths.length > 1;
   const dryRun = input.dryRun === true;
+  if (merged && !dryRun) {
+    throw new SdkError(
+      "EXTRACT_MULTI_PATTERN_UNSUPPORTED",
+      multiPatternWriteMessage(sourcePaths.length),
+    );
+  }
+  const scan = await runScan(extraction, cwd, fs, deps.createExtractor, input.onProgress);
   const mergeMissingKeys = async (): Promise<readonly ExtractedKey[]> => {
-    const resource = await readExistingResource(sourcePath, input.config, fs, adapter);
+    const resource = merged
+      ? (await readMergedSource({ config: input.config, cwd, resolver, fs, adapter })).resource
+      : await readExistingResource(sourcePath, input.config, fs, adapter);
     const present = presentCallSiteKeys(resource, extraction.framework);
     const missing = scan.keys.filter((key) => !present.has(key.key));
     if (missing.length > 0 && !dryRun) {
@@ -274,6 +298,7 @@ export async function extract(input: ExtractInput, deps: ExtractDeps = {}): Prom
   const written = added.length > 0 && !dryRun;
   return {
     sourcePath: toReportedPath(cwd, sourcePath),
+    ...(merged ? { sourcePaths: sourcePaths.map((path) => toReportedPath(cwd, path)) } : {}),
     scannedFiles: scan.scannedFiles,
     added: added.map(toAddedKey),
     existingKeys: scan.keys.length - added.length,

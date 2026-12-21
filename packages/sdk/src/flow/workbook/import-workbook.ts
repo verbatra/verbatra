@@ -75,6 +75,7 @@ import {
 } from "../locale-failure.js";
 import { entriesRetained, foreignKeysOf, retainedKeys, unionOf } from "../locale-files.js";
 import { readTargetFile, readTargetResource } from "../read-target.js";
+import { requiredAt } from "../required-at.js";
 import { assertReviewer } from "../review-decision.js";
 import { inSourceOrder } from "../source-order.js";
 import type { LocaleSummary, RunSummary } from "../summary.js";
@@ -592,11 +593,7 @@ async function commitPattern(
 }> {
   const { ctx, sheet, imported, layout, held } = run;
   run.waiting.delete(pattern.index);
-  const file = layout.patterns[pattern.index];
-  /* v8 ignore next 3 -- the layout holds one file per configured pattern. */
-  if (file === undefined) {
-    return { baseline, approved: new Set() };
-  }
+  const file = requiredAt(layout.patterns, pattern.index);
   const accepted = acceptedBy(ctx, imported.accepted, pattern.index);
   const merged = mergeAccepted(ctx.source, file.resource, accepted);
   let written: LocaleResource = { ...file.resource, entries: merged };

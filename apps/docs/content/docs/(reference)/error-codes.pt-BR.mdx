@@ -84,6 +84,7 @@ Cada código de erro com sua família e os códigos de saída com que pode termi
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | nenhum |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -592,6 +593,13 @@ O `extract` recebeu um `deps.fs` que não implementa `readDirectory`, então nen
 
 - **Gerado por**: somente o SDK
 - **Próximo passo**: Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` foi chamado para gravar o catálogo de origem de uma configuração que lista várias entradas de `files.pattern`, onde uma chave nova encontrada no código não tem arquivo dono. É recusado antes de ler qualquer raiz de código. Uma execução simulada é aceita e lê todos os arquivos. <AvailableFrom version="0.15.0" />
+
+- **Gerado por**: `extract`
+- **Próximo passo**: Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 

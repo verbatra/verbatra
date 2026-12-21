@@ -1,6 +1,7 @@
 import { relative, resolve as resolvePath, sep } from "node:path";
 import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
+import { toPatternList } from "../locale-path/pattern-list.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { LOCK_FILE_NAME } from "../lock/lock-file.js";
 import { PROVENANCE_FILE_NAME } from "../lock/provenance-file.js";
@@ -109,15 +110,10 @@ export function toPosix(path: string, separator: string = sep): string {
   return separator === "/" ? path : path.split(separator).join("/");
 }
 
-function filePatterns(config: VerbatraConfig): readonly string[] {
-  const configured = config.files.pattern;
-  return typeof configured === "string" ? [configured] : configured;
-}
-
 export function watchedFiles(cwd: string, config: VerbatraConfig): WatchedFile[] {
   const root = resolvePath(cwd);
   const resolver = createLocalePathResolver(root, config);
-  const patterns = filePatterns(config);
+  const patterns = toPatternList(config.files.pattern);
   const byPath = new Map<string, { locales: string[]; pattern: string }>();
   for (const locale of [config.sourceLocale, ...config.targetLocales]) {
     for (const path of resolver.pathsFor(locale)) {

@@ -84,6 +84,7 @@ Jeder Fehlercode mit seiner Familie und den Exit-Codes, mit denen er einen CLI-L
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | keiner |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -592,6 +593,13 @@ Die Quell-Locale-Datei konnte nicht geschrieben werden (nur `extract`); `xliff` 
 
 - **Ausgelöst von**: nur das SDK
 - **Nächster Schritt**: Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` sollte den Quellkatalog einer Konfiguration schreiben, die mehrere `files.pattern`-Einträge auflistet, wo ein neuer Key aus dem Code keine zuständige Datei hat. Es wird abgelehnt, bevor ein Quellverzeichnis gelesen wird. Ein Dry-Run wird akzeptiert und liest jede Datei. <AvailableFrom version="0.15.0" />
+
+- **Ausgelöst von**: `extract`
+- **Nächster Schritt**: Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 

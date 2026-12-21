@@ -100,11 +100,12 @@ const TOOL_DESCRIPTORS: Record<AgentMethodName, ToolDescriptor> = {
   },
   [STATUS_CHECK_METHOD]: {
     description:
-      "Reports, per target locale, how many keys are missing, stale, or up to date against the source, as counts only. " +
+      "Reports, per target locale, how many keys are missing, stale, or up to date against the source, as counts, apart from misplaced keys. " +
       "Use it for a fast answer to how far a project has drifted before deciding whether any translation work is needed. " +
       "Do not use it when you need the affected key names, which only verbatra_status_diff returns. " +
       "The optional `locales` parameter narrows the report to the named target locales, an omitted `locales` covers every configured target locale, and an explicitly empty array is rejected as invalid params. " +
       "Each locale also carries the counts of who wrote its current values, by origin and by review state, read from the project's provenance file and left out when that file is corrupt or from a newer verbatra. " +
+      "For a config with several files.pattern entries, a locale also lists misplaced keys (key, expectedIn, foundIn): translated keys that sit in a target file other than the one their source key belongs to. Any of them makes the locale out of sync and is counted in none of missing, stale or up to date; the field is absent otherwise. " +
       "Read-only: it calls no provider and writes nothing.",
     readOnlyHint: true,
     untrustedContentHint: false,
@@ -117,6 +118,7 @@ const TOOL_DESCRIPTORS: Record<AgentMethodName, ToolDescriptor> = {
       "Do not use it as a content view: it returns key names, never translated values, and the lists are uncapped, so a large project returns a large result. " +
       "The optional `locales` parameter narrows the report to the named target locales, an omitted `locales` covers every configured target locale, and an explicitly empty array is rejected as invalid params. " +
       "Each locale also names the origin of every changed key's current value, one of machine, memory, fuzzy, agent, human, import, unknown, unrecorded, or external, so you can see whose work a re-translation would replace; that is left out when the provenance file is corrupt or from a newer verbatra. " +
+      "For a config with several files.pattern entries, a locale also lists misplaced keys (key, expectedIn, foundIn), which count as pending because a translate run moves them, strayCopies (a key the owning file and another file both hold), and orphanedIn (the files holding each orphaned key); all three are absent otherwise. " +
       "Read-only: it calls no provider and writes nothing.",
     readOnlyHint: true,
     untrustedContentHint: true,

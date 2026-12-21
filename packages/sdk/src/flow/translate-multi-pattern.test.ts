@@ -438,7 +438,9 @@ describe("translate with several patterns", () => {
     const notice = summary.locales[0]?.notices.find(
       (entry) => entry.code === "LOCK_ENTRIES_DROPPED",
     );
-    expect(notice?.message).toContain('neither the source files nor the "en" files');
+    expect(notice?.message).toBe(
+      '1 key recorded for "en" in verbatra.lock.json appear in neither the source files nor the "en" files, so this run removed its lock entries and provenance records. They were either removed from all of them or belong to another config in this directory. If another config shares this directory, give each config its own project root with --cwd so they stop sharing verbatra.lock.json.',
+    );
   });
 
   it.each([

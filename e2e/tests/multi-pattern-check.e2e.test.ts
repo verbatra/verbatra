@@ -4,7 +4,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   type Consumer,
   parseEnvelope,
-  readJsonIn,
   readSharedConsumer,
   runVerbatra,
   writeJsonIn,
@@ -21,11 +20,6 @@ interface CheckJson {
     misplaced?: { key: string; expectedIn: string; foundIn: string[] }[];
   }[];
   qa: { errors: number; warnings: number };
-}
-
-interface LockJson {
-  version: number;
-  locales: Record<string, Record<string, string>>;
 }
 
 interface Unit {
@@ -103,37 +97,25 @@ function runIn(dir: string, args: string[]) {
   return runVerbatra(consumer, [...args, "--cwd", dir], { env: NO_KEYS });
 }
 
-async function baselineLock(root: string): Promise<LockJson> {
-  const union: LockJson = { version: 1, locales: {} };
-  for (const unit of UNITS) {
-    const dir = join(root, `baseline-${unit.id}`);
-    await seed(dir, [unit]);
-    const exported = await runIn(dir, [
-      "export",
-      "--include-unchanged",
-      "--format",
-      "xliff2",
-      "--out",
-      "ho",
-    ]);
-    expect(exported.exitCode).toBe(0);
-    const imported = await runIn(dir, ["import", "ho"]);
-    expect(imported.exitCode).toBe(0);
-    const lock = await readJsonIn<LockJson>(dir, "verbatra.lock.json");
-    union.version = lock.version;
-    for (const [locale, entries] of Object.entries(lock.locales)) {
-      union.locales[locale] = { ...union.locales[locale], ...entries };
-    }
-  }
-  return union;
+async function recordBaseline(dir: string): Promise<void> {
+  const exported = await runIn(dir, [
+    "export",
+    "--include-unchanged",
+    "--format",
+    "csv",
+    "--out",
+    "handoff",
+  ]);
+  expect(exported.exitCode).toBe(0);
+  const imported = await runIn(dir, ["import", "handoff", "--format", "csv"]);
+  expect(imported.exitCode).toBe(0);
 }
 
 describe("one array config over a reporter-shaped project, provider none, no key", () => {
-  it("check --qa is green on a lock that is the union of per-module baselines, and red once a source value changes", async () => {
-    const root = join(consumer.dir, "multi-pattern-check");
-    const dir = join(root, "project");
+  it("check --qa is green after export --include-unchanged and import, and red once a source value changes", async () => {
+    const dir = join(consumer.dir, "multi-pattern-check");
     await seed(dir, UNITS);
-    await writeJsonIn(dir, "verbatra.lock.json", await baselineLock(root));
+    await recordBaseline(dir);
 
     const green = await runIn(dir, ["check", "--qa", "--json"]);
     expect(green.exitCode).toBe(0);

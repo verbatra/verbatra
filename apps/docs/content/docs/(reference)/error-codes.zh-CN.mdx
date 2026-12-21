@@ -84,6 +84,7 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | 无 |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -592,6 +593,13 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 - **触发来源**：仅 SDK
 - **下一步**：Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` 被要求写入列出多个 `files.pattern` 条目的配置的源目录，而在代码中找到的新 key 没有所属文件。它会在读取任何源码根目录之前被拒绝。试运行会被接受，并读取每个文件。 <AvailableFrom version="0.15.0" />
+
+- **触发来源**：`extract`
+- **下一步**：Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 

@@ -266,9 +266,18 @@ describe("provenance: the set of SDK functions that write a locale file is close
 
   it("each keyed-write caller writes a locale file only through writeKeyedFile", async () => {
     const root = join(import.meta.dirname, "..");
-    for (const path of WRITERS_VIA_KEYED_WRITE.keys()) {
-      expect(await readTextFile(join(root, path))).toContain("writeKeyedFile(");
+    const callers: string[] = [];
+    for (const path of await sourceFiles(root)) {
+      const name = relative(root, path);
+      if (
+        name !== "flow/keyed-write.ts" &&
+        (await readTextFile(path)).includes("writeKeyedFile(")
+      ) {
+        callers.push(name);
+      }
     }
+
+    expect(callers.sort()).toEqual([...WRITERS_VIA_KEYED_WRITE.keys()].sort());
   });
 });
 
