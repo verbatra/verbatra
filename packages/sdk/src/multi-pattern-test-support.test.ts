@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  canonicalResult,
   deepUnion,
   type HarnessArtifacts,
   mergeField,
   mergeSingleResults,
-  serializeLock,
+  ORDERED_LIST_FIELDS,
+  SORTED_LIST_FIELDS,
   unionArtifacts,
 } from "./multi-pattern-test-support.js";
 
@@ -48,9 +48,55 @@ describe("mergeField", () => {
     expect(mergeField("notices", [[a, b], [a], [c]])).toEqual([a, b, c]);
   });
 
-  it("sums numbers and sorts key lists", () => {
+  it("sums numbers", () => {
     expect(mergeField("missing", [1, 2, 3])).toBe(6);
-    expect(mergeField("translated", [["b"], ["a", "c"]])).toEqual(["a", "b", "c"]);
+  });
+
+  it("merges a sorted list field into a sorted union, which concatenation would get wrong", () => {
+    const singles = [["footer", "unsubscribe"], ["incident.body"], ["alpha"]];
+
+    expect(mergeField("missing", singles)).toEqual([
+      "alpha",
+      "footer",
+      "incident.body",
+      "unsubscribe",
+    ]);
+    expect(singles.flat()).not.toEqual(mergeField("missing", singles));
+  });
+
+  it("sorts record items of a sorted list field by their key", () => {
+    const b = { key: "b", reasons: ["x"] };
+    const a = { key: "a", reasons: ["y"] };
+
+    expect(mergeField("needsReview", [[b], [a]])).toEqual([a, b]);
+    expect(() => mergeField("needsReview", [[{ reasons: [] }]])).toThrow(/no sort key/);
+  });
+
+  it("concatenates an ordered list field in config order, which sorting would get wrong", () => {
+    const singles = [["verifyEmail.body", "resetPassword.subject"], ["footer"], ["a.first"]];
+
+    expect(mergeField("translated", singles)).toEqual([
+      "verifyEmail.body",
+      "resetPassword.subject",
+      "footer",
+      "a.first",
+    ]);
+    expect(mergeField("translated", singles)).not.toEqual([...singles.flat()].sort());
+    expect(mergeField("malformedRows", [[{ row: 3 }], [{ row: 1 }]])).toEqual([
+      { row: 3 },
+      { row: 1 },
+    ]);
+  });
+
+  it("names every list field in exactly one rule", () => {
+    for (const field of SORTED_LIST_FIELDS) {
+      expect(ORDERED_LIST_FIELDS.has(field)).toBe(false);
+    }
+  });
+
+  it("throws on an unknown list field, even an empty one", () => {
+    expect(() => mergeField("newFindings", [["a"], ["b"]])).toThrow(/unknown list field/);
+    expect(() => mergeField("newFindings", [[], []])).toThrow(/newFindings/);
   });
 
   it("groups locale entries into one per locale, in first-seen order", () => {
@@ -95,32 +141,15 @@ describe("mergeSingleResults and canonicalResult", () => {
     expect(merged).toEqual({ inSync: false, locales: [{ locale: "en", upToDate: 3 }] });
     expect(() => mergeSingleResults(["x"])).toThrow(/results are not records/);
   });
-
-  it("keeps locale order and locale-id lists raw but sorts other lists", () => {
-    expect(
-      canonicalResult({
-        locales: [{ locale: "fr", translated: ["b", "a"] }, { locale: "en" }],
-        succeeded: ["fr", "en"],
-        notices: [{ code: "B" }, { code: "A" }],
-      }),
-    ).toEqual({
-      locales: [{ locale: "fr", translated: ["a", "b"] }, { locale: "en" }],
-      succeeded: ["fr", "en"],
-      notices: [{ code: "A" }, { code: "B" }],
-    });
-  });
 });
 
 describe("unionArtifacts", () => {
-  it("serializes the union lock in the writer's canonical form", () => {
+  it("serializes the union lock through the writer's own serializer", () => {
     const union = unionArtifacts([
       artifacts({ lock: { version: 1, locales: { fr: { b: "1" }, en: { z: "2" } } } }),
       artifacts({ lock: { version: 1, locales: { en: { a: "3" } } } }),
     ]);
 
-    expect(union.lockText).toBe(
-      serializeLock({ version: 1, locales: { en: { a: "3", z: "2" }, fr: { b: "1" } } }),
-    );
     expect(union.lockText).toBe(
       `${JSON.stringify({ version: 1, locales: { en: { a: "3", z: "2" }, fr: { b: "1" } } }, null, 2)}\n`,
     );
