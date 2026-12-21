@@ -1,0 +1,1 @@
+{"ok":true,"version":1,"command":"types","result":{"path":"<ROOT>/verbatra-types.d.ts","sourcePath":"locales/en.json","keys":7,"withArguments":4,"unresolved":[],"excluded":[],"plural":["items_one","items_other"],"written":true,"stale":true,"missing":true,"check":false}}
