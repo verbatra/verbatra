@@ -130,7 +130,12 @@ async function seed(fixture: Fixture): Promise<void> {
 }
 
 async function pinTree(fixture: string, prefix: string, dir: string): Promise<void> {
-  for (const file of await listFiles(join(projectDir, dir))) {
+  const actual = await listFiles(join(projectDir, dir));
+  const pinned = (await listFiles(join(GOLDEN_ROOT, fixture, prefix))).map((file) =>
+    file.replace(/\.golden$/, ""),
+  );
+  expect(actual).toEqual(pinned);
+  for (const file of actual) {
     const text = await readFile(join(projectDir, dir, file), "utf8");
     await expectGolden(fixture, `${prefix}/${file}`, normalize(text));
   }

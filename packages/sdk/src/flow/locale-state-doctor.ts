@@ -1,3 +1,4 @@
+import type { LocaleResource } from "@verbatra/core";
 import type { FormatAdapter } from "@verbatra/format-adapters";
 import {
   CACHE_FILE_NAME,
@@ -90,34 +91,55 @@ const REMEDY =
 
 type LockFile = Awaited<ReturnType<typeof readLockFile>>;
 
-async function foreignCountFor(
+interface LocaleScan {
+  readonly count?: string;
+  readonly unreadable?: string;
+}
+
+async function scanLocale(
   locale: string,
   lock: LockFile,
   source: SourceLayout,
   context: LayoutContext,
-): Promise<number> {
+): Promise<LocaleScan> {
+  const baseline = baselineFor(lock, locale);
+  let target: LocaleResource;
   try {
-    const { target } = await readLocaleView(context, source, locale);
-    return foreignLockKeys(baselineFor(lock, locale), heldKeysOf(source.merged.resource, target))
-      .length;
-  } catch {
-    return 0;
+    target = (await readLocaleView(context, source, locale)).target;
+  } catch (error) {
+    return baseline.size === 0 ? {} : { unreadable: `"${locale}" (${errorMessage(error)})` };
   }
+  const foreign = foreignLockKeys(baseline, heldKeysOf(source.merged.resource, target)).length;
+  return foreign > 0 ? { count: `"${locale}" ${foreign}` } : {};
 }
 
-function foreignLockText(counts: readonly string[], several: boolean): string {
-  const where = several
-    ? "keys in none of the source files or the locale's files"
-    : "keys in neither the source file nor the locale's file";
-  const gone = several
-    ? "They were removed from all of them, a pattern was removed from files.pattern,"
-    : "They were deleted from both files,";
-  return (
-    `${LOCK_FILE_NAME} holds entries for ${where}: ${counts.join(", ")}. The next translate or import ` +
-    `run removes them, along with their provenance records. ${gone} ` +
-    "or belong to another config in this directory; if so, give each config its own project " +
-    "root with --cwd so they stop sharing the file."
-  );
+function foreignLockText(
+  counts: readonly string[],
+  unreadable: readonly string[],
+  several: boolean,
+): string | undefined {
+  const parts: string[] = [];
+  if (counts.length > 0) {
+    const where = several
+      ? "keys in none of the source files or the locale's files"
+      : "keys in neither the source file nor the locale's file";
+    const gone = several
+      ? "They were removed from all of them, a pattern was removed from files.pattern,"
+      : "They were deleted from both files,";
+    parts.push(
+      `${LOCK_FILE_NAME} holds entries for ${where}: ${counts.join(", ")}. The next translate or import ` +
+        `run removes their lock entries. ${gone} ` +
+        "or belong to another config in this directory; if so, give each config its own project " +
+        "root with --cwd so they stop sharing the file.",
+    );
+  }
+  if (unreadable.length > 0) {
+    parts.push(
+      `${LOCK_FILE_NAME} holds entries for locale files that could not be read, so their keys ` +
+        `could not be checked: ${unreadable.join(", ")}.`,
+    );
+  }
+  return parts.length === 0 ? undefined : parts.join(" ");
 }
 
 async function foreignLockLine(
@@ -141,13 +163,17 @@ async function foreignLockLine(
     return undefined;
   }
   const counts: string[] = [];
+  const unreadable: string[] = [];
   for (const locale of config.targetLocales) {
-    const count = await foreignCountFor(locale, lock, source, context);
-    if (count > 0) {
-      counts.push(`"${locale}" ${count}`);
+    const found = await scanLocale(locale, lock, source, context);
+    if (found.count !== undefined) {
+      counts.push(found.count);
+    }
+    if (found.unreadable !== undefined) {
+      unreadable.push(found.unreadable);
     }
   }
-  return counts.length === 0 ? undefined : foreignLockText(counts, source.patterns.length > 1);
+  return foreignLockText(counts, unreadable, source.patterns.length > 1);
 }
 
 export async function describeLocaleState(
