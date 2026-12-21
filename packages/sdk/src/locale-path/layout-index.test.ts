@@ -152,6 +152,13 @@ describe("readSourceLayout with several patterns", () => {
     );
   });
 
+  it("refuses a plural family split across a dotted key and a nested path (E2)", async () => {
+    const { context } = await multiProject({ "a.b_one": "one" }, { a: { b_other: "many" } });
+    const error = await sourceError(context);
+    expect(error.code).toBe("SOURCE_KEY_CONFLICT");
+    expect(error.message).toContain("A plural family must live in one source file.");
+  });
+
   it("accepts plural families that each live in one file", async () => {
     const { context } = await multiProject(
       { item_one: "one", item_other: "many" },

@@ -113,8 +113,12 @@ function assertPluralFamiliesWhole(files: readonly SourceFileView[]): void {
   files.forEach((file, fileIndex) => {
     const seen = new Set<string>();
     for (const key of file.read.resource.entries.keys()) {
-      const base = pluralBaseKey(key);
-      if (base === undefined || seen.has(base)) {
+      const rawBase = pluralBaseKey(key);
+      if (rawBase === undefined) {
+        continue;
+      }
+      const base = decodeKeyToSegments(rawBase).join(".");
+      if (seen.has(base)) {
         continue;
       }
       seen.add(base);
