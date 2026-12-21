@@ -1185,7 +1185,7 @@ O `verbatra.limits.json` não pôde ser usado (ilegível, não é um arquivo reg
 
 ### LOCK_ENTRIES_DROPPED
 
-O `verbatra.lock.json` tinha entradas de chaves que não estão nem no arquivo de origem nem no arquivo deste locale, e a execução as substituiu. As chaves foram apagadas dos dois arquivos ou pertencem a outra configuração do mesmo diretório, que compartilha com esta o arquivo de bloqueio e o `verbatra.provenance.json`. As entradas de bloqueio e os registros de proveniência delas se foram. A mensagem informa a quantidade. As chaves podadas por esta execução não contam. Uma simulação não gera o aviso, e a próxima execução não encontra mais nada a descartar. O `verbatra doctor` avisa em Locale state antes que uma execução as apague. <AvailableFrom version="0.14.1" />
+O `verbatra.lock.json` tinha entradas de chaves que não estão nem no arquivo de origem nem no arquivo deste locale, e a execução as substituiu. As chaves foram apagadas dos dois arquivos ou pertencem a outra configuração do mesmo diretório, que compartilha com esta o arquivo de bloqueio e o `verbatra.provenance.json`. As entradas de bloqueio delas se foram. A mensagem informa a quantidade. As chaves podadas por esta execução não contam. Uma simulação não gera o aviso, e uma nova execução da mesma configuração não encontra mais nada a descartar enquanto seus arquivos e o arquivo de bloqueio não mudarem. O `verbatra doctor` avisa em Locale state antes que uma execução as apague. <AvailableFrom version="0.14.1" />
 
 - **Gerado por**: `translate`, `watch`, `import`
 - **Código de saída**: nenhum

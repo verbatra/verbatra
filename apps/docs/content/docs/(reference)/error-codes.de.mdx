@@ -1199,7 +1199,7 @@ Das Festhalten dieser Locale hätte `verbatra.provenance.json` über die Größe
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` hielt Einträge für Keys, die weder in der Quelldatei noch in der Datei dieser Locale vorkommen, und der Lauf hat sie ersetzt. Die Keys wurden entweder aus beiden Dateien gelöscht oder gehören zu einer anderen Konfiguration im selben Verzeichnis, die sich die Lock-Datei und `verbatra.provenance.json` mit dieser teilt. Ihre Lock-Einträge und Provenienz-Einträge sind weg. Die Meldung nennt die Anzahl. Keys, die dieser Lauf bereinigt hat, zählen nicht. Ein Probelauf löst nichts aus, und der nächste Lauf findet nichts mehr zu verwerfen. `verbatra doctor` warnt unter Locale state, bevor ein Lauf sie löscht. <AvailableFrom version="0.14.1" />
+`verbatra.lock.json` hielt Einträge für Keys, die weder in der Quelldatei noch in der Datei dieser Locale vorkommen, und der Lauf hat sie ersetzt. Die Keys wurden entweder aus beiden Dateien gelöscht oder gehören zu einer anderen Konfiguration im selben Verzeichnis, die sich die Lock-Datei und `verbatra.provenance.json` mit dieser teilt. Ihre Lock-Einträge sind weg. Die Meldung nennt die Anzahl. Keys, die dieser Lauf bereinigt hat, zählen nicht. Ein Probelauf löst nichts aus, und ein erneuter Lauf derselben Konfiguration findet nichts mehr zu verwerfen, solange sich ihre Dateien und die Lock-Datei nicht ändern. `verbatra doctor` warnt unter Locale state, bevor ein Lauf sie löscht. <AvailableFrom version="0.14.1" />
 
 - **Ausgelöst von**: `translate`, `watch`, `import`
 - **Exit-Code**: keiner
