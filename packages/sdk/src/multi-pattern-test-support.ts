@@ -4,7 +4,9 @@ import { dirname, join, relative } from "node:path";
 import { expect } from "vitest";
 import type { VerbatraConfig } from "./config/schema.js";
 import { exportWorkbook } from "./flow/workbook/export-workbook.js";
+import { serializeLockFile } from "./lock/lock-file.js";
 import { type ProvenanceFile, serializeProvenanceFile } from "./lock/provenance-file.js";
+import type { LockFile } from "./lock/types.js";
 import { baseConfig } from "./test-support.js";
 
 export interface MailUnit {
@@ -106,7 +108,7 @@ export async function seedMailProject(root: string, units: readonly MailUnit[]):
     await put(
       root,
       "verbatra.lock.json",
-      serializeLock({ version: 1, locales: lock as Record<string, Record<string, string>> }),
+      serializeLockFile({ version: 1, locales: lock as LockFile["locales"] }),
     );
   }
   if (Object.keys(provenance).length > 0) {
@@ -225,10 +227,6 @@ const LOCALE_ID_LISTS = new Set(["succeeded", "partial", "failed"]);
 const STATUS_ORDER = ["succeeded", "partial", "failed"];
 const IDENTICAL_FIELDS = new Set(["dryRun", "mode", "locale", "path", "format", "version"]);
 
-function byJson(a: unknown, b: unknown): number {
-  return JSON.stringify(a).localeCompare(JSON.stringify(b));
-}
-
 function fail(field: string, why: string): never {
   throw new Error(`I2 harness: no merge rule for field "${field}" (${why}); add one`);
 }
@@ -284,24 +282,73 @@ function mergeLocaleEntries(
   return [...byLocale.values()].map((group) => mergeRecords(group));
 }
 
+export const SORTED_LIST_FIELDS: ReadonlySet<string> = new Set([
+  "missing",
+  "changed",
+  "orphaned",
+  "unchanged",
+  "emptySource",
+  "pruned",
+  "cacheHits",
+  "fuzzyHits",
+  "generated",
+  "integrityMismatches",
+  "integrityRefusals",
+  "providerFailures",
+  "budgetWithheld",
+  "sensitiveWithheld",
+  "unfilled",
+  "protected",
+  "needsReview",
+  "incompletePlurals",
+]);
+
+export const ORDERED_LIST_FIELDS: ReadonlySet<string> = new Set([
+  "translated",
+  "invalidIcuSource",
+  "malformedRows",
+  "duplicateKeys",
+  "copied",
+  "unreviewed",
+]);
+
+function sortKeyOf(item: unknown): string {
+  if (isString(item)) {
+    return item;
+  }
+  if (isRecord(item) && isString(item.key)) {
+    return item.key;
+  }
+  return fail("<sorted list>", `item has no sort key: ${JSON.stringify(item)}`);
+}
+
+function sortedUnion(lists: readonly unknown[][]): unknown[] {
+  return uniqueInOrder(lists.flat())
+    .map((item) => ({ item, key: sortKeyOf(item) }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map(({ item }) => item);
+}
+
 function mergeArrayField(field: string, lists: readonly unknown[][]): unknown {
+  if (field === "locales") {
+    const entries = lists.flat();
+    return entries.every(hasLocale)
+      ? mergeLocaleEntries(entries)
+      : fail(field, "entries without a locale");
+  }
   if (LOCALE_ID_LISTS.has(field)) {
     return uniqueInOrder(lists.flat());
   }
   if (field === "notices") {
     return mergeNotices(lists);
   }
-  const all = lists.flat();
-  if (all.every(hasLocale)) {
-    return mergeLocaleEntries(all);
+  if (SORTED_LIST_FIELDS.has(field)) {
+    return sortedUnion(lists);
   }
-  if (all.every(isString)) {
-    return [...all].sort();
+  if (ORDERED_LIST_FIELDS.has(field)) {
+    return lists.flat();
   }
-  if (all.every(isRecord)) {
-    return [...all].sort(byJson);
-  }
-  return fail(field, "array of mixed or unsupported items");
+  return fail(field, "unknown list field");
 }
 
 export function mergeField(field: string, values: readonly unknown[]): unknown {
@@ -356,37 +403,6 @@ export function mergeSingleResults(results: readonly unknown[]): unknown {
   return fail("<result>", "results are not records");
 }
 
-export function canonicalResult(value: unknown, field = ""): unknown {
-  if (Array.isArray(value)) {
-    const items = value.map((item) => canonicalResult(item));
-    if (LOCALE_ID_LISTS.has(field) || field === "locales") {
-      return items;
-    }
-    return items.every(isString) ? [...items].sort() : [...items].sort(byJson);
-  }
-  if (isRecord(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [key, canonicalResult(child, key)]),
-    );
-  }
-  return value;
-}
-
-function sortRecord<T>(record: Record<string, T>): Record<string, T> {
-  return Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1)));
-}
-
-export function serializeLock(lock: {
-  readonly version: number;
-  readonly locales: Record<string, Record<string, string>>;
-}): string {
-  const locales: Record<string, unknown> = {};
-  for (const [locale, entries] of Object.entries(sortRecord(lock.locales))) {
-    locales[locale] = sortRecord(entries);
-  }
-  return `${JSON.stringify({ version: lock.version, locales }, null, 2)}\n`;
-}
-
 export function deepUnion(left: unknown, right: unknown): Record<string, unknown> {
   if (!isRecord(left) || !isRecord(right)) {
     throw new Error("I2 harness: deepUnion needs two records");
@@ -435,10 +451,10 @@ export function unionArtifacts(parts: readonly HarnessArtifacts[]): HarnessArtif
     unknown
   > | null;
   return {
-    result: canonicalResult(mergeSingleResults(parts.map((part) => part.result))),
+    result: mergeSingleResults(parts.map((part) => part.result)),
     files: unionFiles(parts),
     lock,
-    lockText: lock === null ? null : serializeLock(lock as Parameters<typeof serializeLock>[0]),
+    lockText: lock === null ? null : serializeLockFile(lock as unknown as LockFile),
     provenance,
     provenanceText:
       provenance === null ? null : serializeProvenanceFile(provenance as unknown as ProvenanceFile),
@@ -576,7 +592,7 @@ export async function runI2(
     const arrayResult = await flow(contextOf(project, "array", project.arrayRoot, project.units));
     const array = await collectArtifacts(project.arrayRoot, arrayResult);
     return {
-      array: { ...array, result: canonicalResult(array.result) },
+      array,
       singles,
       union: unionArtifacts(singles),
     };
