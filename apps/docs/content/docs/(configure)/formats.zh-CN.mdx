@@ -79,7 +79,7 @@ files: {
 一个锁文件覆盖全部文件，键属于其源文件包含它的那个文件（[规则](/zh-CN/docs/config-file#语言环境与文件)）。共享的键会以 [`SOURCE_KEY_CONFLICT`](/zh-CN/docs/error-codes#source_key_conflict) 失败。
 
 <Callout type="warn" title="重叠的命名空间保留各自的根目录">
-共享键的命名空间，以及 `i18next-json` 以外的所有格式，每个都需要一份配置。同一目录中的配置共享 `verbatra.lock.json` 和 `verbatra.provenance.json`，每次运行都会用自己文件的键替换该语言环境的条目，因此较早配置中的修改会被视为已同步。`translate`、`import` 和 `watch` 会发出 [`LOCK_ENTRIES_DROPPED`](/zh-CN/docs/error-codes#lock_entries_dropped)，`verbatra doctor` 会提前警告。给每份配置单独的项目根目录，并用 `--cwd` 传入（模式可以以 `../` 开头；git 视图把这类文件当作位于项目之外）。删除丢失的键（或其目标文件），即可重新翻译。
+共享键的命名空间，以及 `i18next-json` 以外的所有格式，每个都需要一份配置。同一目录中的配置共享 `verbatra.lock.json` 和 `verbatra.provenance.json`，每次运行都会用自己文件的键替换该语言环境的条目，因此较早配置中的修改会被视为已同步。`translate`、`import` 和 `watch` 会发出 [`LOCK_ENTRIES_DROPPED`](/zh-CN/docs/error-codes#lock_entries_dropped)，`verbatra doctor` 会提前警告。通知只覆盖该配置所有文件中都不存在的键；两个配置都使用的键（例如共用的 `title`）不会被检测到。给每份配置单独的项目根目录，并用 `--cwd` 传入（模式可以以 `../` 开头；git 视图把这类文件当作位于项目之外）。删除丢失的键（或其目标文件），即可重新翻译。
 </Callout>
 
 ```bash

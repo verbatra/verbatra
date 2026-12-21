@@ -9,8 +9,11 @@ export function heldKeysOf(source: LocaleResource, target: LocaleResource): Read
 export function foreignLockKeys(
   baseline: ReadonlyMap<string, string>,
   heldKeys: ReadonlySet<string>,
+  rewritten: Readonly<Record<string, string>> = {},
 ): readonly string[] {
-  return [...baseline.keys()].filter((key) => !heldKeys.has(key)).sort();
+  return [...baseline.keys()]
+    .filter((key) => !heldKeys.has(key) && !Object.hasOwn(rewritten, key))
+    .sort();
 }
 
 function lockEntriesDroppedNotice(locale: string, count: number, several: boolean): SdkNotice {
@@ -23,7 +26,7 @@ function lockEntriesDroppedNotice(locale: string, count: number, several: boolea
     message:
       `${count} ${count === 1 ? "key" : "keys"} recorded for "${locale}" in ${LOCK_FILE_NAME} ` +
       `${where}, so this run removed ` +
-      `${count === 1 ? "its" : "their"} lock entries and provenance records. They were either ` +
+      `${count === 1 ? "its" : "their"} lock ${count === 1 ? "entry" : "entries"}. They were either ` +
       `${gone} or belong to another config in this directory. If another ` +
       "config shares this directory, give each config its own project root with --cwd so they " +
       `stop sharing ${LOCK_FILE_NAME}.`,

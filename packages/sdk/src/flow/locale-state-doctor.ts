@@ -133,7 +133,7 @@ function foreignLockText(counts: readonly string[], several: boolean): string {
     : "They were deleted from both files,";
   return (
     `${LOCK_FILE_NAME} holds entries for ${where}: ${counts.join(", ")}. The next translate or import ` +
-    `run removes them, along with their provenance records. ${gone} ` +
+    `run removes their lock entries. ${gone} ` +
     "or belong to another config in this directory; if so, give each config its own project " +
     "root with --cwd so they stop sharing the file."
   );
