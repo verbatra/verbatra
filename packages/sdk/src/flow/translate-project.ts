@@ -442,6 +442,7 @@ async function runDryLocale(
     source: context.sourceLayout,
     target,
     baseline: baselineFor(lock, targetLocale),
+    generatePlurals: context.generatePlurals,
     build: (pattern, file, baseline) =>
       buildLocaleRunParams(context, targetLocale, baseline, pattern, file),
     run: runLocale,
@@ -451,10 +452,10 @@ async function runDryLocale(
 
 function entriesRetained(
   baseline: ReadonlyMap<string, string>,
-  retain: ReadonlySet<string>,
+  held: (key: string) => boolean,
   owned: Record<string, string>,
 ): Record<string, string> {
-  const kept = [...baseline].filter(([key]) => retain.has(key));
+  const kept = [...baseline].filter(([key]) => held(key));
   return { ...Object.fromEntries(kept), ...owned };
 }
 
@@ -464,7 +465,11 @@ async function commitLocaleFile(
   result: LocaleRunResult,
   commit: FileCommit,
 ): Promise<FileCommitted> {
-  const { retain, baseline } = commit;
+  const { baseline, keep } = commit;
+  const retain =
+    commit.retain === undefined
+      ? undefined
+      : new Set([...commit.retain, ...[...baseline.keys()].filter(keep)]);
   const update = await updateLockFileLocale(
     context.cwd,
     context.fs,
@@ -474,7 +479,7 @@ async function commitLocaleFile(
       entries:
         retain === undefined
           ? result.lockEntries
-          : entriesRetained(baseline, retain, result.lockEntries),
+          : entriesRetained(baseline, (key) => retain.has(key), result.lockEntries),
     },
     retain === undefined ? result.provenance : { ...result.provenance, retain },
     context.recordLockOptions,
@@ -505,6 +510,7 @@ async function runLiveLocale(
         source: context.sourceLayout,
         target,
         baseline: baselineFor(lock, targetLocale),
+        generatePlurals: context.generatePlurals,
         build: (pattern, file, baseline) =>
           buildLocaleRunParams(context, targetLocale, baseline, pattern, file),
         run: runLocale,
@@ -513,7 +519,11 @@ async function runLiveLocale(
       if (context.cache !== undefined && output.cacheAdditions.length > 0) {
         context.cache.additions.set(targetLocale, additionsToRecord(output.cacheAdditions));
       }
-      return withLockEntriesDroppedNotice(output.summary, output.foreignLockKeys);
+      return withLockEntriesDroppedNotice(
+        output.summary,
+        output.foreignLockKeys,
+        context.sourceLayout.patterns.length > 1,
+      );
     },
     context.lockOptions,
   );
@@ -1010,6 +1020,8 @@ export async function translate(
       source: source.resource,
       config,
       maxBatchSize,
+      patternCount: sourceLayout.patterns.length,
+      ownerOfKey: sourceLayout.ownerOfKey,
     }),
     ...cancelledField(input.signal, locales),
   };

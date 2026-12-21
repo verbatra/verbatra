@@ -10,6 +10,7 @@ import type {
 import { foreignLockKeys } from "../lock/foreign-lock-keys.js";
 import { deriveLocaleStatus, failureSummary, isWholeRunError } from "./locale-failure.js";
 import type { LocaleFile, LocaleRunParams, LocaleRunResult } from "./locale-run.js";
+import { isGeneratedPluralKey, sourcePluralBaseKeys } from "./plural-categories.js";
 import type {
   FuzzyCacheHit,
   IntegrityRefusal,
@@ -22,6 +23,7 @@ import { combineUsage } from "./usage.js";
 
 export interface FileCommit {
   readonly retain: ReadonlySet<string> | undefined;
+  readonly keep: (key: string) => boolean;
   readonly baseline: ReadonlyMap<string, string>;
 }
 
@@ -35,6 +37,7 @@ export interface LocaleFilesInput {
   readonly source: SourceLayout;
   readonly target: TargetLayout;
   readonly baseline: ReadonlyMap<string, string>;
+  readonly generatePlurals: boolean;
   readonly build: (
     pattern: SourcePatternRead,
     file: LocaleFile,
@@ -54,16 +57,27 @@ export interface LocaleFilesOutput {
   readonly cacheAdditions: readonly CacheAddition[];
 }
 
+function relocatable(input: LocaleFilesInput, ownerIndex: number, key: string): boolean {
+  const owner = (input.source.patterns[ownerIndex] as SourcePatternRead).read.resource;
+  return (
+    owner.entries.has(key) ||
+    (input.generatePlurals && isGeneratedPluralKey(key, sourcePluralBaseKeys(owner)))
+  );
+}
+
 function relocationsFor(
-  target: TargetLayout,
+  input: LocaleFilesInput,
   index: number,
   own: TargetPatternRead,
 ): Map<string, TranslationEntry> {
+  const { target } = input;
   const moved = new Map<string, TranslationEntry>();
   for (const misplaced of target.findings.misplaced) {
     const [holder] = misplaced.heldBy;
     const entry =
-      misplaced.ownerIndex === index && holder !== undefined
+      misplaced.ownerIndex === index &&
+      holder !== undefined &&
+      relocatable(input, index, misplaced.key)
         ? target.patterns[holder]?.resource.entries.get(misplaced.key)
         : undefined;
     if (entry !== undefined) {
@@ -74,14 +88,19 @@ function relocationsFor(
 }
 
 function deferredPrunes(
+  input: LocaleFilesInput,
   index: number,
   held: ReadonlyMap<number, ReadonlySet<string>>,
-  source: SourceLayout,
 ): Set<string> {
   const deferred = new Set<string>();
   for (const key of held.get(index) ?? []) {
-    const owner = source.ownerOfKey(key);
-    if (owner !== undefined && owner !== index && held.get(owner)?.has(key) !== true) {
+    const owner = input.source.ownerOfKey(key);
+    if (
+      owner !== undefined &&
+      owner !== index &&
+      held.get(owner)?.has(key) !== true &&
+      relocatable(input, owner, key)
+    ) {
       deferred.add(key);
     }
   }
@@ -171,11 +190,11 @@ export function aggregateSummaries(locale: string, parts: readonly LocaleSummary
       sensitiveWithheld,
     }),
     translated,
-    unchanged: inOrderUnique(pick((part) => part.unchanged)),
-    orphaned: inOrderUnique(pick((part) => part.orphaned)),
-    pruned: inOrderUnique(pick((part) => part.pruned)),
+    unchanged: sortedUnique(pick((part) => part.unchanged)),
+    orphaned: sortedUnique(pick((part) => part.orphaned)),
+    pruned: sortedUnique(pick((part) => part.pruned)),
     invalidIcuSource: inOrderUnique(pick((part) => part.invalidIcuSource)),
-    emptySource: inOrderUnique(pick((part) => part.emptySource ?? [])),
+    emptySource: sortedUnique(pick((part) => part.emptySource ?? [])),
     cacheHits,
     fuzzyHits,
     integrityMismatches,
@@ -195,7 +214,9 @@ export function aggregateSummaries(locale: string, parts: readonly LocaleSummary
   };
 }
 
-function namedFailure(locale: string, label: string, error: unknown): LocaleSummary {
+type FailedSummary = LocaleSummary & { readonly error: NonNullable<LocaleSummary["error"]> };
+
+function namedFailure(locale: string, label: string, error: unknown): FailedSummary {
   const failed = failureSummary(locale, error);
   const { code, message } = describeError(error, "LOCALE_FAILED");
   const named = message.includes(label) ? message : `${label}: ${message}`;
@@ -205,14 +226,9 @@ function namedFailure(locale: string, label: string, error: unknown): LocaleSumm
 function failedAfterCommits(
   locale: string,
   committed: readonly LocaleSummary[],
-  failure: LocaleSummary,
+  failure: FailedSummary,
 ): LocaleSummary {
-  const done = aggregateSummaries(locale, committed);
-  return {
-    ...done,
-    status: "failed",
-    ...(failure.error === undefined ? {} : { error: failure.error }),
-  };
+  return { ...aggregateSummaries(locale, committed), status: "failed", error: failure.error };
 }
 
 function fileFor(
@@ -220,10 +236,7 @@ function fileFor(
   pattern: SourcePatternRead,
   held: ReadonlyMap<number, ReadonlySet<string>>,
 ): LocaleFile {
-  const own = input.target.patterns[pattern.index];
-  if (own === undefined) {
-    throw new Error(`The layout holds no target file for pattern ${pattern.index}.`);
-  }
+  const own = input.target.patterns[pattern.index] as TargetPatternRead;
   const base = {
     path: own.path,
     sourcePath: pattern.path,
@@ -236,8 +249,8 @@ function fileFor(
   }
   return {
     ...base,
-    relocate: relocationsFor(input.target, pattern.index, own),
-    deferPrune: deferredPrunes(pattern.index, held, input.source),
+    relocate: relocationsFor(input, pattern.index, own),
+    deferPrune: deferredPrunes(input, pattern.index, held),
     layout: { index: pattern.index, ownerOfKey: input.source.ownerOfKey },
   };
 }
@@ -251,8 +264,10 @@ export async function runLocaleFiles(input: LocaleFilesInput): Promise<LocaleFil
   const additions: CacheAddition[] = [];
   let baseline = input.baseline;
   let single: LocaleRunResult | undefined;
-  let failure: LocaleSummary | undefined;
+  let failure: FailedSummary | undefined;
+  const waiting = new Set(input.source.patterns.map((pattern) => pattern.index));
   for (const pattern of input.source.patterns) {
+    waiting.delete(pattern.index);
     const label = input.target.patterns[pattern.index]?.label ?? pattern.label;
     try {
       const file = fileFor(input, pattern, held);
@@ -266,7 +281,11 @@ export async function runLocaleFiles(input: LocaleFilesInput): Promise<LocaleFil
       }
       const committed = await input.commit(
         result,
-        { retain: multi ? unionOf(held) : undefined, baseline },
+        {
+          retain: multi ? unionOf(held) : undefined,
+          keep: (key) => waiting.has(input.source.ownerOfKey(key) ?? -1),
+          baseline,
+        },
         pattern,
       );
       baseline = committed.baseline;
@@ -281,17 +300,27 @@ export async function runLocaleFiles(input: LocaleFilesInput): Promise<LocaleFil
   }
   return {
     cacheAdditions: additions,
-    foreignLockKeys: multi
-      ? foreignKeysOf(input.baseline, input.source, input.target)
-      : (single?.foreignLockKeys ?? []),
+    foreignLockKeys: foreignKeysFor(input, parts.length, multi, single),
     summary: summaryOf(input, parts, failure, multi ? undefined : single),
   };
+}
+
+function foreignKeysFor(
+  input: LocaleFilesInput,
+  committed: number,
+  multi: boolean,
+  single: LocaleRunResult | undefined,
+): readonly string[] {
+  if (!multi) {
+    return single?.foreignLockKeys ?? [];
+  }
+  return committed === 0 ? [] : foreignKeysOf(input.baseline, input.source, input.target);
 }
 
 function summaryOf(
   input: LocaleFilesInput,
   parts: readonly LocaleSummary[],
-  failure: LocaleSummary | undefined,
+  failure: FailedSummary | undefined,
   single: LocaleRunResult | undefined,
 ): LocaleSummary {
   if (failure !== undefined) {
