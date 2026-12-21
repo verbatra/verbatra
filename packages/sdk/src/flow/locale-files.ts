@@ -133,7 +133,7 @@ function uniqueNotices(lists: readonly (readonly LocaleNotice[])[]): LocaleNotic
 }
 
 function fuzzyByKey(lists: readonly (readonly FuzzyCacheHit[])[]): FuzzyCacheHit[] {
-  return lists.flat().sort((left, right) => left.key.localeCompare(right.key));
+  return lists.flat().sort((left, right) => (left.key < right.key ? -1 : 1));
 }
 
 function aggregateStatus(
