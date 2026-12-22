@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const events = vi.hoisted(() => [] as unknown[]);
 
 vi.mock("deepl-node", () => ({
-  Translator: class {
+  DeepLClient: class {
     constructor(...args: unknown[]) {
       events.push(["construct", ...args]);
     }
@@ -61,7 +61,7 @@ describe("createDefaultClient: lazy construction", () => {
     expect(events).toEqual([]);
   });
 
-  it("silences the SDK logger before constructing the translator, once across calls", async () => {
+  it("silences the SDK logger before constructing the client, once across calls", async () => {
     const { client } = createDefaultClient(5000);
     await Promise.all([
       client.translateText(["a"], null, "de", {}),
