@@ -106,6 +106,7 @@ describe("translate: target files stay inside the project root", () => {
     expect(summary.failed).toEqual(["de"]);
     expect(summary.locales[0]?.error?.code).toBe("TARGET_UNWRITABLE");
     expect(await exists(join(outside, "de.json"))).toBe(false);
+    expect(stub.calls).toHaveLength(0);
   });
 
   it("refuses a target written through a symbolic link to another directory", async () => {
@@ -128,5 +129,6 @@ describe("translate: target files stay inside the project root", () => {
 
     expect(summary.locales[0]?.error?.code).toBe("TARGET_UNWRITABLE");
     expect(await exists(join(outside, "messages.json"))).toBe(false);
+    expect(stub.calls).toHaveLength(0);
   });
 });
