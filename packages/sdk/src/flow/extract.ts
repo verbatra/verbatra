@@ -185,8 +185,9 @@ async function writeResource(
   sourcePath: string,
   adapter: FormatAdapter,
   cwd: string,
+  fs: SdkFs,
 ): Promise<void> {
-  if (await writesOutsideProject(cwd, sourcePath)) {
+  if (await writesOutsideProject(cwd, sourcePath, fs)) {
     throw new SdkError("SOURCE_UNWRITABLE", outsideProjectMessage(sourcePath, cwd));
   }
   try {
@@ -287,7 +288,7 @@ export async function extract(input: ExtractInput, deps: ExtractDeps = {}): Prom
     const missing = scan.keys.filter((key) => !present.has(key.key));
     if (missing.length > 0 && !dryRun) {
       await assertLocksHeld();
-      await writeResource(mergedResource(resource, missing, adapter), sourcePath, adapter, cwd);
+      await writeResource(mergedResource(resource, missing, adapter), sourcePath, adapter, cwd, fs);
     }
     return missing;
   };

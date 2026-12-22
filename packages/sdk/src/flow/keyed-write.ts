@@ -91,7 +91,7 @@ export async function planKeyedWrites(
 }
 
 export async function writeKeyedFile(context: KeyedWriteContext, file: KeyedFile): Promise<void> {
-  const { cwd, config, adapter, locale } = context;
+  const { cwd, config, adapter, locale, fs } = context;
   const merged = new Map(file.resource.entries);
   for (const { key, entry } of file.writes) {
     merged.set(key, { ...entry, namespace: file.resource.namespace });
@@ -102,5 +102,6 @@ export async function writeKeyedFile(context: KeyedWriteContext, file: KeyedFile
     file.path,
     cwd,
     { sourcePath: file.sourcePath },
+    fs,
   );
 }

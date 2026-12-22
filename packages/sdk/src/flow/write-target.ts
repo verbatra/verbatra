@@ -2,7 +2,7 @@ import { isAbsolute, relative, sep } from "node:path";
 import type { LocaleResource } from "@verbatra/core";
 import { AdapterError, type FormatAdapter, type WriteContext } from "@verbatra/format-adapters";
 import { SdkError } from "../errors.js";
-import { defaultFs } from "../fs.js";
+import { defaultFs, type SdkFs } from "../fs.js";
 import { assertLocksHeld } from "../lock/lock-ownership.js";
 import { canonicalPath } from "./canonical-path.js";
 
@@ -53,9 +53,13 @@ export function targetUnwritableMessage(targetPath: string, cwd: string, error: 
   return unwritableFileMessage("the locale file", targetPath, cwd, error);
 }
 
-export async function writesOutsideProject(cwd: string, targetPath: string): Promise<boolean> {
+export async function writesOutsideProject(
+  cwd: string,
+  targetPath: string,
+  fs: SdkFs = defaultFs,
+): Promise<boolean> {
   const realpath = (path: string): Promise<string> =>
-    defaultFs.realpath === undefined ? Promise.resolve(path) : defaultFs.realpath(path);
+    fs.realpath === undefined ? Promise.resolve(path) : fs.realpath(path);
   const root = await canonicalPath(realpath, cwd);
   const target = await canonicalPath(realpath, targetPath);
   return escapesProjectRoot(relative(root, target));
@@ -71,9 +75,10 @@ export async function writeTargetResource(
   targetPath: string,
   cwd: string,
   context: WriteContext,
+  fs: SdkFs = defaultFs,
 ): Promise<void> {
   await assertLocksHeld();
-  if (await writesOutsideProject(cwd, targetPath)) {
+  if (await writesOutsideProject(cwd, targetPath, fs)) {
     throw new SdkError("TARGET_UNWRITABLE", outsideProjectMessage(targetPath, cwd));
   }
   try {

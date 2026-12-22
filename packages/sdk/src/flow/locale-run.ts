@@ -579,7 +579,7 @@ async function refuseOutsideProject(params: LocaleRunParams): Promise<void> {
     return;
   }
   const path = params.file?.path ?? params.resolver.pathFor(params.targetLocale);
-  if (await writesOutsideProject(params.cwd, path)) {
+  if (await writesOutsideProject(params.cwd, path, params.fs)) {
     throw new SdkError("TARGET_UNWRITABLE", outsideProjectMessage(path, params.cwd));
   }
 }
@@ -766,6 +766,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
       path,
       params.cwd,
       { sourcePath: resolved.sourcePath },
+      params.fs,
     );
     written = await readWrittenTarget(params, pending.size > 0, written, path, resolved.label);
   }
