@@ -41,8 +41,9 @@ For each published advisory we ask GitHub, which is a CVE Numbering Authority,
 for a CVE identifier, and add it to the advisory once it is assigned.
 
 A fix ships as a patch release. The vulnerable versions are deprecated on npm
-with a message that names the advisory, so installing one prints a warning that
-points to it.
+with a message that names the advisory. A fresh install of one prints a warning
+that points to it; an install that reuses a lockfile may not, so run your
+package manager's audit command (`npm audit`, `pnpm audit`) to check.
 
 ## Supply-chain controls
 
