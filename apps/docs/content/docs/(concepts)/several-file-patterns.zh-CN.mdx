@@ -17,13 +17,13 @@ type: concept
 - **错放的键（`misplaced`）：** 已翻译的键位于目标文件中，但不是其源键所属的文件。它既不缺失也不过期，但算作待处理：该语言环境不同步，`check` 和 `diff` 以 `1` 退出，直到 [`translate`](/zh-CN/docs/cli/translate#several-file-patterns) 把它移走。
 - **多余副本（`stray copy`）：** 所属文件和另一个文件都含有该键。以所属文件的值为准，另一份副本是其自身文件的孤立键。
 - **孤立键：** 没有任何源文件包含的键，会连同每个包含它的文件一起报告。
-- **锁条目：** `verbatra doctor` 在 Locale state 下警告没有任何文件包含的锁条目，并指出它无法读取而无法检查的语言环境文件。运行会移除它们（[`LOCK_ENTRIES_DROPPED`](/zh-CN/docs/error-codes#lock_entries_dropped)）。
+- **锁条目：** `verbatra doctor` 在 Locale state 下警告没有任何文件包含的锁条目，并指出它无法读取而无法检查的语言环境文件（两者都只针对有锁条目的语言环境）。运行会移除它们（[`LOCK_ENTRIES_DROPPED`](/zh-CN/docs/error-codes#lock_entries_dropped)）。
 
 ## 运行如何写入 [#how-runs-write]
 
-`translate` 把每个源文件写入各自的目标文件，一个接一个。后面的文件失败时，前面的文件已写入，错误会指明失败的文件。[`applyValueReplace`](/zh-CN/docs/sdk/edit) 在 `localeFailures` 条目的 `files` 中列出运行本打算为该语言环境写入的每个文件，以及它是否已写入。
+`translate` 把每个源文件写入各自的目标文件，一个接一个。后面的文件失败时，前面的文件已写入，错误会指明失败的文件。[`applyValueReplace`](/zh-CN/docs/sdk/edit) 在 `localeFailures` 条目的可选字段 `files`（有文件写入后才会出现）中列出运行本打算为该语言环境写入的每个文件，以及它是否已写入。
 
-错放的键会在不调用提供商的情况下移入拥有它的文件，并计为 `relocated`；旧副本只有加上 `--prune` 才会消失。如果被移动的键的源文本也变了，则改为翻译它。
+错放的键会在不调用提供商的情况下移入拥有它的文件，并计为 `relocated`；旧副本只有在启用修剪（`--prune` 或 `prune: true`）时才会消失。如果被移动的键的源文本也变了，则改为翻译它。
 
 `pseudo` 为每个模式写入一个文件。`watch` 监视每个源文件，任何一个变化都会对所有模式启动一次运行；SDK 的 `Watcher` 监听器在已知时会收到变化的绝对路径。`extract` 拒绝写入，因为新键没有所属文件（[`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/zh-CN/docs/error-codes#extract_multi_pattern_unsupported)）；试运行可以使用，并会读取每个源文件。要写入，请按位置各用自己的配置和 `--cwd` 运行一次 `extract`。
 

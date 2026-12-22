@@ -17,13 +17,13 @@ Ein Key gehört zu dem Pattern, dessen Quelldatei ihn hält. Derselbe Key oder d
 - **Falsch abgelegter Key (`misplaced`):** Ein übersetzter Key liegt in einer anderen Ziel-Datei als der, zu der sein Quell-Key gehört. Er fehlt nicht und ist nicht veraltet, zählt aber als ausstehend: Die Locale ist nicht synchron, und `check` und `diff` enden mit `1`, bis [`translate`](/de/docs/cli/translate#several-file-patterns) ihn verschiebt.
 - **Streukopie (`stray copy`):** Die zuständige Datei und eine weitere Datei halten den Key. Der Wert der zuständigen Datei gilt, und die andere Kopie ist ein verwaister Key ihrer eigenen Datei.
 - **Verwaister Key:** Ein Key, den keine Quelldatei hält; er wird mit jeder Datei gemeldet, die ihn hält.
-- **Lock-Einträge:** `verbatra doctor` warnt unter Locale state vor Lock-Einträgen, die keine Datei hält, und nennt eine Locale-Datei, die es zum Prüfen nicht lesen konnte. Ein Lauf entfernt sie ([`LOCK_ENTRIES_DROPPED`](/de/docs/error-codes#lock_entries_dropped)).
+- **Lock-Einträge:** `verbatra doctor` warnt unter Locale state vor Lock-Einträgen, die keine Datei hält, und nennt eine Locale-Datei, die es zum Prüfen nicht lesen konnte, jeweils nur für eine Locale mit Lock-Einträgen. Ein Lauf entfernt sie ([`LOCK_ENTRIES_DROPPED`](/de/docs/error-codes#lock_entries_dropped)).
 
 ## Wie Läufe schreiben [#how-runs-write]
 
-`translate` schreibt jede Quelldatei in ihre eigene Ziel-Datei, eine Datei nach der anderen. Scheitert eine spätere Datei, bleiben die früheren geschrieben, und der Fehler nennt die scheiternde Datei. [`applyValueReplace`](/de/docs/sdk/edit) listet im Feld `files` eines `localeFailures`-Eintrags jede Datei, die der Lauf für diese Locale schreiben wollte, und ob sie geschrieben wurde.
+`translate` schreibt jede Quelldatei in ihre eigene Ziel-Datei, eine Datei nach der anderen. Scheitert eine spätere Datei, bleiben die früheren geschrieben, und der Fehler nennt die scheiternde Datei. [`applyValueReplace`](/de/docs/sdk/edit) listet im optionalen Feld `files` eines `localeFailures`-Eintrags (vorhanden, sobald eine Datei geschrieben wurde) jede Datei, die der Lauf für diese Locale schreiben wollte, und ob sie geschrieben wurde.
 
-Ein falsch abgelegter Key wird ohne Provider-Aufruf in die Datei verschoben, die ihn besitzt, und als `relocated` gezählt; die alte Kopie verschwindet nur mit `--prune`. Ein verschobener Key, dessen Quelltext sich auch geändert hat, wird stattdessen übersetzt.
+Ein falsch abgelegter Key wird ohne Provider-Aufruf in die Datei verschoben, die ihn besitzt, und als `relocated` gezählt; die alte Kopie verschwindet nur bei aktiviertem Pruning (`--prune` oder `prune: true`). Ein verschobener Key, dessen Quelltext sich auch geändert hat, wird stattdessen übersetzt.
 
 `pseudo` schreibt eine Datei je Pattern. `watch` beobachtet jede Quelldatei, und eine Änderung an irgendeiner startet einen Lauf über alle Patterns; der `Watcher`-Listener des SDK erhält den absoluten Pfad der Änderung, wenn er bekannt ist. `extract` weigert sich zu schreiben, weil ein neuer Key keine zuständige Datei hat ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/de/docs/error-codes#extract_multi_pattern_unsupported)); ein Probelauf ist erlaubt und liest jede Quelldatei. Zum Schreiben führst du `extract` je Ort mit eigener Konfiguration und `--cwd` aus.
 

@@ -88,8 +88,8 @@ export default defineConfig({
 
 - **`files.pattern`** は、唯一のプレースホルダーである `{locale}` を含む必要があります。パスはプロジェクトルートを基準に解決され、`locales/{locale}.json` は `locales/de.json` になります。リテラルなパスでありグロブではありません（[名前空間のレイアウト](/ja/docs/formats#名前空間のレイアウト)）。`apple-xcstrings` は、すべてのロケールを 1 つのカタログに解決します（[Xcode String Catalogs (.xcstrings)](/ja/docs/formats#xcode-string-catalogs-xcstrings)）。
 - **パターンのリスト**は、エントリごとに 1 ファイルを指定します。使えるのは `i18next-json` だけで、ほかのフォーマットは `CONFIG_INVALID` になります。各キーは、ソースファイルにそのキーがあるパターンに属します。
-  - 同じキー、または 1 つの複数形ファミリーが 2 つのソースファイルにある場合は、[`SOURCE_KEY_CONFLICT`](/ja/docs/error-codes#source_key_conflict) で拒否されます。空のリストや、大文字小文字だけが違う同じパスのエントリも拒否されます。
-  - キーが属さないファイルにある翻訳は `misplaced` として報告され、`translate` が移動します。どのソースにもないキーは孤立キーで、ファイルとともに報告されます。リストの設定では [`extract`](/ja/docs/cli/extract) は書き込みを拒否します（[`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/ja/docs/error-codes#extract_multi_pattern_unsupported)）。移行は[設定を 1 つにまとめる](/ja/docs/migrate-to-one-config)を参照してください。
+  - 同じキー、または 1 つの複数形ファミリーが 2 つのソースファイルにある場合は、[`SOURCE_KEY_CONFLICT`](/ja/docs/error-codes#source_key_conflict) で拒否されます。空のリストや、大文字小文字だけが違う同じパスのエントリは `CONFIG_INVALID` になります。
+  - キーが属さないファイルにある翻訳は `misplaced` として報告され、`translate` が移動します。どのソースにもないキーは孤立キーで、ファイルとともに報告されます。複数のパターンがあるとき [`extract`](/ja/docs/cli/extract) は書き込みを拒否します（[`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/ja/docs/error-codes#extract_multi_pattern_unsupported)）。移行は[設定を 1 つにまとめる](/ja/docs/migrate-to-one-config)を参照してください。
 
 ```json title=".verbatrarc.json"
 {
