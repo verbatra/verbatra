@@ -29,6 +29,22 @@ worse than one that names none: it tells you a supported version is unsupported.
 `@verbatra/studio` and `@verbatra/mcp` are each versioned independently. For the current numbers, see the
 packages on npm or the repository's releases.
 
+## Advisories, CVEs, and deprecation
+
+Published advisories are listed at
+https://github.com/verbatra/verbatra/security/advisories. Each one names the
+affected and patched versions of the published packages. Reporters are credited
+unless they ask not to be. Reports keep going through private vulnerability
+reporting, as described above.
+
+For each published advisory we ask GitHub, which is a CVE Numbering Authority,
+for a CVE identifier, and add it to the advisory once it is assigned.
+
+A fix ships as a patch release. The vulnerable versions are deprecated on npm
+with a message that names the advisory. A fresh install of one prints a warning
+that points to it; an install that reuses a lockfile may not, so run your
+package manager's audit command (`npm audit`, `pnpm audit`) to check.
+
 ## Supply-chain controls
 
 The published packages are protected by the controls below. Most are enforced by
