@@ -689,6 +689,12 @@ function missingTextLine(group: LicenseGroup): string {
     : `  - No license file in the package; license text: ${group.fallbackTextIds.join(", ")}`;
 }
 
+function fencedText(text: string): string[] {
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longestRun + 1));
+  return [`${fence}text`, text, fence];
+}
+
 export function renderThirdPartyNotices(data: ThirdPartyLicenses): string {
   const lines: string[] = [
     "# Third-party notices",
@@ -714,13 +720,13 @@ export function renderThirdPartyNotices(data: ThirdPartyLicenses): string {
       lines.push(...ownerLines(pkg.copyright, pkg.author));
       lines.push(pkg.textId === null ? missingTextLine(group) : `  - License text: ${pkg.textId}`);
       if (pkg.notice !== null) {
-        lines.push("  - NOTICE:", "", "```text", pkg.notice, "```", "");
+        lines.push("  - NOTICE:", "", ...fencedText(pkg.notice), "");
       }
     }
   }
   lines.push("", "## License texts", "");
   for (const text of data.texts) {
-    lines.push(`### ${text.id} (${text.license})`, "", "```text", text.text, "```", "");
+    lines.push(`### ${text.id} (${text.license})`, "", ...fencedText(text.text), "");
   }
   while (lines.at(-1) === "") lines.pop();
   return `${lines.join("\n")}\n`;

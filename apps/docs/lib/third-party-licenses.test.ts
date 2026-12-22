@@ -44,6 +44,32 @@ describe("third-party licenses", () => {
     expect(readFileSync(NOTICES_PATH, "utf8"), RESYNC).toBe(renderThirdPartyNotices(fresh));
   });
 
+  it("fences a NOTICE or license text with a run longer than any backtick run inside it", () => {
+    const rendered = renderThirdPartyNotices({
+      packageCount: 1,
+      assets: [],
+      groups: [
+        {
+          license: "MIT",
+          fallbackTextIds: [],
+          packages: [
+            {
+              name: "pkg",
+              version: "1.0.0",
+              copyright: [],
+              author: null,
+              textId: null,
+              notice: "before\n```\ninner\n```\nafter",
+            },
+          ],
+        },
+      ],
+      texts: [{ id: "text-1", license: "MIT", text: "plain" }],
+    });
+    expect(rendered).toContain("````text\nbefore\n```\ninner\n```\nafter\n````\n");
+    expect(rendered).toContain("```text\nplain\n```\n");
+  });
+
   it("covers every direct production dependency and no development-only one", () => {
     const names = new Set(packageNames(manifest));
     for (const name of Object.keys(docsManifest.dependencies))

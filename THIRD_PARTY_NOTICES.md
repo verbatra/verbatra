@@ -899,7 +899,7 @@ published at https://verbatra.kreitz-webdev.de/licenses.
   - License text: text-16
   - NOTICE:
 
-```text
+````text
 # Bundled theme licenses
 
 Community themes are pruned copies of pinned Zed theme files or conversions of
@@ -1057,7 +1057,7 @@ themes retain Copyright 2017 Mattia Astorino. `github-dark-default` also derives
 from the MIT-licensed GitHub/Primer theme credited above. Highlights extracts
 individual themes and prunes unused Zed style properties. The full Apache-2.0
 text is included in the package's [`LICENSE.md`](./LICENSE.md).
-```
+````
 
 - @swc/core@1.16.2
   - Copyright 2024 SWC contributors.
