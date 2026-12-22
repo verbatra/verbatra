@@ -11,8 +11,8 @@ open a public issue for vulnerabilities.
 ## Prerequisites
 
 - Node.js ^22.22.0 || >=24
-- pnpm >= 12.18 (the repository pins pnpm 12.18.0 via the `packageManager` field; install
-  it with `npm install --global pnpm@12.18.0`)
+- pnpm >= 12.30 (the repository pins pnpm 12.30.1 via the `packageManager` field; install
+  it with `npm install --global pnpm@12.30.1`)
 
 ## Setup
 

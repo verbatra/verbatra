@@ -142,6 +142,21 @@ describe("translate with several patterns", () => {
     expect(await provenanceOf()).toEqual(provenanceBefore);
   });
 
+  it("does not list a moved key as provider-free when its changed source went to the provider and failed", async () => {
+    await put("a/de/m.json", { k: "Kay", x: "Ex" });
+    await put("b/de/m.json", { y: "Why" });
+    const config = configFor([A, B]);
+    await run(config);
+    await put("a/de/m.json", { x: "Ex" });
+    await put("b/de/m.json", { y: "Why", k: "Kay changed" });
+
+    const { summary, stub } = await run(config, { missingValues: new Set(["k"]) });
+
+    expect(sentKeys(stub)).toEqual(["k"]);
+    expect(summary.locales[0]?.providerFailures).toEqual(["k"]);
+    expect(summary.locales[0]?.relocated).toBeUndefined();
+  });
+
   it("keeps the donor copy until the owner holds the key, even with --prune", async () => {
     await put("a/de/m.json", { k: "Kay" });
     await put("b/de/m.json", { y: "Why" });
@@ -264,6 +279,32 @@ describe("translate with several patterns", () => {
     const retry = await run(config);
     expect(sentKeys(retry.stub)).toEqual(["y"]);
     expect(await read("b/en/m.json")).toEqual({ y: "[en] Why" });
+  });
+
+  it("reports no dropped entries when the first file fails before any commit", async () => {
+    if (process.getuid?.() === 0) {
+      return;
+    }
+    await put("a/de/m.json", { x: "Ex" });
+    await put("b/de/m.json", { y: "Why" });
+    await run(configFor([A, B]));
+    await put("a/de/m.json", { x: "Ex", z: "Zed" });
+    await put("b/de/m.json", {});
+    await put("b/en/m.json", {});
+    await chmod(join(root, "a/en"), 0o555);
+    await chmod(join(root, "a/en/m.json"), 0o444);
+    try {
+      const { summary } = await run(configFor([A, B]));
+
+      expect(summary.locales[0]?.status).toBe("failed");
+      expect(summary.locales[0]?.notices.map((notice) => notice.code)).not.toContain(
+        "LOCK_ENTRIES_DROPPED",
+      );
+      expect(await lockOf()).toHaveProperty("y");
+    } finally {
+      await chmod(join(root, "a/en"), 0o755);
+      await chmod(join(root, "a/en/m.json"), 0o644);
+    }
   });
 
   it("stops before the next file when the write lock was taken over", async () => {

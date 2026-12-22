@@ -95,9 +95,8 @@ export const statusCheckTool = defineTool({
     "sync, because there is nothing to translate until a person writes the source text. " +
     "For a config with several files.pattern entries, misplaced lists each translated key " +
     "that sits in a target file other than the one its source key belongs to (key, " +
-    "expectedIn, foundIn); any of them makes the locale out of sync and is counted in " +
-    "none of missing, stale or up to date, and a translate run moves it; the field is " +
-    "absent otherwise. " +
+    "expectedIn, foundIn); any of them makes the locale out of sync even when the counts " +
+    "are zero, and a translate run moves it; the field is absent otherwise. " +
     "Read-only: it calls no provider and writes nothing.",
   paramsSchema,
   outputSchema: statusCheckResultSchema,

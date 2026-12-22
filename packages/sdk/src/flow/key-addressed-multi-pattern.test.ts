@@ -1,10 +1,11 @@
-import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { AdapterRegistry, createI18nextJsonAdapter } from "@verbatra/format-adapters";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VerbatraConfig } from "../config/schema.js";
-import { defaultFs } from "../fs.js";
+import { defaultFs, type SdkFs } from "../fs.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
+import { localeLockPath } from "../lock/locale-write-lock.js";
 import { baseConfig, makeStubProvider, makeTempDir, writeJsonFile } from "../test-support.js";
 import { editEntry } from "./edit-entry.js";
 import { approveEntries, retranslateEntries } from "./entry-batch.js";
@@ -438,6 +439,45 @@ describe("value replace over several patterns", () => {
     } finally {
       await chmod(join(dir, "b/de"), 0o700);
     }
+  });
+});
+
+describe("value replace over several patterns: a lock lost after every file was written", () => {
+  it("still names every written file", async () => {
+    const dir = await translated();
+    const config = arrayConfig();
+    const preview = await previewValueReplace({ config, cwd: dir, find: "[de]", replace: "DE" });
+    const refs = preview.entries.map(({ locale, key, valueHash }) => ({ locale, key, valueHash }));
+    let provenanceWrites = 0;
+    const fs: SdkFs = {
+      ...defaultFs,
+      writeFile: async (path, data) => {
+        await defaultFs.writeFile(path, data);
+        if (path.endsWith("verbatra.provenance.json")) {
+          provenanceWrites += 1;
+          if (provenanceWrites === 2) {
+            await rm(localeLockPath(dir, "de"), { force: true });
+          }
+        }
+      },
+    };
+
+    const applied = await applyValueReplace(
+      { config, cwd: dir, find: "[de]", replace: "DE", actor: "human", entries: refs },
+      { fs },
+    );
+
+    expect(applied.localeFailures).toEqual([
+      expect.objectContaining({
+        locale: "de",
+        code: "LOCK_CONTENDED",
+        fileWritten: true,
+        files: [
+          { file: A_DE, written: true },
+          { file: B_DE, written: true },
+        ],
+      }),
+    ]);
   });
 });
 

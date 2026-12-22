@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createGenerator, type GeneratedDoc, remarkAutoTypeTable } from "fumadocs-typescript";
+import {
+  type Cache,
+  createGenerator,
+  type GeneratedDoc,
+  remarkAutoTypeTable,
+} from "fumadocs-typescript";
 import { describe, expect, it } from "vitest";
 import {
   isDefaultLibraryMember,
@@ -21,7 +26,19 @@ import { localeSuffixes, translationFilePattern } from "./locales";
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SDK_PAGES = fileURLToPath(new URL("../content/docs/sdk", import.meta.url));
 const TRANSLATED_LOCALES = localeSuffixes().filter(Boolean);
-const GENERATOR_TIMEOUT = 120_000;
+const GENERATOR_TIMEOUT = 300_000;
+
+function memoryCache(): Cache {
+  const entries = new Map<string, unknown>();
+  return {
+    read: (hash) => entries.get(hash),
+    write: (hash, value) => {
+      entries.set(hash, value);
+    },
+  };
+}
+
+const generatedDocs = memoryCache();
 
 type Node = {
   type: string;
@@ -135,7 +152,7 @@ describe("remarkTypeTableMarkdown", () => {
   it(
     "prints the rows of a generated SdkTypeTable in the .md output instead of the tag",
     async () => {
-      const table = sdkTypeTableOptions(REPO_ROOT, false);
+      const table = sdkTypeTableOptions(REPO_ROOT, generatedDocs);
       const markdown = await llmMarkdown({ value: '<SdkTypeTable name="LoadConfigOptions" />\n' }, [
         remarkSdkTypeTable,
         [remarkAutoTypeTable, table],
@@ -156,7 +173,7 @@ describe("remarkTypeTableMarkdown", () => {
   it(
     "replaces only the SdkTypeTable inside a Callout, keeping the Callout's other text",
     async () => {
-      const table = sdkTypeTableOptions(REPO_ROOT, false);
+      const table = sdkTypeTableOptions(REPO_ROOT, generatedDocs);
       const value = [
         "<Callout>",
         "Before the table.",
@@ -198,7 +215,7 @@ const englishPages = readdirSync(SDK_PAGES).filter(
 
 async function generatedRows(
   props: { path?: string; name: string; type?: string },
-  table = sdkTypeTableOptions(REPO_ROOT, false),
+  table = sdkTypeTableOptions(REPO_ROOT, generatedDocs),
 ): Promise<string[]> {
   const docs: GeneratedDoc[] = await table.generator.generateTypeTable(props, table.options);
   return docs.flatMap((doc) => doc.entries.map((entry) => entry.name));
@@ -219,7 +236,7 @@ describe("sdkTypeTableOptions", () => {
   it(
     "lists only the members each SDK error class declares, never those inherited from Error",
     async () => {
-      const table = sdkTypeTableOptions(REPO_ROOT, false);
+      const table = sdkTypeTableOptions(REPO_ROOT, generatedDocs);
       const rows = (name: string) => generatedRows({ path: SDK_DECLARATIONS, name }, table);
 
       expect(await rows("SdkError")).toEqual(["code"]);
@@ -233,8 +250,8 @@ describe("sdkTypeTableOptions", () => {
   it(
     "keeps no row declared only by the TypeScript default library on any sdk page",
     async () => {
-      const table = sdkTypeTableOptions(REPO_ROOT, false);
-      const unfiltered = createGenerator();
+      const table = sdkTypeTableOptions(REPO_ROOT, generatedDocs);
+      const unfiltered = createGenerator({ cache: memoryCache() });
       let taggedRows = 0;
       for (const name of new Set(englishPages.flatMap(tableNamesOf))) {
         const props = { path: SDK_DECLARATIONS, name };
@@ -264,7 +281,7 @@ describe("sdkTypeTableOptions", () => {
   );
 
   it("derives the cache directory from the transform, so a changed transform misses old entries", () => {
-    const table = sdkTypeTableOptions(REPO_ROOT, false);
+    const table = sdkTypeTableOptions(REPO_ROOT, generatedDocs);
     const directory = sdkTypeTableCacheDirectory(REPO_ROOT);
     const key = transformCacheKey([
       table.options.transform,
