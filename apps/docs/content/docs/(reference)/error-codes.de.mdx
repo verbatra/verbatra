@@ -561,7 +561,7 @@ Der an `previewValueReplace` oder `applyValueReplace` übergebene `find`-Text is
 
 ### TARGET_UNWRITABLE
 
-Eine Ziel-Locale-Datei konnte nicht geschrieben werden (ihr Verzeichnis ist nicht schreibbar, existiert nicht, ist schreibgeschützt oder hat keinen Platz mehr); die Meldung nennt die Zieldatei und den Dateisystem-Code, nie die interne temporäre Datei, die der atomare Schreibvorgang nutzt.
+Eine Ziel-Locale-Datei konnte nicht geschrieben werden (ihr Verzeichnis ist nicht schreibbar, existiert nicht, ist schreibgeschützt oder hat keinen Platz mehr); die Meldung nennt die Zieldatei und den Dateisystem-Code, nie die interne temporäre Datei, die der atomare Schreibvorgang nutzt. Auch, wenn der Speicherort der Datei außerhalb des Projektverzeichnisses liegt.
 
 - **Ausgelöst von**: `translate`, `import`, `pseudo`; Studio und der MCP-Server
 - **Nächster Schritt**: Make the target locale file and its directory writable, then try again.
@@ -575,7 +575,7 @@ Eine Ziel-Locale-Datei konnte nicht geschrieben werden (ihr Verzeichnis ist nich
 
 ### SOURCE_UNWRITABLE
 
-Die Quell-Locale-Datei konnte nicht geschrieben werden (nur `extract`); `xliff` und `apple-xcstrings` erreichen ihn, wenn noch kein Katalog existiert, denn keines von beiden wird aus dem Nichts erzeugt.
+Die Quell-Locale-Datei konnte nicht geschrieben werden (nur `extract`); `xliff` und `apple-xcstrings` erreichen ihn, wenn noch kein Katalog existiert, denn keines von beiden wird aus dem Nichts erzeugt. Auch, wenn der Speicherort der Datei außerhalb des Projektverzeichnisses liegt.
 
 - **Ausgelöst von**: `extract`
 - **Nächster Schritt**: Make the source locale file writable; for xliff and apple-xcstrings, create the catalog first.

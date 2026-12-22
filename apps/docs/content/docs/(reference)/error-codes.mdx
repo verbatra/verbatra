@@ -561,7 +561,7 @@ The `find` text passed to `previewValueReplace` or `applyValueReplace` is empty 
 
 ### TARGET_UNWRITABLE
 
-A target locale file could not be written (its directory is not writable, does not exist, is read-only, or is out of space); the message names the target file and the file-system code, never the internal temporary file the atomic write uses.
+A target locale file could not be written (its directory is not writable, does not exist, is read-only, is out of space, or lies outside the project); the message names the target file and the file-system code, never the atomic write's temporary file.
 
 - **Raised by**: `translate`, `import`, `pseudo`; Studio and the MCP server
 - **Next step**: Make the target locale file and its directory writable, then try again.
@@ -575,7 +575,7 @@ A target locale file could not be written (its directory is not writable, does n
 
 ### SOURCE_UNWRITABLE
 
-The source locale file could not be written (`extract` only); `xliff` and `apple-xcstrings` reach it when no catalog exists yet, because neither is created from nothing.
+The source locale file could not be written (`extract` only), or lies outside the project; `xliff` and `apple-xcstrings` reach it when no catalog exists yet.
 
 - **Raised by**: `extract`
 - **Next step**: Make the source locale file writable; for xliff and apple-xcstrings, create the catalog first.
