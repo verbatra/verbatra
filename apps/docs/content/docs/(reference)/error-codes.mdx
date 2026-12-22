@@ -40,6 +40,7 @@ Every error code with its family and the exit codes it can end a CLI run with; i
 | [`INVALID_SEVERITY`](#invalid_severity) | CLI | `2` |
 | [`LAYOUT_AMBIGUOUS`](#layout_ambiguous) | CLI | `2` |
 | [`MISSING_OPTIONS`](#missing_options) | CLI | `2` |
+| [`PACKAGE_OUTDATED`](#package_outdated) | CLI | `2` |
 | [`REDACTION_UNSUPPORTED`](#redaction_unsupported) | CLI | `2` |
 | [`USAGE_ERROR`](#usage_error) | CLI | `2` |
 | [`CONFIG_NOT_FOUND`](#config_not_found) | SDK | `2` or `1` |
@@ -83,6 +84,7 @@ Every error code with its family and the exit codes it can end a CLI run with; i
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | none |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -275,6 +277,13 @@ An `init` flag does not fit the provider or is malformed: `--base-url` without `
 
 - **Raised by**: `init`
 - **Next step**: Pass the flags the message names, or --yes where the message offers it.
+
+### PACKAGE_OUTDATED
+
+`studio` or `mcp` loaded an older `@verbatra/studio` or `@verbatra/mcp` that does not support a list in `files.pattern`, and the config uses one; the server was stopped before serving anything. <AvailableFrom version="0.15.0" />
+
+- **Raised by**: `studio`, `mcp`
+- **Next step**: Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 
@@ -482,14 +491,14 @@ The limits file exists but could not be read (a permissions problem), or it or t
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` and `files.localeStyle` cannot be combined, or the style has no valid path spelling for a configured locale.
+`files.pattern` and `files.localeStyle` cannot be combined, the style has no valid path spelling for a configured locale, or `files.pattern` is an empty list or a list for a single-catalogue format (called directly; a config gives `CONFIG_INVALID` for these list cases).
 
 - **Raised by**: every command that reads locale files; Studio and the MCP server
 - **Next step**: Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-Two configured locales resolve to the same absolute file path.
+Two locales, or two `files.pattern` entries of one locale, resolve to one absolute file path.
 
 - **Raised by**: every command that reads locale files; Studio and the MCP server
 - **Next step**: Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -584,6 +593,13 @@ The source locale file could not be written (`extract` only); `xliff` and `apple
 
 - **Raised by**: the SDK only
 - **Next step**: Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` was asked to write a config with several `files.pattern` entries, where a new key has no owning file. Refused before any source root is read; a dry run is accepted. <AvailableFrom version="0.15.0" />
+
+- **Raised by**: `extract`
+- **Next step**: Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 
@@ -1185,7 +1201,7 @@ Recording this locale would have grown `verbatra.provenance.json` past the size 
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` held entries for keys that appear in neither the source file nor this locale's file, and the run replaced them. The keys were either deleted from both files or belong to another config in the same directory, which shares the lock file and `verbatra.provenance.json` with this one. Their lock entries are gone. The message gives the number. Keys this run pruned do not count. A dry run raises nothing, and a repeat run of the same config finds nothing left to drop while its files and the lock stay unchanged. `verbatra doctor` warns under Locale state before a run erases them. <AvailableFrom version="0.14.1" />
+`verbatra.lock.json` held entries for keys in no configured source file or this locale's files, and the run removed their lock entries. The keys were deleted from every file, belonged to a removed pattern, or belong to another config in the same directory. The message gives the number. Keys this run pruned do not count. A dry run raises nothing. `verbatra doctor` warns under Locale state before a run erases them. <AvailableFrom version="0.15.0" />
 
 - **Raised by**: `translate`, `watch`, `import`
 - **Exit code**: none

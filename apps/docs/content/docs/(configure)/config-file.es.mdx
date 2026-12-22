@@ -41,13 +41,11 @@ export default defineConfig({
 });
 ```
 
-Mira [locales y archivos](#locales-y-archivos), [provider](#provider), [glossary](#glossary), [network](#network), [contenido sensible](/es/docs/data-handling#protección-de-contenido-sensible), [presupuesto](#maxtokens-y-budgetbehavior), [rates](#rates) y [extract](#extract).
-
 `defineConfig` solo da tipos a su argumento: `options.model` autocompleta con los IDs de modelo del proveedor, aunque en tiempo de ejecución vale cualquier cadena no vacía.
 
 ## Cada clave
 
-Las claves desconocidas se rechazan en todos los niveles salvo `$schema` y los mapas cuyas claves nombras tú, como `maxLength`, `rates.table`, `localeMap` y un `glossary` en línea, así que una clave de API no puede vivir en la configuración.
+Las claves desconocidas se rechazan en todos los niveles salvo `$schema` y los mapas cuyas claves nombras tú, como `maxLength`, `rates.table`, `localeMap` y un `glossary` en línea.
 
 | Clave | Tipo | Por defecto | Desde | Efecto |
 | --- | --- | --- | --- | --- |
@@ -55,7 +53,7 @@ Las claves desconocidas se rechazan en todos los niveles salvo `$schema` y los m
 | `sourceLocale` | código de locale | obligatoria | 0.1.0 | El locale en el que están escritas tus cadenas de origen. |
 | `targetLocales` | array de códigos de locale | obligatoria | 0.1.0 | Al menos uno; nunca `sourceLocale`, nunca dos iguales sin distinguir mayúsculas. |
 | `format` | id de formato | obligatoria | 0.1.0 | El [formato](/es/docs/formats) de tus archivos de locale, o un id `custom:` para un [adaptador externo](/es/docs/custom-format-adapters). |
-| `files.pattern` | string | obligatoria | 0.1.0 | La ruta de cada archivo de locale, con un token `{locale}`. |
+| `files.pattern` | string o array de strings | obligatoria | 0.1.0 | La ruta de cada archivo de locale, con un token `{locale}`; una lista para varios archivos <AvailableFrom version="0.15.0" />. |
 | `files.localeStyle` | `"literal"`, `"posix"`, `"android"` | `"literal"` | 0.7.0 | Cómo se escribe `{locale}` en la ruta. |
 | `provider.id` | id de proveedor | obligatoria | 0.1.0 | El proveedor de traducción, o `none` para no usar traducción automática. |
 | `provider.options` | objeto | obligatoria, salvo con `none` | 0.1.0 | Las [opciones propias](/es/docs/providers) del proveedor. |
@@ -88,7 +86,26 @@ Las claves desconocidas se rechazan en todos los niveles salvo `$schema` y los m
 
 ### Locales y archivos
 
-- **`files.pattern`** debe contener `{locale}`, su único token, y se resuelve contra la raíz del proyecto: `locales/{locale}.json` pasa a `locales/de.json`. Es una ruta literal, nunca un glob, así que una configuración direcciona un archivo por locale ([Diseños con namespaces](/es/docs/formats#diseños-con-namespaces)); `apple-xcstrings` resuelve todos los locales al mismo catálogo ([Xcode String Catalogs](/es/docs/formats#xcode-string-catalogs-xcstrings)).
+- **`files.pattern`** debe contener `{locale}`, su único token, y se resuelve contra la raíz del proyecto: `locales/{locale}.json` pasa a `locales/de.json`. Es una ruta literal, nunca un glob, ([Diseños con namespaces](/es/docs/formats#diseños-con-namespaces)); `apple-xcstrings` resuelve todos los locales al mismo catálogo ([Xcode String Catalogs](/es/docs/formats#xcode-string-catalogs-xcstrings)).
+- **Una lista de patrones** nombra un archivo por entrada, solo para `i18next-json`; cualquier otro formato recibe `CONFIG_INVALID`. Cada clave pertenece al patrón cuyo archivo fuente la contiene:
+  - La misma clave o la misma familia de plurales en dos archivos fuente se rechaza con [`SOURCE_KEY_CONFLICT`](/es/docs/error-codes#source_key_conflict). Una lista vacía y las entradas que nombran la misma ruta, aunque cambie la capitalización, dan `CONFIG_INVALID`.
+  - Una traducción en un archivo al que su clave no pertenece figura como `misplaced`, y `translate` la mueve. Una clave que ninguna fuente contiene es huérfana y se informa con su archivo. [`extract`](/es/docs/cli/extract) se niega a escribir con más de un patrón ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/es/docs/error-codes#extract_multi_pattern_unsupported)). Migración: [Migrar a una sola configuración](/es/docs/migrate-to-one-config).
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/translations/{locale}/mail.json",
+      "src/billing/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
 - **`files.localeStyle`** decide en qué se expande el token:
   - `literal` escribe la etiqueta tal como está configurada, como necesitan la mayoría de diseños.
   - `posix` reemplaza `-` por `_` para gettext y el diseño Java `messages_{locale}.properties` (`pt-BR` pasa a `pt_BR`); una variante como `de-1996` no tiene escritura posix. `gettext-po` escribe los scripts a la manera de gettext (siguiente sección).
@@ -214,10 +231,9 @@ maxLength: {
 }
 ```
 
-- **Aquí o en `verbatra.limits.json`.** <AvailableFrom version="0.13.0" /> Las claves se comparan literalmente, nunca como globs; una clave que no fija ninguno de los dos nunca se mide. `setKeyLengthLimit` solo admite claves del origen, así que Studio no puede fijar un límite a una forma plural generada; una entrada escrita a mano para su propia clave sí se aplica. El archivo junto al archivo de bloqueo admite `{ "version": 1, "maxLength": { ... } }`, la configuración gana por clave y [`setKeyLengthLimit`](/es/docs/sdk/config#setkeylengthlimit) lo escribe.
-- **Clústeres de grafemas.** La longitud cuenta caracteres percibidos, espacios incluidos: un emoji, una letra acentuada o un carácter CJK cuentan como uno. El límite es inclusivo.
+- **Aquí o en `verbatra.limits.json`.** <AvailableFrom version="0.13.0" /> Las claves se comparan literalmente, nunca como globs. `setKeyLengthLimit` solo admite claves del origen, así que una forma plural generada necesita una entrada escrita a mano. El archivo junto al archivo de bloqueo admite `{ "version": 1, "maxLength": { ... } }`, la configuración gana por clave y [`setKeyLengthLimit`](/es/docs/sdk/config#setkeylengthlimit) lo escribe.
 - **Cuándo.** Cada valor que `translate` produce para la clave, reutilizaciones de caché incluidas; una clave al día solo cuando la lee `check --qa`, `check --file` o [`export --include-unchanged`](/es/docs/cli/export).
-- **Informativo.** Un exceso se sigue escribiendo y bloqueando, y se marca para revisión como [`MAX_LENGTH_EXCEEDED`](/es/docs/error-codes#max_length_exceeded).
+- **Informativo.** Un exceso se sigue escribiendo y bloqueando, y se marca como [`MAX_LENGTH_EXCEEDED`](/es/docs/error-codes#max_length_exceeded).
 
 ### maxTokens y budgetBehavior
 
@@ -275,8 +291,6 @@ extract: {
 
 - **`framework`** debe nombrar uno con extractor ([formas de llamada](/es/docs/cli/extract#qué-encuentra)); cualquier otro se rechaza.
 - **`roots`** se resuelven contra la raíz del proyecto; **`exclude`** añade nombres de directorio (no rutas), que coinciden en cualquier punto bajo una raíz, al [conjunto que siempre se omite](/es/docs/cli/extract#límites-del-análisis).
-- **`literals.ignore`** coincide con el texto completo de un literal, con espacios reducidos y referencias decodificadas ([Literales sin traducir](/es/docs/cli/doctor#literales-sin-traducir)).
-- **`unused.ignore`** se compara con la clave decodificada ([`diff --unused`](/es/docs/cli/diff#claves-de-origen-sin-uso)).
 
 ## Orden de descubrimiento
 
@@ -354,7 +368,7 @@ provider:
 
 ### Lo que el documento no puede comprobar
 
-Solo la carga de la configuración comprueba estas reglas: las reglas de `targetLocales` y de los [códigos de locale](#códigos-de-locale), las claves de [`localeMap`](/es/docs/providers#códigos-de-locale-enviados-al-proveedor) y del mapa `tone` y las reglas de `baseUrl` y [`apiKeyEnvVar`](/es/docs/providers#openai-compatible) de `openai-compatible`, direcciones y rangos válidos en [`network.allowedHosts`](/es/docs/network-policy), `sensitiveData.patterns` dentro de las [reglas de seguridad de patrones](/es/docs/data-handling#protección-de-contenido-sensible) y las reglas de términos de un glosario en línea de la [versión 2](#glosario-por-locale-versión-2).
+Solo la carga de la configuración comprueba estas reglas: las reglas de `targetLocales` y de los [códigos de locale](#códigos-de-locale), las claves de [`localeMap`](/es/docs/providers#códigos-de-locale-enviados-al-proveedor) y del mapa `tone` y las reglas de `baseUrl` y [`apiKeyEnvVar`](/es/docs/providers#openai-compatible) de `openai-compatible`, direcciones y rangos válidos en [`network.allowedHosts`](/es/docs/network-policy), `sensitiveData.patterns` dentro de las [reglas de seguridad de patrones](/es/docs/data-handling#protección-de-contenido-sensible) y las reglas de términos de un glosario en línea de la [versión 2](#glosario-por-locale-versión-2). La carga también comprueba las reglas de la lista de `files.pattern`.
 
 ## El directorio de trabajo y .env
 
@@ -364,5 +378,3 @@ El directorio de trabajo (donde ejecutas verbatra, o `--cwd`) inicia la búsqued
 
 - [`CONFIG_NOT_FOUND`](/es/docs/error-codes#config_not_found): no hay configuración en ningún sitio buscado, o la ruta de `--config` no existe.
 - [`CONFIG_INVALID`](/es/docs/error-codes#config_invalid): se encontró una configuración pero no se puede usar. El mensaje lista cada problema con la ruta de su clave; una clave desconocida añade la pista de que las claves de API vienen del entorno. Un fallo de parseo nombra el archivo (con línea y columna en YAML) pero nunca cita su contenido, y cada mensaje pasa por la ocultación de claves.
-
-La CLI sale con `2` en ambos casos.

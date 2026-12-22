@@ -5,6 +5,7 @@ import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { SdkError } from "../errors.js";
 import { type BoundedFileRead, defaultFs, type SdkFs } from "../fs.js";
+import { readSourceLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import {
@@ -15,6 +16,7 @@ import {
   type UnresolvedArgumentReason,
 } from "./message-arguments.js";
 import { pluralLookupKey } from "./plural-categories.js";
+import { requiredAt } from "./required-at.js";
 import {
   asWrittenRefusal,
   createOutputPathGuard,
@@ -24,7 +26,6 @@ import {
   type ReservedPath,
   reservedProjectPaths,
 } from "./reserved-output.js";
-import { readSourceResource } from "./source.js";
 import {
   type DeclaredMessage,
   GENERATED_HEADER,
@@ -98,6 +99,12 @@ export interface GenerateTypesResult {
   readonly path: string;
   /** The source catalog the declaration was built from, relative to the working directory. */
   readonly sourcePath: string;
+  /**
+   * Every source catalog the declaration was built from, in config order, relative to the working
+   * directory. Present only when `files.pattern` lists several patterns, where
+   * {@link GenerateTypesResult.sourcePath} is the first of them.
+   */
+  readonly sourcePaths?: readonly string[];
   /** How many keys the declaration carries. */
   readonly keys: number;
   /**
@@ -455,11 +462,17 @@ export async function generateTypes(
   const outputPath = resolveOutputPath(cwd, input.out, reserved);
   await refuseLinkedOutput(fs, cwd, outputPath, reserved, input.out ?? DEFAULT_TYPES_PATH);
 
-  const read = await readSourceResource(config, resolver, fs, adapter);
+  const layout = await readSourceLayout({ config, cwd, resolver, fs, adapter });
+  const read = layout.merged;
   const invalid = new Set(read.invalidIcuKeys);
   const messages = declaredMessages(read.resource.entries, invalid, config.format);
-  const sourcePath = toPosix(relative(cwd, resolver.pathFor(config.sourceLocale)));
-  const declaration = renderTypesDeclaration({ sourcePath, format: config.format, messages });
+  const sourcePaths = layout.patterns.map((pattern) => toPosix(relative(cwd, pattern.path)));
+  const sourcePath = requiredAt(sourcePaths, 0);
+  const declaration = renderTypesDeclaration({
+    sourceLabel: sourcePaths.join(", "),
+    format: config.format,
+    messages,
+  });
 
   const declarationBytes = Buffer.byteLength(declaration, "utf8");
   const onDisk = await fs.readFileBounded(outputPath, declarationBytes);
@@ -473,6 +486,7 @@ export async function generateTypes(
   return {
     path: outputPath,
     sourcePath,
+    ...(sourcePaths.length > 1 ? { sourcePaths } : {}),
     keys: messages.length,
     withArguments: messages.filter(takesKnownArguments).length,
     unresolved: unresolvedMessages(messages),

@@ -69,7 +69,7 @@ Ein nicht lesbares Glossar wirft nicht: `glossary` ist leer und `glossaryNotice`
 
 <AvailableFrom version="0.12.0" />
 
-Listet die letzten Git-Commits, die die Quell- oder eine Ziel-Locale-Datei geändert haben, neueste zuerst. Nur lesend; es führt `git log` über das injizierbare `execFile` aus.
+Listet letzte Commits, die die Quell- oder eine Ziel-Locale-Datei geändert haben, neueste zuerst. Nur lesend; es führt `git log` über das injizierbare `execFile` aus.
 
 ```ts title="Signatur"
 function localeHistory(
@@ -111,7 +111,7 @@ Jede geänderte Datei trägt `path`, `locales` und einen `state` aus `LOCALE_GIT
 
 <AvailableFrom version="0.13.0" />
 
-Vergleicht die Datei einer Locale bei `HEAD` mit der Datei auf der Platte, Key für Key. Nur lesend; es nimmt eine Locale, nie einen Pfad, und führt weder `git diff` noch einen Textkonvertierungstreiber oder externen Diff aus.
+Vergleicht die Datei einer Locale bei `HEAD` mit der Datei auf der Platte, Key für Key. Nur lesend; es nimmt eine Locale (und optional einen `path`) und führt weder `git diff` noch einen Textkonvertierungstreiber oder externen Diff aus.
 
 ```ts title="Signatur"
 function localeGitDiff(

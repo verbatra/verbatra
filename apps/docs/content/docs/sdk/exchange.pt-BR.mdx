@@ -8,7 +8,7 @@ type: reference
 
 ## Snapshots de arquivos de locale
 
-Os blocos de construção de um observador de arquivos com atualização ao vivo, como o do Studio: capturar o estado de um arquivo de locale e depois contar o que mudou desde então.
+Os blocos de construção de um observador de arquivos com atualização ao vivo, como o do Studio: capturar o estado de um arquivo de locale e depois contar as mudanças.
 
 ### readLocaleFileSnapshot
 
@@ -54,7 +54,7 @@ function diffLocaleSnapshots(
 
 <AvailableFrom version="0.7.0" />
 
-Resolve o mapeamento de locale para caminho do projeto nos dois sentidos, a partir de `files.pattern`, dos locales configurados e de `files.localeStyle`. `createLocalePathResolver(cwd, config)` retorna `{ pathFor, localeFor }`: `pathFor(locale)` é o caminho absoluto do arquivo de um locale, e `localeFor(path)` é o locale dono de um caminho, ou `undefined` para um caminho que este projeto não possui, e sempre `undefined` para um formato de catálogo compartilhado, como `apple-xcstrings`. Todo ponto de entrada do SDK resolve caminhos por ele, então um observador ou painel construído sobre o SDK enxerga exatamente os caminhos que uma execução grava.
+Resolve o mapeamento de locale para caminho do projeto nos dois sentidos, a partir de `files.pattern`, dos locales configurados e de `files.localeStyle`. `createLocalePathResolver(cwd, config)` retorna `{ pathFor, localeFor }`: `pathFor(locale)` é o caminho absoluto do arquivo de um locale, e `localeFor(path)` é o locale dono de um caminho, ou `undefined` para um caminho que este projeto não possui, e sempre `undefined` para um formato de catálogo compartilhado, como `apple-xcstrings`. Todo ponto de entrada do SDK resolve caminhos por ele, então um observador ou painel enxerga exatamente os caminhos que uma execução grava.
 
 ```ts title="Assinatura"
 function createLocalePathResolver(
@@ -71,6 +71,12 @@ function createLocalePathResolver(
 
 Toda verificação é feita quando o resolvedor é criado, antes de qualquer arquivo ser lido: um padrão e um estilo que não podem ser combinados, ou um locale para o qual o estilo não tem grafia correta, lançam `LOCALE_LAYOUT_INVALID`, e dois locales que resolvem para o mesmo caminho lançam `LOCALE_PATH_COLLISION`.
 
+<AvailableFrom version="0.15.0" />
+
+[`pathsFor` e `ownerOf`](/pt-BR/docs/several-file-patterns#history-git-and-path-helpers) atendem listas de padrões.
+
+<SdkTypeTable name="LocalePathOwner" />
+
 Com uma lista em `files.pattern`, `pathsFor(locale)` retorna um caminho absoluto por padrão, na ordem da config (com um único padrão, um caminho, igual a `pathFor`), e `ownerOf(path)` retorna `{ locale, pattern }` para um caminho que o projeto possui, ou `undefined`. Nesse caso `pathFor` lança `LOCALE_LAYOUT_INVALID`, porque um locale não tem um único caminho.
 
 ### formatPatterns
@@ -84,6 +90,22 @@ function formatPatterns(pattern: string | readonly string[]): string;
 ```
 
 **Retorna:** `string`
+
+### projectFilePatterns
+
+<AvailableFrom version="0.15.0" />
+
+Projeta `files.pattern` na forma que uma saída informa: `pattern` é o primeiro padrão, e `patterns` lista todos os padrões somente quando `files.pattern` é uma lista de dois ou mais. Uma única string ou uma lista de um item não produz o campo `patterns`. Um `transform` opcional é aplicado a cada padrão, por exemplo para ocultá-lo.
+
+```ts title="Assinatura"
+function projectFilePatterns(
+  pattern: string | readonly string[],
+  transform?: (entry: string) => string,
+): ProjectedFilePatterns;
+```
+
+**Retorna:** `ProjectedFilePatterns`
+
 
 ### localeWatchPaths
 

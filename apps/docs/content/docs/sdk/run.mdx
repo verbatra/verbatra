@@ -55,7 +55,7 @@ A whole-run problem throws an `SdkError`; a single locale failing never throws a
 | `repair` | an LLM provider re-requests the keys its first response left out | `locale`, `keys` |
 | `split-retry` | a batch whose output was cut off is retried in two halves | `locale`, `keys` |
 | `batch-finished` | a batch has finished, whether it succeeded or not | `locale`, `batchIndex`, `totalBatches`, `durationMs`, `usage?` |
-| `writing` | just before a locale's file is written | `locale` |
+| `writing` | just before a locale's file is written | `locale`, `path?` |
 | `locale-finished` | a locale's work ends | `locale`, `status`, `translated`, `localeIndex`, `totalLocales` |
 | `run-finished` | every locale has finished | `localesCompleted`, `localesFailed` |
 | `change-detected` | `watch` only: a change to the source file has settled | `paths` |
@@ -140,6 +140,10 @@ cannot be constructed, such as one whose API key variable is unset, throws
 `PROVIDER_CONSTRUCTION_FAILED` once instead of failing every run. Every failure after startup is
 surfaced through `onRun` and watching continues.
 
+<AvailableFrom version="0.15.0" />
+
+The source file of every `files.pattern` entry is watched. A `Watcher`'s `onChange` listener receives the absolute path that changed when the watcher knows it, `onChange(listener: (changedPath?: string) => void)`; a `deps.createWatcher` that cannot tell may call it with no argument.
+
 ### releaseHeldLocks
 
 <AvailableFrom version="0.12.0" />
@@ -223,6 +227,10 @@ document that already exists, the output is re-copied from the source on every w
 added to the source after the first run still reaches the pseudolocale, and a copied XLIFF has its
 `target-language` rewritten to the pseudolocale.
 
+<AvailableFrom version="0.15.0" />
+
+With several `files.pattern` entries it writes one pseudolocale file per pattern, each holding that pattern's source entries: `paths` lists them and `writtenPaths` the ones whose content changed.
+
 ## Typed catalogs
 
 ### generateTypes
@@ -294,3 +302,7 @@ Returns a `GenerateTypesResult`: the absolute `path`, the `sourcePath` it was bu
 and `plural` ones, whether anything was `written`, whether the file on disk was `stale` when the run
 started, whether it was `missing` altogether (a missing file is also `stale`), and whether this was a
 `check` run.
+
+<AvailableFrom version="0.15.0" />
+
+With several `files.pattern` entries it reads every source file instead and declares one union over all their keys; `sourcePaths` lists the files.

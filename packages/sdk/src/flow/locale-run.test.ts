@@ -119,6 +119,44 @@ function targetPath(dir: string, locale: string): string {
   return join(dir, "locales", `${locale}.json`);
 }
 
+describe("runLocale: lock entries of keys the source file lacks", () => {
+  const STRAY_HASH = "1111111111111111";
+
+  async function lockEntriesFor(
+    ownerOfKey: (key: string) => number | undefined,
+  ): Promise<Record<string, string>> {
+    const { dir, sourceResource } = await setup({ a: "A" }, { a: "da", x: "ex" });
+    const resource = (await adapter.read(targetPath(dir, "de"), "de")).resource;
+    const params = makeParams(
+      { source: sourceResource, cwd: dir },
+      {
+        baseline: new Map([["x", STRAY_HASH]]),
+        file: {
+          path: targetPath(dir, "de"),
+          sourcePath: join(dir, "locales", "en.json"),
+          label: "locales/de.json",
+          existed: true,
+          resource,
+          layout: { index: 0, ownerOfKey },
+        },
+      },
+    );
+    return (await runLocale(params)).lockEntries;
+  }
+
+  it("carries the entry of a key no pattern owns", async () => {
+    expect(await lockEntriesFor(() => undefined)).toHaveProperty("x", STRAY_HASH);
+  });
+
+  it("carries the entry of a key this pattern owns", async () => {
+    expect(await lockEntriesFor(() => 0)).toHaveProperty("x", STRAY_HASH);
+  });
+
+  it("leaves the entry of a key another pattern owns to that pattern", async () => {
+    expect(await lockEntriesFor(() => 1)).not.toHaveProperty("x");
+  });
+});
+
 describe("runLocale: dry-run", () => {
   it("reports what would be translated and writes nothing, with no lock entries", async () => {
     const { dir, sourceResource } = await setup({ a: "A", b: "B" }, { a: "da" });

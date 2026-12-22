@@ -2,16 +2,17 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SdkError } from "@verbatra/sdk";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "./run.js";
 import {
   captureStreams,
   flush,
+  makeConfig,
   makeLoadedConfig,
   makeStudioModule,
   recordingDeps,
 } from "./test-support.js";
-import type { RunHooks, Session } from "./types.js";
+import type { RunHooks, Session, StudioModule } from "./types.js";
 
 const TOKEN_SHAPE = /[0-9a-f]{64}/;
 
@@ -230,6 +231,74 @@ describe("run studio: the default port comes from @verbatra/studio, never a lite
     await donePromise;
 
     expect(hasPortKey).toEqual([false]);
+  });
+});
+
+describe("run studio: a Studio that predates several file patterns", () => {
+  const SEVERAL = makeLoadedConfig({
+    config: makeConfig({ files: { pattern: ["a/{locale}.json", "b/{locale}.json"] } }),
+  });
+
+  function olderStudio(startStudioServer: StudioModule["startStudioServer"]): StudioModule {
+    const { SUPPORTS_MULTI_PATTERN: _supported, ...older } = makeStudioModule({
+      startStudioServer,
+    });
+    return older;
+  }
+
+  it.each([
+    ["several patterns", SEVERAL],
+    [
+      "a one-item list",
+      makeLoadedConfig({ config: makeConfig({ files: { pattern: ["a/{locale}.json"] } }) }),
+    ],
+  ])("refuses %s before starting, naming the package", async (_name, loaded) => {
+    const startStudioServer = vi.fn(makeStudioModule().startStudioServer);
+    const { deps } = recordingDeps({
+      loadConfigWithMeta: async () => loaded,
+      importStudio: async () => olderStudio(startStudioServer),
+    });
+    const cap = captureStreams();
+
+    const code = await run(["studio"], deps, cap.streams);
+
+    expect(code).toBe(2);
+    expect(startStudioServer).not.toHaveBeenCalled();
+    expect(cap.err()).toContain("PACKAGE_OUTDATED");
+    expect(cap.err()).toContain("the installed @verbatra/studio does not support");
+  });
+
+  it("still starts an older Studio for a single string pattern", async () => {
+    const startStudioServer = vi.fn(makeStudioModule().startStudioServer);
+    const { deps } = recordingDeps({
+      importStudio: async () => olderStudio(startStudioServer),
+    });
+    const cap = captureStreams();
+    const captured = captureStudioSession();
+
+    const done = run(["studio"], deps, cap.streams, captured.hooks);
+    await flush(20);
+    captured.session()?.requestStop();
+
+    expect(await done).toBe(0);
+    expect(startStudioServer).toHaveBeenCalledOnce();
+  });
+
+  it("starts a Studio that announces support for a several-pattern config", async () => {
+    const startStudioServer = vi.fn(makeStudioModule().startStudioServer);
+    const { deps } = recordingDeps({
+      loadConfigWithMeta: async () => SEVERAL,
+      importStudio: async () => makeStudioModule({ startStudioServer }),
+    });
+    const cap = captureStreams();
+    const captured = captureStudioSession();
+
+    const done = run(["studio"], deps, cap.streams, captured.hooks);
+    await flush(20);
+    captured.session()?.requestStop();
+
+    expect(await done).toBe(0);
+    expect(startStudioServer).toHaveBeenCalledOnce();
   });
 });
 

@@ -35,6 +35,10 @@ Git donne les tailles avant que quoi que ce soit soit analysé, donc le même d�
 
 Les renommages ne sont pas suivis, donc l'historique d'avant un renommage n'est pas listé ; les modifications jamais commitées ne sont pas vues, et une clé renommée dans la source paraît nouvelle. Les garde-fous git sont ceux de `localeGitStatus`, et le résultat est `{ available: false, reason }` avec une raison de `LOCALE_GIT_UNAVAILABLE_REASONS`, `custom-adapter` compris pour un format `custom:`.
 
+<AvailableFrom version="0.15.0" />
+
+Avec plusieurs entrées dans `files.pattern`, l'historique suit le fichier auquel appartient maintenant la clé : celui dont le fichier source la contient, sinon le premier fichier cible qui la contient, sinon le fichier de chaque motif dans l'ordre de la configuration, et le premier qui a un historique l'emporte. Les commits antérieurs à un déplacement de la clé entre fichiers ne sont pas listés.
+
 ## Historique des exécutions
 
 ### runHistory

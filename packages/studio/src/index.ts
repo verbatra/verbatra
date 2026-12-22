@@ -13,3 +13,4 @@ export type {
   StudioWatcher,
   StudioWatcherOptions,
 } from "./server/types.js";
+export { SUPPORTS_MULTI_PATTERN } from "./shared/multi-pattern-support.js";

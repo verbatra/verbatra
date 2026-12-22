@@ -21,11 +21,12 @@ import { createLocalePathResolver } from "../../locale-path/resolver.js";
 import type { LocaleProvenance, ProvenanceMarkers } from "../../lock/key-provenance.js";
 import { baselineFor } from "../../lock/lock-file.js";
 import { selectAdapter } from "../../selection/select-adapter.js";
+import { readTarget } from "../diff-locales.js";
 import { withForeignPlaceholderReason } from "../foreign-placeholders.js";
 import { branchArmProblems } from "../integrity-gate.js";
+import { readSourceMerged } from "../layout-source.js";
 import { type LimitsFileNotice, limitsNoticeField } from "../limits-notice.js";
 import { readCarriedOverLock, readCarriedOverProvenance } from "../locale-carry-over.js";
-import { readTargetResource } from "../read-target.js";
 import {
   createOutputPathGuard,
   namesNoFile,
@@ -36,7 +37,6 @@ import {
   reservedProjectPaths,
 } from "../reserved-output.js";
 import { selectLocales } from "../select-locales.js";
-import { readSourceResource } from "../source.js";
 import { unwritableFileMessage } from "../write-target.js";
 import { xliffUnits } from "../xliff/xliff-units.js";
 import {
@@ -490,7 +490,6 @@ export async function exportWorkbook(
   const cwd = projectCwd(input);
   const fs = deps.fs ?? defaultFs;
   const adapter = selectAdapter(config.format, deps.adapterRegistry, deps.fs);
-  const resolver = createLocalePathResolver(cwd, config);
   const locales = selectLocales(config, input.locales);
   const format = input.format ?? DEFAULT_EXCHANGE_FORMAT;
   const path = await resolveHandoffPath(
@@ -502,18 +501,12 @@ export async function exportWorkbook(
 
   const maxLengths = await resolveMaxLengths({ config, cwd, fs });
   const maxLengthBudgets = maxLengths.limits;
-  const source = await readSourceResource(config, resolver, fs, adapter);
+  const source = await readSourceMerged(config, cwd, fs, adapter);
   const lock = await readCarriedOverLock(cwd, fs, locales);
 
   const sheets: readonly ExportedSheet[] = await Promise.all(
     locales.map(async (locale) => {
-      const target = await readTargetResource({
-        resolver,
-        format: config.format,
-        locale,
-        adapter,
-        fs,
-      });
+      const target = await readTarget(cwd, config, adapter, fs, locale);
       const baseline = baselineFor(lock, locale);
       const rows = buildRows(
         source.resource,

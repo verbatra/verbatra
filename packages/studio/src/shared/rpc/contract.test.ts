@@ -71,7 +71,7 @@ describe("rpcParamsSchemas", () => {
       { locale: "de", key: "" },
     ],
     ["git.status", {}, { path: "locales/de.json" }],
-    ["git.localeDiff", { locale: "de" }, { locale: "de", path: "../x" }],
+    ["git.localeDiff", { locale: "de", path: "locales/de.json" }, { locale: "de", path: "" }],
     ["key.integrity", { key: "greeting" }, { key: "" }],
     [
       "translation.retranslateEntry",

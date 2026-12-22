@@ -25,9 +25,9 @@ import {
   type IntegrityGateReason,
   type IntegrityGateRejection,
 } from "../integrity-gate.js";
+import { readSourceMerged } from "../layout-source.js";
 import { readCarriedOverMemory } from "../locale-carry-over.js";
 import { selectLocales } from "../select-locales.js";
-import { readSource } from "../source.js";
 import { unwritableFileMessage } from "../write-target.js";
 import { assertDistinctLocales, matchLanguageTag } from "./locale-match.js";
 
@@ -280,7 +280,7 @@ async function readPluralFlagsByText(
   adapter: FormatAdapter,
 ): Promise<PluralFlagsByText> {
   const byText = new Map<string, Set<boolean>>();
-  const catalog = await readSource(config, cwd, fs, adapter).catch((error: unknown) => {
+  const catalog = await readSourceMerged(config, cwd, fs, adapter).catch((error: unknown) => {
     if (error instanceof SdkError && error.code === "SOURCE_UNREADABLE") {
       return undefined;
     }

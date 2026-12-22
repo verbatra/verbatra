@@ -120,6 +120,12 @@ Que falle un locale no es fatal: la ejecución termina y sale con `1`. Un locale
 
 Un locale que el proveedor DeepL o Google Cloud Translation configurado no admite rechaza toda la ejecución con `LOCALE_UNSUPPORTED_BY_PROVIDER` y salida `2`, también en una ejecución de prueba y con `--estimate`, antes de gastar nada. Déjalo fuera con `--locales` o consulta [Soporte de idiomas](/es/docs/language-support#comprobar-el-soporte-antes-de-una-ejecución). Un glosario o un tono que el proveedor no puede aplicar solo añade un aviso (`GLOSSARY_UNSUPPORTED_BY_PROVIDER`, `FORMALITY_UNSUPPORTED_BY_PROVIDER`), igual que `LOCALE_UNVERIFIED_BY_PROVIDER` y, en un LLM, `LOCALE_NOT_WELL_TESTED`.
 
+### Varios patrones de archivo [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Con varios patrones en `files.pattern`, cada archivo de origen se traduce a su propio archivo de destino, uno tras otro, de modo que un fallo en un archivo posterior deja escritos los anteriores y nombra el archivo que falló. Una clave traducida que está en el archivo de destino equivocado se mueve al archivo que la posee sin llamar al proveedor y se cuenta como `relocated`; la copia antigua solo desaparece con `--prune`. Una clave movida cuyo texto de origen también cambió se traduce en su lugar. La misma clave de origen en dos archivos de origen se rechaza con [`SOURCE_KEY_CONFLICT`](/es/docs/error-codes#source_key_conflict).
+
 ### Salida JSON
 
 Esquema: [`translate-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/translate-envelope.json) valida el envoltorio completo; [Esquemas](/es/docs/cli/output#esquemas) enumera los demás.

@@ -43,6 +43,10 @@ function keyHistory(
 
 ファイル名の変更は追跡されないため、ファイル名を変更する前の履歴は一覧されません。コミットされていない編集は見えず、ソースで名前が変わったキーは新しいキーに見えます。git の安全策は `localeGitStatus` のものと同じで、結果は `{ available: false, reason }` になります。`reason` は `LOCALE_GIT_UNAVAILABLE_REASONS` のいずれかで、`custom:` フォーマットの場合は `custom-adapter` です。
 
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` に複数のエントリがある場合、履歴は現在そのキーを所有するファイルをたどります。ソースファイルがそのキーを持つファイル、なければそのキーを持つ最初のターゲットファイル、それもなければ設定順の各パターンのファイルで、履歴のある最初のものが採用されます。キーがファイル間を移動する前のコミットは一覧されません。
+
 ## 実行履歴
 
 ### runHistory

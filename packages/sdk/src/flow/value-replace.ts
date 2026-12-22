@@ -4,7 +4,6 @@ import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { describeError, SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
-import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import {
   assertLockAcquireTimeout,
   type LockWaitListener,
@@ -20,12 +19,15 @@ import { selectAdapter } from "../selection/select-adapter.js";
 import {
   applyEntryEdits,
   type EntryEdit,
+  type EntryEditFile,
   type EntryEditOutcome,
   EntryEditsFailure,
   type JudgedEdit,
 } from "./apply-entry-edits.js";
+import { readTarget } from "./diff-locales.js";
 import { assertEditActor, type EditEntryActor } from "./edit-entry.js";
 import type { IntegrityGateReason } from "./integrity-gate.js";
+import { readSourceMerged } from "./layout-source.js";
 import { isWellFormedText } from "./literal-match.js";
 import {
   carryOverBeforeWrite,
@@ -33,9 +35,7 @@ import {
   readCarriedOverProvenance,
 } from "./locale-carry-over.js";
 import { protectionPolicy, readProvenanceView } from "./protection.js";
-import { readTargetResource } from "./read-target.js";
 import { selectLocales } from "./select-locales.js";
-import { readSourceResource } from "./source.js";
 import {
   evaluateBeforeGate,
   excerptAround,
@@ -201,6 +201,20 @@ export interface ValueReplaceLocaleFailure {
    * locale before any retry. Absent when nothing was written for the locale.
    */
   readonly fileWritten?: true;
+  /**
+   * With several `files.pattern` entries, each locale file this run was about to write for the
+   * locale and whether it was written before the failure. Absent for a single pattern and when
+   * nothing was written.
+   */
+  readonly files?: readonly ValueReplaceFileStatus[];
+}
+
+/** One locale file of a failed multi-pattern replacement, and whether it was written. */
+export interface ValueReplaceFileStatus {
+  /** The file, relative to the project root when it lies inside it. */
+  readonly file: string;
+  /** True when the file was written before the failure. */
+  readonly written: boolean;
 }
 
 /** What {@link applyValueReplace} did with one entry. */
@@ -397,11 +411,10 @@ export async function previewValueReplace(
   const cwd = projectCwd(input);
   const fs = deps.fs ?? defaultFs;
   const adapter = selectAdapter(config.format, deps.adapterRegistry, deps.fs);
-  const resolver = createLocalePathResolver(cwd, config);
   const criteria = criteriaOf(input);
   const none: ReplaceAllowance = { pinned: false, protected: false };
 
-  const source = await readSourceResource(config, resolver, fs, adapter);
+  const source = await readSourceMerged(config, cwd, fs, adapter);
   const locales = selectLocales(config, input.locales);
   const provenanceFor = await readCarriedOverProvenance(cwd, fs, locales);
   const baselineOf = await readCarriedOverBaselines(cwd, fs, locales);
@@ -410,13 +423,7 @@ export async function previewValueReplace(
   const entries: ValueReplacePreviewEntry[] = [];
   let truncated = false;
   for (const locale of locales) {
-    const target = await readTargetResource({
-      resolver,
-      format: config.format,
-      locale,
-      adapter,
-      fs,
-    });
+    const target = await readTarget(cwd, config, adapter, fs, locale);
     const facts: LocaleFacts = {
       adapter,
       source: source.resource,
@@ -463,14 +470,15 @@ function localeFailureOf(
   locale: string,
   error: unknown,
   cwd: string,
-  fileWritten: boolean,
+  attempt: Pick<LocaleAttemptFailure, "fileWritten" | "files">,
 ): ValueReplaceLocaleFailure {
   const described = describeError(error, "LOCALE_FAILED");
   return {
     locale,
     code: described.code,
     message: projectRelativeMessage(described.message, cwd),
-    ...(fileWritten ? { fileWritten: true as const } : {}),
+    ...(attempt.fileWritten ? { fileWritten: true as const } : {}),
+    ...(attempt.fileWritten && attempt.files.length > 0 ? { files: attempt.files } : {}),
   };
 }
 
@@ -484,7 +492,6 @@ interface ApplyContext {
   readonly cwd: string;
   readonly fs: SdkFs;
   readonly adapter: ReturnType<typeof selectAdapter>;
-  readonly resolver: LocalePathResolver;
   readonly criteria: ReplaceCriteria;
   readonly allow: ReplaceAllowance;
 }
@@ -538,10 +545,12 @@ function appliedOutcome(edit: ReplaceEdit, outcome: EntryEditOutcome): ValueRepl
 interface LocaleAttemptFailure {
   readonly error: unknown;
   readonly fileWritten: boolean;
+  readonly files: readonly EntryEditFile[];
 }
 
 interface LocaleWriteState {
   fileWritten: boolean;
+  files: readonly EntryEditFile[];
   postWriteError: { readonly error: unknown } | undefined;
 }
 
@@ -551,11 +560,11 @@ async function applyLocale(
   refs: readonly IndexedRef[],
   results: ValueReplaceOutcome[],
 ): Promise<LocaleAttemptFailure | undefined> {
-  const { input, cwd, fs, adapter, resolver } = context;
+  const { input, cwd, fs, adapter } = context;
   const config = input.config;
-  const state: LocaleWriteState = { fileWritten: false, postWriteError: undefined };
+  const state: LocaleWriteState = { fileWritten: false, files: [], postWriteError: undefined };
   try {
-    await readSourceResource(config, resolver, fs, adapter);
+    await readSourceMerged(config, cwd, fs, adapter);
     await carryOverBeforeWrite(cwd, fs, locale, writeLockOptions(input));
     await withLocaleWriteLock(
       cwd,
@@ -565,11 +574,15 @@ async function applyLocale(
       writeLockOptions(input),
     );
   } catch (error) {
-    return { error: state.postWriteError?.error ?? error, fileWritten: state.fileWritten };
+    return {
+      error: state.postWriteError?.error ?? error,
+      fileWritten: state.fileWritten,
+      files: state.files,
+    };
   }
   return state.postWriteError === undefined
     ? undefined
-    : { error: state.postWriteError.error, fileWritten: true };
+    : { error: state.postWriteError.error, fileWritten: true, files: state.files };
 }
 
 async function applyLocaleInLock(
@@ -579,10 +592,10 @@ async function applyLocaleInLock(
   results: ValueReplaceOutcome[],
   state: LocaleWriteState,
 ): Promise<void> {
-  const { input, cwd, fs, adapter, resolver, criteria } = context;
+  const { input, cwd, fs, adapter, criteria } = context;
   const config = input.config;
-  const target = await readTargetResource({ resolver, format: config.format, locale, adapter, fs });
-  const source = await readSourceResource(config, resolver, fs, adapter);
+  const target = await readTarget(cwd, config, adapter, fs, locale);
+  const source = await readSourceMerged(config, cwd, fs, adapter);
   const baseline = baselineFor(await readLockFile(lockFilePath(cwd), fs), locale);
   const policy = protectionPolicy(config, "protect");
   const facts: LocaleFacts = {
@@ -642,17 +655,18 @@ async function writeAndSettle(context: ApplyContext, request: SettleRequest): Pr
         extraGate: (edit) => structureRefusal(adapter, edit.current, edit.value, edit.sourceEntry),
       },
     );
-    settle(judged, results, true);
+    settle(judged, results, undefined);
     state.fileWritten = judged.some(({ outcome }) => outcome.accepted);
   } catch (error) {
     if (!(error instanceof EntryEditsFailure)) {
       throw error;
     }
-    settle(error.judged, results, error.fileWritten);
+    settle(error.judged, results, error.writtenKeys);
     if (!error.fileWritten) {
       throw error.cause;
     }
     state.fileWritten = true;
+    state.files = error.files;
     state.postWriteError = { error: error.cause };
   }
 }
@@ -660,10 +674,10 @@ async function writeAndSettle(context: ApplyContext, request: SettleRequest): Pr
 function settle(
   judged: readonly JudgedEdit<ReplaceEdit>[],
   results: ValueReplaceOutcome[],
-  written: boolean,
+  writtenKeys: ReadonlySet<string> | undefined,
 ): void {
   for (const { edit, outcome } of judged) {
-    if (written || !outcome.accepted) {
+    if (writtenKeys === undefined || writtenKeys.has(edit.key) || !outcome.accepted) {
       results[edit.indexed.index] = appliedOutcome(edit, outcome);
     }
   }
@@ -780,13 +794,11 @@ export async function applyValueReplace(
   if (input.entries.length === 0) {
     return { outcomes: [], counts: emptyApplyCounts(), localeFailures: [] };
   }
-  const resolver = createLocalePathResolver(cwd, config);
   const context: ApplyContext = {
     input,
     cwd,
     fs,
     adapter,
-    resolver,
     criteria: criteriaOf(input),
     allow: {
       pinned: input.includePinned === true && input.actor === "human",
@@ -803,7 +815,7 @@ export async function applyValueReplace(
   for (const [locale, refs] of groups) {
     const failure = await applyLocale(context, locale, refs, results);
     if (failure !== undefined) {
-      localeFailures.push(localeFailureOf(locale, failure.error, cwd, failure.fileWritten));
+      localeFailures.push(localeFailureOf(locale, failure.error, cwd, failure));
       for (const { index, ref } of refs) {
         results[index] ??= skipped(ref, "locale-failed");
       }

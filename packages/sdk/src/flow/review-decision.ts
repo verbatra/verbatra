@@ -7,6 +7,7 @@ import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { errorMessage, SdkError } from "../errors.js";
 import { type BoundedFileRead, defaultFs, type SdkFs } from "../fs.js";
+import { readSourceLayout, readTargetLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { type KeyProvenance, keyProvenance } from "../lock/key-provenance.js";
 import {
@@ -37,9 +38,10 @@ import {
 } from "../lock/provenance-file.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import { readTarget } from "./diff-locales.js";
+import { readSourceMerged } from "./layout-source.js";
 import { carryOverBeforeWrite } from "./locale-carry-over.js";
+import { requiredAt } from "./required-at.js";
 import { selectLocales } from "./select-locales.js";
-import { readSource } from "./source.js";
 import type { ValueMarker } from "./value-marker.js";
 import { writeTargetResource } from "./write-target.js";
 
@@ -203,7 +205,7 @@ async function reviewContext(
   if (locale === undefined) {
     throw new SdkError("UNKNOWN_LOCALE", `Locale "${input.locale}" could not be resolved.`);
   }
-  const source = await readSource(config, cwd, fs, adapter);
+  const source = await readSourceMerged(config, cwd, fs, adapter);
   const sourceEntry = source.resource.entries.get(input.key);
   if (sourceEntry === undefined) {
     throw new SdkError(
@@ -307,8 +309,46 @@ async function lockSourceHash(context: ReviewContext): Promise<string | undefine
 
 const MAX_TARGET_SNAPSHOT_BYTES = 64 * 1024 * 1024;
 
-function targetPath(context: ReviewContext): string {
-  return createLocalePathResolver(context.cwd, context.config).pathFor(context.locale);
+interface RejectFile {
+  readonly path: string;
+  readonly sourcePath: string;
+  readonly resource: LocaleResource;
+}
+
+async function rejectFiles(context: ReviewContext, reviewed: ReviewedValue): Promise<RejectFile[]> {
+  const { cwd, config, adapter, fs, locale, key } = context;
+  const resolver = createLocalePathResolver(cwd, config);
+  if (resolver.pathsFor(locale).length === 1) {
+    const path = resolver.pathFor(locale);
+    return [{ path, sourcePath: resolver.pathFor(config.sourceLocale), resource: reviewed.target }];
+  }
+  const layoutContext = { config, cwd, resolver, fs, adapter };
+  const source = await readSourceLayout(layoutContext);
+  const layout = await readTargetLayout({ ...layoutContext, source, locale });
+  const files = (layout.holders.get(key) ?? []).map((index) => {
+    const file = requiredAt(layout.patterns, index);
+    const holderSource = requiredAt(source.patterns, index);
+    return { path: file.path, sourcePath: holderSource.path, resource: file.resource };
+  });
+  assertCopiesMatch(context, reviewed, files);
+  return files;
+}
+
+function assertCopiesMatch(
+  context: ReviewContext,
+  reviewed: ReviewedValue,
+  files: readonly RejectFile[],
+): void {
+  const reviewedHash = valueHash(reviewed.value);
+  for (const file of files) {
+    const held = file.resource.entries.get(context.key)?.value;
+    if (held !== undefined && valueHash(held) !== reviewedHash) {
+      throw new SdkError(
+        "REVIEW_REJECT_UNSUPPORTED",
+        `The ${context.locale} locale file ${displayPath(context, file.path)} holds a different copy of "${context.key}" than the one that was reviewed, so it was not rejected and nothing was written. Resolve or prune that copy first.`,
+      );
+    }
+  }
 }
 
 async function targetSnapshot(context: ReviewContext, path: string): Promise<Uint8Array> {
@@ -322,29 +362,24 @@ async function targetSnapshot(context: ReviewContext, path: string): Promise<Uin
   return snapshot.bytes;
 }
 
-async function removeValue(
-  context: ReviewContext,
-  target: LocaleResource,
-  path: string,
-): Promise<void> {
-  const remaining = new Map(target.entries);
+async function removeValue(context: ReviewContext, file: RejectFile): Promise<void> {
+  const remaining = new Map(file.resource.entries);
   remaining.delete(context.key);
   await writeTargetResource(
     context.adapter,
     {
       locale: context.locale,
-      namespace: target.namespace,
+      namespace: file.resource.namespace,
       format: context.config.format,
       entries: remaining,
     },
-    path,
+    file.path,
     context.cwd,
-    {
-      sourcePath: createLocalePathResolver(context.cwd, context.config).pathFor(
-        context.config.sourceLocale,
-      ),
-    },
+    { sourcePath: file.sourcePath },
   );
+}
+
+async function assertValueRemoved(context: ReviewContext): Promise<void> {
   const after = await readTarget(
     context.cwd,
     context.config,
@@ -440,16 +475,22 @@ async function restoreProvenanceFile(
   }
 }
 
+interface FileSnapshot {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
+
 async function restoreAfterFailedReject(
   context: ReviewContext,
-  path: string,
-  snapshot: Uint8Array,
+  snapshots: readonly FileSnapshot[],
   provenanceBefore: BoundedFileRead,
   failure: unknown,
 ): Promise<never> {
   const unrestored: string[] = [];
-  if (!(await restoreLocaleFile(context, path, snapshot))) {
-    unrestored.push(displayPath(context, path));
+  for (const { path, bytes } of snapshots) {
+    if (!(await restoreLocaleFile(context, path, bytes))) {
+      unrestored.push(displayPath(context, path));
+    }
   }
   if (!(await restoreProvenanceFile(context, provenanceBefore))) {
     unrestored.push(displayPath(context, provenanceFilePath(context.cwd)));
@@ -473,8 +514,11 @@ async function rejectUnderGuard(
   reviewed: ReviewedValue,
   decision: Decision,
 ): Promise<ProvenanceRecord> {
-  const path = targetPath(context);
-  const snapshot = await targetSnapshot(context, path);
+  const files = await rejectFiles(context, reviewed);
+  const snapshots: FileSnapshot[] = [];
+  for (const { path } of files) {
+    snapshots.push({ path, bytes: await targetSnapshot(context, path) });
+  }
   return withLockFileGuard(
     context.cwd,
     context.fs,
@@ -486,7 +530,10 @@ async function rejectUnderGuard(
         MAX_PROVENANCE_FILE_BYTES,
       );
       try {
-        await removeValue(context, reviewed.target, path);
+        for (const file of files) {
+          await removeValue(context, file);
+        }
+        await assertValueRemoved(context);
         await updateLockFileLocaleUnguarded(
           context.cwd,
           context.fs,
@@ -499,7 +546,7 @@ async function rejectUnderGuard(
           { requireProvenance: true },
         );
       } catch (error) {
-        return restoreAfterFailedReject(context, path, snapshot, provenanceBefore, error);
+        return restoreAfterFailedReject(context, snapshots, provenanceBefore, error);
       }
       return plan.record;
     },

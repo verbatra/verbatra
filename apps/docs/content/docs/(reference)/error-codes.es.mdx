@@ -40,6 +40,7 @@ Cada código de error con su familia y los códigos de salida con los que puede 
 | [`INVALID_SEVERITY`](#invalid_severity) | CLI | `2` |
 | [`LAYOUT_AMBIGUOUS`](#layout_ambiguous) | CLI | `2` |
 | [`MISSING_OPTIONS`](#missing_options) | CLI | `2` |
+| [`PACKAGE_OUTDATED`](#package_outdated) | CLI | `2` |
 | [`REDACTION_UNSUPPORTED`](#redaction_unsupported) | CLI | `2` |
 | [`USAGE_ERROR`](#usage_error) | CLI | `2` |
 | [`CONFIG_NOT_FOUND`](#config_not_found) | SDK | `2` o `1` |
@@ -83,6 +84,7 @@ Cada código de error con su familia y los códigos de salida con los que puede 
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | ninguno |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -275,6 +277,13 @@ Se dio `--out` en `types` o `pseudo` pero no nombra ninguna ruta.
 
 - **Lo lanza**: `init`
 - **Siguiente paso**: Pass the flags the message names, or --yes where the message offers it.
+
+### PACKAGE_OUTDATED
+
+`studio` o `mcp` cargó un `@verbatra/studio` o `@verbatra/mcp` más antiguo que no admite una lista en `files.pattern`, y la config usa una; el servidor se detuvo antes de servir nada. <AvailableFrom version="0.15.0" />
+
+- **Lo lanza**: `studio`, `mcp`
+- **Siguiente paso**: Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 
@@ -482,14 +491,14 @@ El archivo de límites existe pero no se pudo leer (un problema de permisos), o 
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` y `files.localeStyle` no se pueden combinar, o el estilo no tiene una escritura de ruta válida para un locale configurado.
+`files.pattern` y `files.localeStyle` no se pueden combinar, el estilo no tiene una escritura de ruta válida para un locale configurado, o `files.pattern` es una lista vacía o una lista para un formato de catálogo único (al llamar al resolvedor directamente; en un archivo de configuración los dos casos de lista fallan antes con `CONFIG_INVALID`).
 
 - **Lo lanza**: todo comando que lee archivos de locale; Studio y el servidor MCP
 - **Siguiente paso**: Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-Dos locales configurados resuelven al mismo archivo absoluto.
+Dos locales, o dos entradas de `files.pattern` de un locale, resuelven a un archivo absoluto.
 
 - **Lo lanza**: todo comando que lee archivos de locale; Studio y el servidor MCP
 - **Siguiente paso**: Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -584,6 +593,13 @@ Se pasó a `extract` un `deps.fs` que no implementa `readDirectory`, así que no
 
 - **Lo lanza**: solo el SDK
 - **Siguiente paso**: Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` debía escribir el catálogo de origen de una configuración que lista varias entradas de `files.pattern`, donde una clave nueva hallada en el código no tiene archivo propietario. Se rechaza antes de leer cualquier raíz de código. Una ejecución en seco se acepta y lee todos los archivos. <AvailableFrom version="0.15.0" />
+
+- **Lo lanza**: `extract`
+- **Siguiente paso**: Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 
@@ -1200,7 +1216,7 @@ Registrar este locale habría hecho crecer `verbatra.provenance.json` por encima
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` tenía entradas de claves que no están ni en el archivo de origen ni en el archivo de este locale, y la ejecución las reemplazó. Las claves se borraron de ambos archivos o pertenecen a otra configuración del mismo directorio, que comparte con esta el archivo de bloqueo y `verbatra.provenance.json`. Sus entradas de bloqueo ya no están. El mensaje da la cantidad. Las claves que esta ejecución podó no cuentan. Una simulación no lo lanza, y una nueva ejecución de la misma configuración ya no encuentra nada que descartar mientras sus archivos y el archivo de bloqueo no cambien. `verbatra doctor` avisa en Locale state antes de que una ejecución las borre. <AvailableFrom version="0.14.1" />
+`verbatra.lock.json` tenía entradas de claves que no están en ningún archivo de origen configurado ni en los archivos de este locale, y la ejecución quitó sus entradas de bloqueo. Las claves se borraron de todos los archivos, pertenecían a un patrón quitado o pertenecen a otra configuración del mismo directorio. El mensaje da la cantidad. Las claves que esta ejecución podó no cuentan. Una simulación no lo lanza. `verbatra doctor` avisa en Locale state antes de que una ejecución las borre. <AvailableFrom version="0.15.0" />
 
 - **Lo lanza**: `translate`, `watch`, `import`
 - **Código de salida**: ninguno

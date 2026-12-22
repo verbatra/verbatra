@@ -10,7 +10,7 @@ metadata:
 # verbatra from the command line
 
 verbatra keeps a source locale file and its target locale files in sync. It reads a project
-config (`verbatra.config.ts`), resolves one file per locale from a `{locale}` path pattern, diffs
+config (`verbatra.config.ts`), resolves one file per locale from a `{locale}` path pattern (or, for `i18next-json`, one file per pattern of a `files.pattern` list), diffs
 the source against each target, and translates only what is genuinely outstanding.
 
 Almost every command is free. A real `translate` run is not: it bills the provider the moment it

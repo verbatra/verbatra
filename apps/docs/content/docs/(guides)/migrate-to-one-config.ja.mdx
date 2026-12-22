@@ -1,0 +1,66 @@
+---
+title: 設定を 1 つにまとめる
+seoTitle: "複数の verbatra 設定を 1 つのリスト設定にまとめる"
+description: "フォルダーごとの設定を 1 つの files.pattern リストに置き換えます。リスト設定を書き、ロックのベースラインを 1 回記録し、check を 1 回にまとめます。"
+type: how-to
+---
+<AvailableFrom version="0.15.0" />
+
+フォルダーや名前空間ごとに verbatra の設定を 1 つずつ使っていて（設定ごとに `--cwd` か `--config`）、それらのソースファイルがキーを共有せず、ソースとターゲットのロケールも同じ場合に使います。1 つの[リスト設定](/ja/docs/config-file#ロケールとファイル)で、ロックと `check` が 1 つずつになります。使えるのは `i18next-json` だけです。キーを共有するファイルは、別々の設定のままにします（[複数の名前空間](/ja/docs/formats#several-namespaces)）。
+
+## リスト設定を書く
+
+古い設定それぞれの `files.pattern` を、新しいプロジェクトルートからの相対パスで 1 エントリにします。
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/infrastructure/templates/translations/{locale}/mail.json",
+      "src/credentials/infrastructure/templates/translations/{locale}/mail.json",
+      "src/billing/infrastructure/templates/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
+`verbatra check` を実行します。2 つのソースファイルが共有するキーは [`SOURCE_KEY_CONFLICT`](/ja/docs/error-codes#source_key_conflict) で拒否され、両方のファイルが示されます。キーを移すか、そのファイルを別々の設定に残してください。
+
+## ベースラインを一度だけ記録する
+
+古い設定は、実行のたびに `verbatra.lock.json` を書いていました。同じディレクトリでは、ロックに残るのは最後に実行した設定のキーだけで、`--cwd` を使う構成では各ルートに、リスト設定が読まないロックがあります。そのためリスト設定には大半のキーのベースラインがなく、移行前に以前の設定で行った編集は検出できません。古いロックの記録後にソースが変わったキーは、ベースラインがないだけでなく古い状態です。機械翻訳プロバイダーならそれが翻訳され、`provider: none` では引き渡すまで古いままです。先に `verbatra diff` を確認し、その `changed` の行も引き渡しに含めてください。
+
+すべてのソースハッシュを一度だけ記録します。すでにある値のためにプロバイダーを呼ぶことはありません。
+
+- **すべてのターゲットキーに値がある場合:** `verbatra translate` を実行します。値はそのままで、ベースラインが記録されます。`none` を含むどのプロバイダーでも同じです。
+- **値が足りず、機械翻訳プロバイダーを使う場合:** `verbatra translate` を実行します。足りない値が埋められ、残りのベースラインが記録されます。
+- **値が足りず、`provider: none` の場合:** 翻訳者に渡して、取り込みます。
+
+```bash
+verbatra export --include-unchanged --format csv --out handoff
+verbatra import handoff --format csv
+```
+
+ステータスが `new` の行の `Translation` 列を埋め、`unchanged` の行は空のままにします。取り込み時にそれらのベースラインが記録されるのは、`--include-unchanged` のおかげです。ワークブックとチェックについては、[翻訳者に渡す](/ja/docs/manual-translation)を参照してください。
+
+以後は、変更されたソースが、それがあるファイルで古いものとして表示されます。古い設定と、古いルートのロックファイルは読まれなくなります。`verbatra check` が通ったら削除してください。ただし、まだ `verbatra extract` に使う設定（リスト設定は書き込みを拒否します）と、新しいルートのロックファイルは残してください。
+
+## 設定ごとのコマンドを置き換える
+
+設定ごとに `check` を 1 回ずつ実行していたスクリプトは、1 つのコマンドになります。
+
+```bash
+verbatra check --qa --cwd src/alerting/infrastructure/templates
+verbatra check --qa --cwd src/credentials/infrastructure/templates
+verbatra check --qa --cwd src/billing/infrastructure/templates
+```
+
+```bash
+verbatra check --qa
+```
+
+どのファイルでも、欠落、古い、`misplaced` のキーがあれば終了コード `1` で終わるため、[CI のステップ](/ja/docs/ci-and-exit-codes)は 1 つで足ります。別のソースファイルへ移ったキーは、`translate` が値を移動するまで `misplaced` と表示されます。`--prune` なしでは何も削除されません。

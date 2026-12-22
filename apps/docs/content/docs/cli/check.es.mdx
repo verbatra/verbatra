@@ -65,6 +65,22 @@ verbatra check
 out of sync (run verbatra translate to update)
 ```
 
+### Varios patrones de archivo [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Con varios patrones en `files.pattern`, `check` también lista cada clave traducida que está en un archivo de destino distinto de aquel al que pertenece su clave de origen. No falta ni está obsoleta, pero su locale queda desincronizado y el comando termina con `1` hasta que [`verbatra translate`](/es/docs/cli/translate) la mueva; mover no requiere llamar al proveedor, pero una clave cuyo texto de origen también cambió se traduce:
+
+```text output
+  en: 0 missing, 0 stale, 4 up-to-date (out of sync)
+out of sync (run verbatra translate to update)
+misplaced keys (verbatra translate moves them without a provider call)
+  en: 1 key in the wrong file
+    foot is in a/en/mail.json, belongs in b/en/mail.json
+```
+
+Con `--json`, el locale incluye `misplaced: { key, expectedIn, foundIn }[]`, con rutas relativas a la raíz del proyecto; con un solo patrón el campo no existe. `--file` informa solo de las claves mal ubicadas que están en el archivo que comprueba, así que un archivo limpio no deja limpio el locale. [`verbatra diff`](/es/docs/cli/diff#several-file-patterns) también lista copias sueltas y los archivos de cada clave huérfana.
+
 ### Informe de consistencia
 
 <AvailableFrom version="0.11.0" />
@@ -226,8 +242,9 @@ interface LocaleCheckSummary {
   missing: number;              // en el origen, ausente del destino
   stale: number;                // el origen cambió desde la última traducción
   upToDate: number;
-  inSync: boolean;              // missing === 0 && stale === 0
+  inSync: boolean;              // missing === 0 && stale === 0 && no misplaced key
   emptySource?: number;         // valor de origen vacío: nunca falta ni está obsoleto
+  misplaced?: MisplacedKey[];  // solo con varios patrones
   provenance?: ProvenanceSummary; // recuentos por origen y estado de revisión
   protected?: number;
   incompletePlurals?: IncompletePlural[];
@@ -250,7 +267,7 @@ Una clave de origen cuyo valor está vacío o solo tiene espacios, como una que 
 | Código | Significado |
 | --- | --- |
 | `0` | sincronizado, y ningún hallazgo que los flags usados conviertan en fallo |
-| `1` | un locale tiene una clave que falta u obsoleta, `--qa` o `--file` encontró un error (o, con `--strict`, un aviso o un plural incompleto), `--require-reviewed` encontró una traducción sin aprobar, o `--sensitive` encontró contenido sensible |
+| `1` | un locale tiene una clave que falta u obsoleta, `--qa` o `--file` encontró un error (o, con `--strict`, un aviso o un plural incompleto), `--require-reviewed` encontró una traducción sin aprobar, o `--sensitive` encontró contenido sensible; con varios patrones en `files.pattern`, también una clave fuera de su archivo |
 | `2` | no pudo ejecutarse: un error de toda la ejecución como `SOURCE_UNREADABLE` o `NOT_A_LOCALE_FILE`, o un error de uso como `INVALID_QA_OPTION`, `INVALID_SEVERITY` o `INVALID_OPTION` para un `--file` vacío o combinado con `--locales`, `--consistency`, `--require-reviewed` o `--sensitive` |
 
 La salida `1` significa que el resultado no está limpio, no que la ejecución fallara; el informe se imprime igual. En un proyecto cuyo archivo de origen aún no existe, [`verbatra doctor`](/es/docs/cli/doctor) sigue informando. El contrato está en [Códigos de salida](/es/docs/cli/output#códigos-de-salida).

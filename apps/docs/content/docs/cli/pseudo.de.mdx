@@ -93,6 +93,12 @@ Weil die Datei außerhalb von `files.pattern` liegt, gibt [`translate`](/de/docs
 
 Die Writer für `xliff` und `apple-xcstrings` patchen Einheiten, die schon im Zieldokument stehen. Deshalb wird die Pseudo-Locale-Datei bei jedem Schreiben neu aus deiner Quelldatei kopiert, und ein später zur Quelle hinzugefügter Key kommt trotzdem an. Bei einer kopierten XLIFF-Datei wird `target-language` auf die Pseudo-Locale umgeschrieben.
 
+### Mehrere Datei-Pattern [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Bei mehreren `files.pattern`-Einträgen wird jedes Pattern im Ausgabeverzeichnis aufgelöst, und pro Pattern entsteht eine Pseudolocale-Datei. Jede Datei wird einzeln gemeldet, als `wrote` oder `unchanged`. Mit `--json` ist `path` die erste Datei, `paths` listet alle Dateien, und `writtenPaths` die, die dieser Lauf geändert hat.
+
 ### JSON-Ausgabe
 
 Schema: [`pseudo-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/pseudo-envelope.json) validiert den ganzen Envelope; [Schemas](/de/docs/cli/output#schemas) listet die übrigen auf.

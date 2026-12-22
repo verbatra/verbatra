@@ -41,6 +41,7 @@ verbatra が報告するすべての失敗には、安定したコードが付�
 | [`INVALID_SEVERITY`](#invalid_severity) | CLI | `2` |
 | [`LAYOUT_AMBIGUOUS`](#layout_ambiguous) | CLI | `2` |
 | [`MISSING_OPTIONS`](#missing_options) | CLI | `2` |
+| [`PACKAGE_OUTDATED`](#package_outdated) | CLI | `2` |
 | [`REDACTION_UNSUPPORTED`](#redaction_unsupported) | CLI | `2` |
 | [`USAGE_ERROR`](#usage_error) | CLI | `2` |
 | [`CONFIG_NOT_FOUND`](#config_not_found) | SDK | `2` または `1` |
@@ -84,6 +85,7 @@ verbatra が報告するすべての失敗には、安定したコードが付�
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | なし |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -276,6 +278,13 @@ CLI 自身がこれらのコードを報告します。同じ一覧は、`@verba
 
 - **発生元**：`init`
 - **次の手順**：Pass the flags the message names, or --yes where the message offers it.
+
+### PACKAGE_OUTDATED
+
+`studio` または `mcp` が、`files.pattern` のリストに対応していない古い `@verbatra/studio` または `@verbatra/mcp` を読み込み、設定がそのリストを使っていました。何かを提供する前に、サーバーが停止されました。 <AvailableFrom version="0.15.0" />
+
+- **発生元**：`studio`, `mcp`
+- **次の手順**：Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 
@@ -483,14 +492,14 @@ CLI 自身がこれらのコードを報告します。同じ一覧は、`@verba
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` と `files.localeStyle` を組み合わせられないか、スタイルが、設定されたロケールに対して有効なパスの表記を持っていません。
+`files.pattern` と `files.localeStyle` を組み合わせられないか、スタイルが、設定されたロケールに対して有効なパスの表記を持っていないか、`files.pattern` が空のリスト、または単一カタログ形式に対するリストです（リゾルバーを直接呼んだ場合。設定ファイルでは、この 2 つのリストのケースは先に `CONFIG_INVALID` で失敗します）。
 
 - **発生元**：ロケールファイルを読み込むすべてのコマンド、Studio、MCP サーバー
 - **次の手順**：Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-設定された 2 つのロケールが、同じ絶対ファイルパスに解決されます。
+2 つのロケール、または 1 つのロケールの 2 つの `files.pattern` エントリが、同じ絶対ファイルパスに解決されます。
 
 - **発生元**：ロケールファイルを読み込むすべてのコマンド、Studio、MCP サーバー
 - **次の手順**：Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -585,6 +594,13 @@ CLI 自身がこれらのコードを報告します。同じ一覧は、`@verba
 
 - **発生元**：SDK のみ
 - **次の手順**：Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` が、複数の `files.pattern` エントリを持つ設定のソースカタログへ書き込もうとしました。コードで見つかった新しいキーには、所有するファイルがありません。ソースのルートを読む前に拒否されます。ドライランは受け付けられ、すべてのファイルを読みます。 <AvailableFrom version="0.15.0" />
+
+- **発生元**：`extract`
+- **次の手順**：Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 
@@ -1083,7 +1099,7 @@ XLIFF の受け渡しでキーが reviewed または final とされ、`verbatra
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` に、ソースファイルにもこのロケールのファイルにも存在しないキーのエントリがあり、実行がそれらを置き換えました。そのキーは、両方のファイルから削除されたか、同じディレクトリにある別の設定のものです（その設定はロックファイルと `verbatra.provenance.json` をこの設定と共有します）。ロックエントリは失われています。メッセージには件数が入ります。この実行で削除（prune）されたキーは数えません。ドライランでは通知されず、同じ設定をもう一度実行しても、そのファイルとロックファイルが変わらない限り、破棄するものは残っていません。`verbatra doctor` は、実行がそれらを消す前に Locale state（ロケールの状態）で警告します。<AvailableFrom version="0.14.1" />
+`verbatra.lock.json` に、設定されたどのソースファイルにも、このロケールのファイルにも存在しないキーのエントリがあり、実行がそれらのロックエントリを削除しました。そのキーは、すべてのファイルから削除されたか、外されたパターンのものか、同じディレクトリにある別の設定のものです。メッセージには件数が入ります。この実行で削除（prune）されたキーは数えません。ドライランでは通知されません。`verbatra doctor` は、実行がそれらを消す前に Locale state（ロケールの状態）で警告します。<AvailableFrom version="0.15.0" />
 
 - **発生元**：`translate`、`watch`、`import`
 - **終了コード**：なし

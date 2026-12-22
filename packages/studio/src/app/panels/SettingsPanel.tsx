@@ -1,9 +1,10 @@
 import { Badge, DetailList, MonoValue, SectionCard } from "@verbatra/ui";
 import type { ReactNode } from "react";
-import { Fragment, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { glossaryIndicatorLabel } from "../../client/glossary-editing.js";
 import type { ProjectSnapshotResult, StudioRateLimit } from "../../shared/rpc/snapshot.js";
 import { rpcClient } from "../api.js";
+import { breakAfterSlashes } from "../break-after-slashes.js";
 import { ErrorMessage } from "../ErrorMessage.js";
 import { MetricCard } from "../MetricCard.js";
 import { PageHeader } from "../PageHeader.js";
@@ -47,19 +48,6 @@ function ProjectMetrics({ snapshot }: { readonly snapshot: ProjectSnapshotResult
       />
     </div>
   );
-}
-
-function breakAfterSlashes(pattern: string): ReactNode {
-  return pattern.split("/").map((part, index, parts) => (
-    <Fragment key={index}>
-      {part}
-      {index < parts.length - 1 ? (
-        <>
-          /<wbr />
-        </>
-      ) : null}
-    </Fragment>
-  ));
 }
 
 function ProviderActions({ snapshot }: { readonly snapshot: ProjectSnapshotResult }): ReactNode {
@@ -149,14 +137,31 @@ function sessionItems(snapshot: ProjectSnapshotResult): Array<readonly [string, 
   return items;
 }
 
+function filePatternItem(files: ProjectSnapshotResult["files"]): readonly [string, ReactNode] {
+  const { patterns } = files;
+  if (patterns === undefined) {
+    return [
+      "File pattern",
+      <MonoValue key="file-pattern" wrapAnywhere>
+        {breakAfterSlashes(files.pattern)}
+      </MonoValue>,
+    ];
+  }
+  return [
+    "File patterns",
+    <ul key="file-patterns" className="m-0 list-none space-y-2 p-0">
+      {patterns.map((pattern, index) => (
+        <li key={index} className="ps-4 -indent-4">
+          <MonoValue wrapAnywhere>{breakAfterSlashes(pattern)}</MonoValue>
+        </li>
+      ))}
+    </ul>,
+  ];
+}
+
 function ProjectDetails({ snapshot }: { readonly snapshot: ProjectSnapshotResult }): ReactNode {
   const items: Array<readonly [string, ReactNode]> = [
-    [
-      "File pattern",
-      <MonoValue key="file-pattern" breakAnywhere>
-        {breakAfterSlashes(snapshot.files.pattern)}
-      </MonoValue>,
-    ],
+    filePatternItem(snapshot.files),
     [
       "Glossary",
       <span key="glossary" className="wrap-anywhere">

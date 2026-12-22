@@ -95,6 +95,27 @@ Each listed key shows its decoded spelling (a gettext `msgctxt` entry as `menu|O
 
 Missing and changed keys that `translate` would leave for a person (a person wrote, imported or changed the value outside verbatra, or the key matches `pinnedKeys`) are listed again under `protected`; see [Protecting human translations](/docs/protecting-human-translations). They stay in `add` and `re-translate`, since they are still pending. When `verbatra.provenance.json` is corrupt or from a newer verbatra, only pinned keys are listed.
 
+### Several file patterns
+
+<AvailableFrom version="0.15.0" />
+
+With several `files.pattern` entries, a locale can also list three file-level findings, all read-only:
+
+| List | Meaning |
+| --- | --- |
+| `misplaced` | a translated key sits in a target file other than the one its source key belongs to; it counts as pending, because a [`verbatra translate`](/docs/cli/translate) run moves it without a provider call, unless its source text also changed |
+| `strayCopies` (shown as `stray copy`) | the owning file and another file both hold the key; the owner's value wins and the other copy is an orphan of its own file |
+| `orphanedIn` (shown as `orphaned in`) | the target files that hold each orphaned key |
+
+```text output
+  en: 0 to add, 0 to re-translate, 1 orphaned
+    orphaned:     gone
+    misplaced:    foot is in a/en/mail.json, belongs in b/en/mail.json
+    orphaned in:  gone (c/en/mail.json)
+```
+
+With `--json`, they are `misplaced: { key, expectedIn, foundIn }[]`, `strayCopies: { key, keptIn, copiesIn }[]` and `orphanedIn: { key, files }[]`, with paths relative to the project root. A single pattern never carries these fields.
+
 ### JSON output
 
 Schema: [`diff-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/diff-envelope.json) validates the whole envelope; [Schemas](/docs/cli/output#schemas) lists the others.
@@ -117,6 +138,9 @@ interface LocaleDiff {
   hasPendingChanges: boolean;  // missing.length > 0 || changed.length > 0
   changedOrigins?: Record<string, KeyOrigin>; // absent when the provenance file is unreadable
   protected?: string[];        // pending keys translate would leave alone
+  misplaced?: MisplacedKey[];  // several patterns only
+  strayCopies?: StrayCopy[];
+  orphanedIn?: OrphanFiles[];
 }
 ```
 
@@ -138,7 +162,7 @@ When every pending key is protected, it suggests `verbatra studio` instead; unde
 | Code | Meaning |
 | --- | --- |
 | `0` | no locale has a key to add or re-translate, and no complete `--unused` scan found an unused key |
-| `1` | at least one locale has a missing or changed key, or a `complete` `--unused` scan found an unused key |
+| `1` | at least one locale has a missing or changed key, or a `complete` `--unused` scan found an unused key; with several `files.pattern` entries, also a misplaced key |
 | `2` | could not run: a whole-run error, an unconfigured `--locales` value (`UNKNOWN_LOCALE`), or a usage error such as an empty `--locales` list (`INVALID_LOCALES`) |
 
 Orphaned, possibly dynamic and ignored keys, and an `unreliable` or `not-run` report, never cause `1` on their own. See [the exit-code contract](/docs/cli/output#exit-codes).

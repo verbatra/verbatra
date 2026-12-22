@@ -14,6 +14,7 @@ const UNRESOLVED_ARGUMENT_REASONS = [
 export const generateTypesResultSchema = z.object({
   path: z.string(),
   sourcePath: z.string(),
+  sourcePaths: z.array(z.string()).readonly().exactOptional(),
   keys: z.number(),
   withArguments: z.number(),
   unresolved: z

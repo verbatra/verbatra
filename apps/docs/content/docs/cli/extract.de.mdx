@@ -89,6 +89,12 @@ Nur die Quell-Locale-Datei, und nur Keys, die wirklich neu sind:
 
 Kataloge in `xliff` und `apple-xcstrings` werden nie aus dem Nichts erzeugt: Leg den Quellkatalog zuerst an (den `.xcstrings`-Katalog in Xcode), dann ergänzt `extract` ihn.
 
+### Mehrere Datei-Pattern [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Bei mehreren `files.pattern`-Einträgen hat ein neu im Code gefundener Key keine zuständige Datei, deshalb verweigert `extract` das Schreiben: Es endet mit Exit `2` und [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/de/docs/error-codes#extract_multi_pattern_unsupported), bevor ein Quellverzeichnis gelesen wird. `--dry-run` ist erlaubt und vergleicht den Code mit allen Quelldateien zusammen. Zum Schreiben führst du `extract` einmal pro Ort mit eigener Konfiguration und `--cwd` aus und stelle sicher, dass jeder Scan nur die Keys seines eigenen Katalogs findet: Ein Key, der schon in einem anderen Katalog steht, lässt den nächsten Lesevorgang mit [`SOURCE_KEY_CONFLICT`](/de/docs/error-codes#source_key_conflict) scheitern. Andernfalls trag neue Keys von Hand ein.
+
 ### Was er meldet, statt zu raten
 
 Alles, was der Scan nicht auflösen kann, kommt als Daten zurück, eine sperrige Datei bricht einen Lauf also nie ab. Keiner dieser Befunde ändert den Exit-Code.
@@ -154,7 +160,7 @@ Farbe, Spinner und die Variablen dazu findest du unter [Terminalausgabe](/de/doc
 | Code | Bedeutung |
 | --- | --- |
 | `0` | der Scan ist gelaufen, egal was er gefunden hat |
-| `2` | konnte nicht laufen: ein Verwendungsfehler, kein `extract`-Block, ein nicht auflösbares Format, ein nicht parsebarer Quellkatalog oder ein Quellkatalog, der nicht geschrieben werden konnte |
+| `2` | konnte nicht laufen: ein Verwendungsfehler, kein `extract`-Block, ein nicht auflösbares Format, ein nicht parsebarer Quellkatalog oder ein Quellkatalog, der nicht geschrieben werden konnte; bei mehreren `files.pattern`-Einträgen ein Schreiblauf |
 
 Es gibt keinen Exit `1`: Dynamische Aufrufe und widersprüchliche Standardwerte sind Befunde, keine Fehlschläge. Den Vertrag, dem jeder Befehl folgt, findest du unter [Exit-Codes](/de/docs/cli/output#exit-codes).
 

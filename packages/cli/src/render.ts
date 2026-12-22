@@ -31,6 +31,7 @@ import {
   type LocaleQaReport,
   type LocaleSummary,
   type LockWaitEvent,
+  type MisplacedKeyReport,
   type NeedsReviewEntry,
   PROVENANCE_BUCKETS,
   type ProgressEvent,
@@ -345,6 +346,7 @@ function renderLocaleDetail(locale: LocaleSummary, labels: RunCountLabels): read
 interface RunCountLabels {
   readonly translated: string;
   readonly pruned: string;
+  readonly relocated: string;
   readonly unrefusedReason?: string;
 }
 
@@ -358,11 +360,12 @@ function runCountLabels(dryRun: boolean, command: string): RunCountLabels {
   const unrefused = UNREFUSED_REASONS[command];
   const reason = unrefused === undefined ? {} : { unrefusedReason: unrefused };
   if (!dryRun) {
-    return { translated: "translated", pruned: "pruned", ...reason };
+    return { translated: "translated", pruned: "pruned", relocated: "relocated", ...reason };
   }
   return {
     translated: DRY_RUN_TRANSLATED_LABELS[command] ?? "would translate",
     pruned: "would prune",
+    relocated: "would relocate",
     ...reason,
   };
 }
@@ -380,6 +383,7 @@ function renderLocaleLine(locale: LocaleSummary, labels: RunCountLabels): readon
     [locale.generated.length, "generated", false],
     [locale.orphaned.length, "orphaned", false],
     [locale.pruned.length, labels.pruned, false],
+    [locale.relocated?.length ?? 0, labels.relocated, false],
     [locale.invalidIcuSource.length, "invalid-ICU skipped", false],
     [locale.integrityMismatches.length, "integrity-withheld", false],
     [locale.providerFailures.length, "provider-failed", false],
@@ -453,6 +457,35 @@ function renderEmptySourceCount(summary: CheckSummary): readonly string[] {
   ];
 }
 
+interface MisplacedReporting {
+  readonly misplaced?: readonly MisplacedKeyReport[] | undefined;
+}
+
+function renderMisplacedLine(entry: MisplacedKeyReport): string {
+  const found = entry.foundIn.map(neutralizeControlCharacters).join(", ");
+  return `${neutralizeControlCharacters(entry.key)} is in ${found}, belongs in ${neutralizeControlCharacters(entry.expectedIn)}`;
+}
+
+function renderMisplaced(
+  locales: readonly (MisplacedReporting & { readonly locale: string })[],
+): readonly string[] {
+  const affected = locales.flatMap((locale) =>
+    locale.misplaced !== undefined && locale.misplaced.length > 0
+      ? [{ locale: locale.locale, keys: locale.misplaced }]
+      : [],
+  );
+  if (affected.length === 0) {
+    return [];
+  }
+  return [
+    "misplaced keys (verbatra translate moves them without a provider call)",
+    ...affected.flatMap(({ locale, keys }) => [
+      `  ${locale}: ${plural(keys.length, "key")} in the wrong file`,
+      ...keys.map((entry) => `    ${renderMisplacedLine(entry)}`),
+    ]),
+  ];
+}
+
 export function renderCheckHuman(summary: CheckSummary, machineTranslation = true): string {
   const localeLines = summary.locales.map(
     (l) =>
@@ -468,6 +501,7 @@ export function renderCheckHuman(summary: CheckSummary, machineTranslation = tru
     ...localeLines,
     overall,
     ...renderEmptySourceCount(summary),
+    ...renderMisplaced(summary.locales),
     ...renderIncompletePlurals(summary, "--qa --strict"),
     ...renderConsistencyReport(summary),
     ...renderQaReport(summary),
@@ -611,6 +645,7 @@ export function renderCheckFileHuman(summary: CheckFileSummary): string {
     `verbatra check --file ${neutralizeControlCharacters(summary.file)} (${summary.role})`,
     `qa: ${plural(summary.qa.errors, "error")}, ${plural(summary.qa.warnings, "warning")}`,
     ...summary.locales.flatMap(renderLocaleFileCheck),
+    ...renderMisplaced(summary.locales),
     ...renderSkippedSourceKeys(summary.qa.invalidSourceKeys),
     ...renderIncompletePlurals(summary, "--strict"),
   ].join("\n");
@@ -812,8 +847,39 @@ function renderDiffGroup(label: string, keys: readonly string[]): string | undef
   return `    ${`${label}:`.padEnd(DIFF_GROUP_WIDTH)}${keys.join(", ")}`;
 }
 
+function renderDiffLine(label: string, text: string): string {
+  return `    ${`${label}:`.padEnd(DIFF_GROUP_WIDTH)}${text}`;
+}
+
+function renderDiffFiles(locale: LocaleDiff): readonly string[] {
+  const names = (files: readonly string[]): string =>
+    files.map(neutralizeControlCharacters).join(", ");
+  return [
+    ...(locale.misplaced ?? []).map((entry) =>
+      renderDiffLine("misplaced", renderMisplacedLine(entry)),
+    ),
+    ...(locale.strayCopies ?? []).map((entry) =>
+      renderDiffLine(
+        "stray copy",
+        `${neutralizeControlCharacters(entry.key)} also in ${names(entry.copiesIn)}, ${neutralizeControlCharacters(entry.keptIn)} wins`,
+      ),
+    ),
+    ...(locale.orphanedIn ?? []).map((entry) =>
+      renderDiffLine(
+        "orphaned in",
+        `${neutralizeControlCharacters(entry.key)} (${names(entry.files)})`,
+      ),
+    ),
+  ];
+}
+
 function renderDiffLocale(locale: LocaleDiff): readonly string[] {
-  const total = locale.missing.length + locale.changed.length + locale.orphaned.length;
+  const total =
+    locale.missing.length +
+    locale.changed.length +
+    locale.orphaned.length +
+    (locale.misplaced?.length ?? 0) +
+    (locale.strayCopies?.length ?? 0);
   const emptySource = renderDiffGroup("empty source", locale.emptySource ?? []);
   if (total === 0) {
     return [
@@ -829,7 +895,7 @@ function renderDiffLocale(locale: LocaleDiff): readonly string[] {
     renderDiffGroup("protected", locale.protected ?? []),
     emptySource,
   ].filter((line): line is string => line !== undefined);
-  return [header, ...groups];
+  return [header, ...groups, ...renderDiffFiles(locale)];
 }
 
 function renderUnusedSite(site: UnusedKeysSite): string {
@@ -1067,7 +1133,10 @@ export function renderPseudoHuman(result: PseudolocalizeResult, base?: string): 
   if (result.copied.length > 0) {
     lines.push(`    copied verbatim: ${result.copied.join(", ")}`);
   }
-  lines.push(`  ${result.written ? "wrote" : "unchanged"} ${displayPath(result.path, base)}`);
+  for (const path of result.paths ?? [result.path]) {
+    const written = result.writtenPaths?.includes(path) ?? result.written;
+    lines.push(`  ${written ? "wrote" : "unchanged"} ${displayPath(path, base)}`);
+  }
   return lines.join("\n");
 }
 
@@ -1088,6 +1157,12 @@ function renderExtractList(
 }
 
 function renderExtractOutcome(result: ExtractResult): string {
+  if (result.sourcePaths !== undefined) {
+    const files = result.sourcePaths.join(", ");
+    return result.added.length === 0
+      ? `  no new keys found in the merged source (${files})`
+      : `  ${plural(result.added.length, "key")} missing from the merged source (${files})`;
+  }
   if (result.added.length === 0) {
     return `  no new keys found in ${result.sourcePath}`;
   }
@@ -1156,7 +1231,7 @@ export function renderTypesHuman(result: GenerateTypesResult, base?: string): st
         ];
   return [
     "verbatra types",
-    `  ${plural(result.keys, "key")} declared, ${result.withArguments} of them taking arguments, from ${result.sourcePath}`,
+    `  ${plural(result.keys, "key")} declared, ${result.withArguments} of them taking arguments, from ${(result.sourcePaths ?? [result.sourcePath]).join(", ")}`,
     ...unresolved,
     ...renderTypesKeyList("excluded by the adapter", result.excluded),
     ...renderTypesKeyList("plural keys", result.plural),

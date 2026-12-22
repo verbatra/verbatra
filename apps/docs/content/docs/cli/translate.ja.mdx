@@ -120,6 +120,12 @@ verbatra translate --include-human
 
 設定した DeepL または Google Cloud Translation が対応していないロケールがあると、実行全体が `LOCALE_UNSUPPORTED_BY_PROVIDER` と終了コード `2` で拒否されます。ドライランや `--estimate` でも同じで、費用が発生する前に拒否されます。そのロケールは `--locales` で除くか、[実行前の対応確認](/ja/docs/language-support#実行前の対応確認)を参照してください。プロバイダーが適用できない用語集やトーンは、通知を追加するだけです（`GLOSSARY_UNSUPPORTED_BY_PROVIDER`、`FORMALITY_UNSUPPORTED_BY_PROVIDER`）。`LOCALE_UNVERIFIED_BY_PROVIDER` と、LLM の場合の `LOCALE_NOT_WELL_TESTED` も、通知を追加するだけです。
 
+### 複数のファイルパターン [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` に複数のエントリがある場合、各ソースファイルはそれぞれのターゲットファイルに 1 つずつ順番に翻訳されるため、後のファイルで失敗しても、前のファイルは書き込まれたままで、失敗したファイルが示されます。誤ったターゲットファイルにある翻訳済みキーは、プロバイダーを呼ばずに所有するファイルへ移され、`relocated` として数えられます。古いコピーは `--prune` を付けたときだけ消えます。移動したキーのソーステキストも変わっていた場合は、代わりに翻訳されます。同じソースキーが 2 つのソースファイルにあると、[`SOURCE_KEY_CONFLICT`](/ja/docs/error-codes#source_key_conflict) で拒否されます。
+
 ### JSON 出力
 
 スキーマ：[`translate-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/translate-envelope.json) はエンベロープ全体を検証します。ほかのスキーマは[スキーマ](/ja/docs/cli/output#スキーマ)に一覧があります。

@@ -1,0 +1,66 @@
+---
+title: 改用单一配置
+seoTitle: "把多份 verbatra 配置改为一份列表配置"
+description: "用一个 files.pattern 列表取代每个目录一份的配置：编写列表配置，一次性记录锁文件的基准，再用一次 check 取代每份配置各一次。"
+type: how-to
+---
+<AvailableFrom version="0.15.0" />
+
+如果你为每个文件夹或命名空间运行一份 verbatra 配置（每份配置一个 `--cwd` 或 `--config`），并且这些配置的源文件从不共享键、且源语言和目标语言设置相同，就用这篇。一份[列表配置](/zh-CN/docs/config-file#语言环境与文件)用一个锁文件和一次 `check` 取代它们。它只适用于 `i18next-json`。共享键的文件仍保留在各自独立的配置里（[多个命名空间](/zh-CN/docs/formats#several-namespaces)）。
+
+## 编写列表配置
+
+把每份旧配置的 `files.pattern` 变成一项，路径相对于新的项目根目录：
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/infrastructure/templates/translations/{locale}/mail.json",
+      "src/credentials/infrastructure/templates/translations/{locale}/mail.json",
+      "src/billing/infrastructure/templates/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
+运行 `verbatra check`。两个源文件共享的键会被 [`SOURCE_KEY_CONFLICT`](/zh-CN/docs/error-codes#source_key_conflict) 拒绝，并指出两个文件；把它移走，或让这些文件继续使用独立的配置。
+
+## 一次性记录基线
+
+旧配置每次运行都会写入 `verbatra.lock.json`。在同一目录里，锁文件只保存最后运行的那份配置的键；而使用 `--cwd` 的每个根目录各有一个锁文件，列表配置从不读取它们。因此列表配置对大多数键没有基线，迁移前在较早配置下所做的修改无法被发现。自旧锁文件写入后源文本已变化的键是过期的，不只是缺少基线：机器翻译提供商会翻译它，而在 `provider: none` 下它会一直过期，直到你交给他人处理。请先看 `verbatra diff`，并把其中的 `changed` 行也放进交接。
+
+一次性记录所有源哈希，已有的值不会调用提供方：
+
+- **每个目标键都有值：**运行 `verbatra translate`。它保留这些值并记录基线，任何提供方（包括 `none`）都可以。
+- **有些值缺失，使用机器翻译提供方：**运行 `verbatra translate`。它会补全缺失的值，并记录其余的基线。
+- **有些值缺失，使用 `provider: none`：**先交给翻译人员，再导入：
+
+```bash
+verbatra export --include-unchanged --format csv --out handoff
+verbatra import handoff --format csv
+```
+
+填写状态为 `new` 的行的 `Translation` 列，`unchanged` 的行留空：正是 `--include-unchanged` 让导入记录它们的基线。[交给翻译人员](/zh-CN/docs/manual-translation)介绍了工作簿和各项检查。
+
+从此，被修改的源会在它所在的文件里显示为过期。旧配置和旧根目录里的锁文件不再被读取；等 `verbatra check` 通过后再删除它们；但仍用于 `verbatra extract` 的配置（列表配置拒绝写入）以及新根目录里的锁文件要保留。
+
+## 取代每份配置各自的命令
+
+原来对每份配置各运行一次 `check` 的脚本，变成一条命令：
+
+```bash
+verbatra check --qa --cwd src/alerting/infrastructure/templates
+verbatra check --qa --cwd src/credentials/infrastructure/templates
+verbatra check --qa --cwd src/billing/infrastructure/templates
+```
+
+```bash
+verbatra check --qa
+```
+
+任何文件里出现缺失、过期或 `misplaced` 的键时，它都以 `1` 退出，所以一个 [CI 步骤](/zh-CN/docs/ci-and-exit-codes)就能把关全部。移到另一个源文件的键会一直显示为 `misplaced`，直到 `translate` 移动它的值；没有 `--prune` 就不会删除任何内容。

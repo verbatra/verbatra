@@ -13,10 +13,17 @@ import type { VerbatraConfig } from "../config/schema.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
 import { formatPatterns } from "../locale-path/format-patterns.js";
+import {
+  type LayoutContext,
+  readSourceLayout,
+  type SourceLayout,
+  type SourcePatternRead,
+} from "../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import { isSharedCatalogueFormat } from "../locale-path/shared-catalogue-format.js";
 import { projectRelativeMessage } from "../project-relative.js";
 import { selectAdapter } from "../selection/select-adapter.js";
+import type { MisplacedKeyReport } from "./layout-report.js";
 import { type LimitsFileNotice, limitsIgnoredNotice } from "./limits-notice.js";
 import { findIncompletePlurals, type IncompletePlural } from "./plural-completeness.js";
 import {
@@ -28,7 +35,7 @@ import {
   qaLocale,
   totalQa,
 } from "./qa-check.js";
-import { readSourceResource } from "./source.js";
+import { displayPath } from "./write-target.js";
 
 /**
  * A locale file that could not be parsed at all, reported by {@link checkFile} as a finding
@@ -89,6 +96,12 @@ export interface LocaleFileCheck {
   readonly incompletePlurals: readonly IncompletePlural[];
   /** The quality check of the locale's committed values, plus a syntax finding when it applies. */
   readonly qa: FileQaReport;
+  /**
+   * Keys in this target file whose source key lives in another pattern's source file, with both
+   * files. Present only for a config with several `files.pattern` entries and only when there are
+   * any. Any of them makes a CLI run exit 1: {@link translate} moves them to the owning file.
+   */
+  readonly misplaced?: readonly MisplacedKeyReport[];
 }
 
 /**
@@ -170,27 +183,35 @@ function notALocaleFile(context: FileCheckContext, reason: string): SdkError {
 interface NamedFile {
   readonly role: CheckFileRole;
   readonly locale: string;
+  readonly patternIndex: number;
 }
 
 function namedFileOf(context: FileCheckContext): NamedFile {
   const { config, resolver, path } = context;
   if (isSharedCatalogueFormat(config.format)) {
     if (resolver.pathFor(config.sourceLocale) === path) {
-      return { role: "catalogue", locale: config.sourceLocale };
+      return { role: "catalogue", locale: config.sourceLocale, patternIndex: 0 };
     }
     throw notALocaleFile(
       context,
       `the ${config.format} catalogue is ${formatPatterns(config.files.pattern)}`,
     );
   }
-  const locale = resolver.localeFor(path);
-  if (locale === undefined) {
+  const owner = resolver.ownerOf(path);
+  if (owner === undefined) {
     throw notALocaleFile(
       context,
       `it is not the file of any configured locale under ${formatPatterns(config.files.pattern)}`,
     );
   }
-  return { role: locale === config.sourceLocale ? "source" : "target", locale };
+  const { locale, pattern } = owner;
+  const configured = config.files.pattern;
+  const patternIndex = typeof configured === "string" ? 0 : configured.indexOf(pattern);
+  return {
+    role: locale === config.sourceLocale ? "source" : "target",
+    locale,
+    patternIndex,
+  };
 }
 
 function syntaxFinding(error: AdapterError, cwd: string): QaSyntaxFinding {
@@ -271,6 +292,9 @@ async function checkSourceFile(
   if (read.kind === "syntax") {
     return summary(context, "source", [syntaxOnly(sourceLocale, read.finding)], []);
   }
+  if (isMultiPattern(context)) {
+    await readSourceLayout(layoutContextOf(context));
+  }
   return summary(
     context,
     "source",
@@ -279,19 +303,78 @@ async function checkSourceFile(
   );
 }
 
+function isMultiPattern(context: FileCheckContext): boolean {
+  return typeof context.config.files.pattern !== "string";
+}
+
+function layoutContextOf(context: FileCheckContext): LayoutContext {
+  const { config, cwd, resolver, fs, adapter } = context;
+  return { config, cwd, resolver, fs, adapter };
+}
+
 async function checkTargetFile(
   context: FileCheckContext,
-  locale: string,
+  named: NamedFile,
 ): Promise<CheckFileSummary> {
+  const { locale } = named;
   const read = await readNamedFile(context, locale);
   if (read.kind === "syntax") {
     return summary(context, "target", [syntaxOnly(locale, read.finding)], []);
   }
-  const { config, resolver, fs, adapter } = context;
-  const source = await readSourceResource(config, resolver, fs, adapter);
-  const qa = qaContextFor(context, source.invalidIcuKeys);
-  const checked = checkAgainstSource(context, qa, source.resource, read.result.resource);
-  return summary(context, "target", [checked], source.invalidIcuKeys);
+  const layoutContext = layoutContextOf(context);
+  const sourceLayout = await readSourceLayout(layoutContext);
+  const own = (sourceLayout.patterns[named.patternIndex] as SourcePatternRead).read;
+  const qa = qaContextFor(context, own.invalidIcuKeys);
+  const checked = checkAgainstSource(context, qa, own.resource, read.result.resource);
+  const misplaced = isMultiPattern(context)
+    ? await misplacedIn(context, sourceLayout, named, read.result.resource)
+    : [];
+  return summary(
+    context,
+    "target",
+    [misplaced.length > 0 ? { ...checked, misplaced } : checked],
+    own.invalidIcuKeys,
+  );
+}
+
+async function keysHeldIn(
+  context: FileCheckContext,
+  locale: string,
+  path: string,
+): Promise<ReadonlySet<string>> {
+  try {
+    if (!(await context.fs.fileExists(path))) {
+      return new Set();
+    }
+    return new Set((await context.adapter.read(path, locale)).resource.entries.keys());
+  } catch {
+    return new Set();
+  }
+}
+
+async function misplacedIn(
+  context: FileCheckContext,
+  layout: SourceLayout,
+  named: NamedFile,
+  target: LocaleResource,
+): Promise<readonly MisplacedKeyReport[]> {
+  const paths = context.resolver.pathsFor(named.locale);
+  const strayOwners = new Map<number, ReadonlySet<string>>();
+  const owned = [...target.entries.keys()].flatMap((key) => {
+    const owner = layout.ownerOfKey(key);
+    return owner !== undefined && owner !== named.patternIndex ? [{ key, owner }] : [];
+  });
+  for (const owner of new Set(owned.map((entry) => entry.owner))) {
+    strayOwners.set(owner, await keysHeldIn(context, named.locale, paths[owner] ?? ""));
+  }
+  const here = displayPath(context.path, context.cwd);
+  return owned
+    .filter(({ key, owner }) => strayOwners.get(owner)?.has(key) !== true)
+    .map(({ key, owner }) => ({
+      key,
+      expectedIn: displayPath(paths[owner] ?? "", context.cwd),
+      foundIn: [here],
+    }));
 }
 
 async function checkCatalogue(
@@ -313,11 +396,11 @@ async function checkCatalogue(
 }
 
 const CHECKS_BY_ROLE: Readonly<
-  Record<CheckFileRole, (context: FileCheckContext, locale: string) => Promise<CheckFileSummary>>
+  Record<CheckFileRole, (context: FileCheckContext, named: NamedFile) => Promise<CheckFileSummary>>
 > = {
-  source: checkSourceFile,
+  source: (context, named) => checkSourceFile(context, named.locale),
   target: checkTargetFile,
-  catalogue: checkCatalogue,
+  catalogue: (context, named) => checkCatalogue(context, named.locale),
 };
 
 /**
@@ -377,5 +460,5 @@ export async function checkFile(
   if (!(await fs.fileExists(context.path))) {
     throw notALocaleFile(context, "no file exists at that path");
   }
-  return CHECKS_BY_ROLE[named.role](context, named.locale);
+  return CHECKS_BY_ROLE[named.role](context, named);
 }

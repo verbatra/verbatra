@@ -120,6 +120,12 @@ One locale failing is not fatal: the run finishes and exits `1`. A **partial** l
 
 A locale the configured DeepL or Google Cloud Translation provider does not support refuses the whole run with `LOCALE_UNSUPPORTED_BY_PROVIDER` and exit `2`, on a dry run and with `--estimate` too, before anything is spent. Leave it out with `--locales`, or see [Language support](/docs/language-support#checking-support-before-a-run). A glossary or tone the provider cannot apply only adds a notice (`GLOSSARY_UNSUPPORTED_BY_PROVIDER`, `FORMALITY_UNSUPPORTED_BY_PROVIDER`), as do `LOCALE_UNVERIFIED_BY_PROVIDER` and, for an LLM, `LOCALE_NOT_WELL_TESTED`.
 
+### Several file patterns
+
+<AvailableFrom version="0.15.0" />
+
+With several `files.pattern` entries, each source file is translated into its own target file, one file after another, so a failure in a later file leaves the earlier ones written and names the failing file. A translated key found in the wrong target file is moved into the file that owns it without a provider call and counted as `relocated`; the old copy goes only with `--prune`. A moved key whose source text also changed is translated instead. The same source key in two source files is refused with [`SOURCE_KEY_CONFLICT`](/docs/error-codes#source_key_conflict).
+
 ### JSON output
 
 Schema: [`translate-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/translate-envelope.json) validates the whole envelope; [Schemas](/docs/cli/output#schemas) lists the others.

@@ -8,7 +8,7 @@ type: reference
 
 ## 语言文件快照
 
-实时刷新监听进程（例如 Studio 的）的构件：先捕获语言文件的状态，再统计此后有什么更改。
+实时刷新监听进程（例如 Studio 的）的构件：先捕获语言文件的状态，再统计更改。
 
 ### readLocaleFileSnapshot
 
@@ -54,7 +54,7 @@ function diffLocaleSnapshots(
 
 <AvailableFrom version="0.7.0" />
 
-根据 `files.pattern`、已配置的语言环境和 `files.localeStyle`，双向解析项目中语言环境与路径的映射。`createLocalePathResolver(cwd, config)` 返回 `{ pathFor, localeFor }`：`pathFor(locale)` 是某个语言文件的绝对路径，`localeFor(path)` 是拥有某个路径的语言环境；对本项目不拥有的路径返回 `undefined`，对共用一个消息目录的格式（例如 `apple-xcstrings`）则始终返回 `undefined`。每个 SDK 入口函数都通过它解析路径，所以基于 SDK 构建的监听进程或仪表盘看到的路径，与一次运行写入的路径完全一致。
+根据 `files.pattern`、已配置的语言环境和 `files.localeStyle`，双向解析项目中语言环境与路径的映射。`createLocalePathResolver(cwd, config)` 返回 `{ pathFor, localeFor }`：`pathFor(locale)` 是某个语言文件的绝对路径，`localeFor(path)` 是拥有某个路径的语言环境；对本项目不拥有的路径返回 `undefined`，对共用一个消息目录的格式（例如 `apple-xcstrings`）则始终返回 `undefined`。每个 SDK 入口函数都通过它解析路径，所以监听进程或仪表盘看到的路径，与一次运行写入的路径完全一致。
 
 ```ts title="签名"
 function createLocalePathResolver(
@@ -71,6 +71,12 @@ function createLocalePathResolver(
 
 所有检查都在创建解析器时、读取任何文件之前执行：无法组合的模式和样式，或样式中没有正确写法的语言环境，会抛出 `LOCALE_LAYOUT_INVALID`；两个语言环境解析到同一个路径，会抛出 `LOCALE_PATH_COLLISION`。
 
+<AvailableFrom version="0.15.0" />
+
+[`pathsFor` 和 `ownerOf`](/zh-CN/docs/several-file-patterns#history-git-and-path-helpers) 用于模式列表。
+
+<SdkTypeTable name="LocalePathOwner" />
+
 当 `files.pattern` 是列表时，`pathsFor(locale)` 按配置顺序为每个模式返回一个绝对路径（只有一个模式时是一个路径，等于 `pathFor`），`ownerOf(path)` 对本项目拥有的路径返回 `{ locale, pattern }`，否则返回 `undefined`。此时 `pathFor` 会抛出 `LOCALE_LAYOUT_INVALID`，因为一个语言环境没有单一路径。
 
 ### formatPatterns
@@ -84,6 +90,22 @@ function formatPatterns(pattern: string | readonly string[]): string;
 ```
 
 **返回**： `string`
+
+### projectFilePatterns
+
+<AvailableFrom version="0.15.0" />
+
+把 `files.pattern` 映射为输出所报告的形式：`pattern` 是第一个模式，只有当 `files.pattern` 是包含两个或更多项的列表时，`patterns` 才列出全部模式。单个字符串或只有一项的列表不会产生 `patterns` 字段。可选的 `transform` 会作用于每个模式，例如用于脱敏。
+
+```ts title="签名"
+function projectFilePatterns(
+  pattern: string | readonly string[],
+  transform?: (entry: string) => string,
+): ProjectedFilePatterns;
+```
+
+**返回**： `ProjectedFilePatterns`
+
 
 ### localeWatchPaths
 

@@ -2,6 +2,7 @@ import type { AdapterErrorCode } from "@verbatra/format-adapters";
 import { z } from "zod";
 import type { CheckFileRole } from "./check-file.js";
 import { checkQaSummarySchema, incompletePluralSchema, qaFindingSchema } from "./check-schema.js";
+import { misplacedKeySchema } from "./layout-report-schema.js";
 
 const ADAPTER_ERROR_CODES = [
   "INVALID_JSON",
@@ -50,6 +51,7 @@ export const checkFileSummarySchema = z.object({
           warnings: z.number(),
           findings: z.array(z.union([qaFindingSchema, syntaxFindingSchema])).readonly(),
         }),
+        misplaced: z.array(misplacedKeySchema).readonly().exactOptional(),
       }),
     )
     .readonly(),

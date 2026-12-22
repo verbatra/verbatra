@@ -33,6 +33,12 @@ Your source and target locale files are listed, and so are `verbatra.lock.json` 
 - **Conflicts:** a file with unresolved merge conflicts shows its state and no key changes. Resolve the conflicts in git first.
 - **Safe text:** keys and values are shown as plain text, in the locale's own language and direction, never as markup.
 
+## Several file patterns
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+When `files.pattern` is a list, a locale held in several files has one **Key changes** button per file, named with the file's path, and each compares that file only.
+
 ## When there is nothing to show
 
 Studio explains instead of raising an error when it cannot compare, for example when:

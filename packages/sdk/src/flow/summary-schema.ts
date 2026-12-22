@@ -212,6 +212,7 @@ export const localeSummarySchema = z.object({
   notices: z.array(localeNoticeSchema).readonly(),
   needsReview: z.array(needsReviewEntrySchema).readonly(),
   unfilled: keyListSchema,
+  relocated: keyListSchema.exactOptional(),
   protected: z.array(protectedKeySchema).readonly(),
   malformedRows: z
     .array(z.object({ row: z.number(), line: z.number().exactOptional(), column: z.string() }))

@@ -16,11 +16,11 @@ them can fail.
 | `provider` | The provider id resolves; provider `none` passes as machine translation disabled by policy. |
 | `api-key` | The provider's key variable is set, by name only; `none` passes without looking. |
 | `network-policy` | The effective network policy permits the provider's host. |
-| `source-file` | The source locale file exists and parses. |
+| `source-file` | The source locale file exists and parses; with several `files.pattern` entries, every pattern's source file does, and the same key in two of them fails it as `SOURCE_KEY_CONFLICT`. |
 | `plural-rules` | Informational: the ICU and CLDR versions plural categories come from, and any target locale ICU has no rules for. |
 | `plural-completeness` | Informational: each plural in a target locale file that lacks CLDR categories its language uses, as `check` reports them; `skipped` when the format does not store plural forms by CLDR category. |
 | `locale-codes` | Informational: configured codes that are valid but not canonical BCP 47, with the canonical spelling. Nothing is renamed. |
-| `locale-state` | Informational: locales the lock file, translation memory or provenance file hold state for that the config does not list, and what the next `translate` does about them. |
+| `locale-state` | Informational: locales the lock file, translation memory or provenance file hold state for that the config does not list, and what the next `translate` does about them. It also warns before a run about lock entries whose key no file of the config holds (`LOCK_ENTRIES_DROPPED` territory) and names a locale file it cannot read. |
 | `limits` | From 0.13.0; an older install has no such check and ignores the file, so check `verbatra --version` before relying on limits. Informational: `verbatra.limits.json`, the per-key length limits beside the lock file. `warn` when the file cannot be used (a zero-byte file is not valid JSON), a limit names a key the source lacks, the config's `maxLength` overrides a limit, or the source could not be read to check keys; `pass` when the file is absent or a valid document with no limits. |
 | `locales` | The provider supports the source and every target locale; fails on the locale `translate` would refuse, `warn` when a locale carries a support warning or a `--live` fetch failed, `skipped` for provider `none`. The per-locale report is in `result.locales`. |
 

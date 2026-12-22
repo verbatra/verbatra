@@ -1,0 +1,59 @@
+---
+title: 多个文件模式
+seoTitle: "verbatra 如何处理多个 files.pattern 条目"
+description: "说明哪个文件持有一个键，错放的键、重复的键和孤立键是什么，translate 如何移动并逐个文件写入，以及结果中新增的字段。"
+type: concept
+---
+<AvailableFrom version="0.15.0" />
+
+在 `i18next-json` 配置中，`files.pattern` 可以是一个列表：每个文件一个条目，因此一份配置和一个锁文件就能覆盖多个文件夹或命名空间。本页说明这带来的变化。语法见[配置文件](/zh-CN/docs/config-file#语言环境与文件)；从多份配置迁移见[改用单一配置](/zh-CN/docs/migrate-to-one-config)。单个模式的行为和以前一样，也从不带有下面的字段。
+
+## 归属 [#ownership]
+
+一个键属于其源文件包含它的那个模式。同一个键或同一复数族出现在两个源文件中，会以 [`SOURCE_KEY_CONFLICT`](/zh-CN/docs/error-codes#source_key_conflict) 被拒绝，[`doctor`](/zh-CN/docs/sdk/inspect#doctor) 的 `source-file` 检查也会因此失败。加载配置时，空列表、指向同一路径的两个条目（即使大小写不同或开头带 `./`），以及用于 `i18next-json` 以外格式的列表，都会以 [`CONFIG_INVALID`](/zh-CN/docs/error-codes#config_invalid) 被拒绝。直接调用 SDK 的路径解析器时，空列表会以 [`LOCALE_LAYOUT_INVALID`](/zh-CN/docs/error-codes#locale_layout_invalid) 被拒绝，解析到同一个绝对路径的两个模式则以 [`LOCALE_PATH_COLLISION`](/zh-CN/docs/error-codes#locale_path_collision) 被拒绝。
+
+## 错放的键、多余副本和孤立键 [#misplaced-keys-stray-copies-and-orphans]
+
+- **错放的键（`misplaced`）：** 已翻译的键位于目标文件中，但不是其源键所属的文件。它既不缺失也不过期，但算作待处理：该语言环境不同步，`check` 和 `diff` 以 `1` 退出，直到 [`translate`](/zh-CN/docs/cli/translate#several-file-patterns) 把它移走。
+- **多余副本（`stray copy`）：** 所属文件和另一个文件都含有该键。以所属文件的值为准，另一份副本是其自身文件的孤立键。
+- **孤立键：** 没有任何源文件包含的键，会连同每个包含它的文件一起报告。
+- **锁条目：** `verbatra doctor` 在 Locale state 下警告没有任何文件包含的锁条目，并指出它无法读取而无法检查的语言环境文件（两者都只针对有锁条目的语言环境）。运行会移除它们（[`LOCK_ENTRIES_DROPPED`](/zh-CN/docs/error-codes#lock_entries_dropped)）。
+
+## 运行如何写入 [#how-runs-write]
+
+`translate` 把每个源文件写入各自的目标文件，一个接一个。后面的文件失败时，前面的文件已写入，错误会指明失败的文件。[`applyValueReplace`](/zh-CN/docs/sdk/edit) 在 `localeFailures` 条目的可选字段 `files`（有文件写入后才会出现）中列出运行本打算为该语言环境写入的每个文件，以及它是否已写入。
+
+错放的键会在不调用提供商的情况下移入拥有它的文件，并计为 `relocated`；旧副本只有在启用修剪（`--prune` 或 `prune: true`）时才会消失。如果被移动的键的源文本也变了，则改为翻译它。
+
+`pseudo` 为每个模式写入一个文件。`watch` 监视每个源文件，任何一个变化都会对所有模式启动一次运行；SDK 的 `Watcher` 监听器在已知时会收到变化的绝对路径。`extract` 拒绝写入，因为新键没有所属文件（[`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/zh-CN/docs/error-codes#extract_multi_pattern_unsupported)）；试运行可以使用，并会读取每个源文件。要写入，请按位置各用自己的配置和 `--cwd` 运行一次 `extract`。
+
+## 结果字段 [#result-fields]
+
+JSON 输出中的路径相对于项目根目录，`pseudo` 除外：它的 `path`、`paths` 和 `writtenPaths` 是绝对路径。
+
+| 位置 | 字段 | 含义 |
+| --- | --- | --- |
+| `check`、`checkFile` | `misplaced` | 每个键一个 `{ key, expectedIn, foundIn }`；使 `inSync` 为 false |
+| `diff` | `misplaced`、`strayCopies`、`orphanedIn` | 错放的键；`{ key, keptIn, copiesIn }`，其中 `keptIn` 是在用的文件，`copiesIn` 是其他文件；`{ key, files }`，即每个孤立键所在的文件 |
+| `translate` | `relocated` | 在不调用提供商的情况下移动的键 |
+| `types`（`generateTypes`）、`extract` 试运行 | `sourcePaths` | 读取的每个源文件，按配置顺序 |
+| `pseudo` | `paths`、`writtenPaths` | 每个模式一个文件；内容有变化的文件 |
+| `localeGitStatus` | `pattern` | 语言环境自身文件的模式 |
+
+## 历史、git 与路径辅助 [#history-git-and-path-helpers]
+
+[`keyHistory`](/zh-CN/docs/sdk/history#keyhistory) 跟随现在拥有该键的文件：其源文件包含该键的那个文件，否则是第一个包含它的目标文件，否则按配置顺序依次是每个模式的文件；第一个有历史的文件胜出。键在文件之间移动之前的提交不会列出。`localeHistory` 列出触及该语言环境任一文件的提交，`localeGitDiff` 合并该语言环境的文件，并在 `files` 中列出每个文件及其状态。Studio 为每个文件显示一个 **Key changes** 按钮。
+
+在 [`createLocalePathResolver`](/zh-CN/docs/sdk/exchange#createlocalepathresolver) 中，`pathsFor(locale)` 按配置顺序为每个模式返回一个绝对路径，`ownerOf(path)` 返回拥有该路径的 `{ locale, pattern }` 或 `undefined`，多个模式时 `pathFor` 会抛出 `LOCALE_LAYOUT_INVALID`。`localeWatchPaths` 在 `paths` 中为每个模式返回一个文件。
+
+## MCP [#mcp]
+
+<AvailableFrom version="0.5.0" pkg="@verbatra/mcp" />
+
+配置列出多个模式时，`project.snapshot` 会增加 `files.patterns`，`status.check` 只报告错放的键，`status.diff` 还会报告多余副本和孤立文件。如果配置的 `files.pattern` 是列表，而已安装的 `@verbatra/mcp` 还不认识列表，会以 [`PACKAGE_OUTDATED`](/zh-CN/docs/error-codes#package_outdated) 被拒绝：请安装随 CLI 一起发布的版本。
+
+## Studio [#studio]
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+工具 `verbatra_status_check` 只报告错放的键，`verbatra_status_diff` 还会报告多余副本和孤立文件。较旧的 `@verbatra/studio` 同样会以 `PACKAGE_OUTDATED` 拒绝列表配置。

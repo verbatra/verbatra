@@ -91,6 +91,8 @@ Verbatra Studio requires @verbatra/studio. Install it alongside the CLI with: np
 
 使用 pnpm 时，这个安装能成功，但会报告 `ERR_PNPM_IGNORED_BUILDS` 并以退出码 `1` 退出，还会留下一个尚待处理的 `pnpm-workspace.yaml`；一次性的解决办法见[故障排查](/zh-CN/docs/troubleshooting)。npm 和 yarn 没有这个问题。
 
+如果 `files.pattern` 是列表，而已安装的 `@verbatra/studio` 版本早于对列表的支持，配置会被 [`PACKAGE_OUTDATED`](/zh-CN/docs/error-codes#package_outdated) 拒绝：请安装随 CLI 发布的版本。
+
 ## 退出码
 
 | 退出码 | 含义 |

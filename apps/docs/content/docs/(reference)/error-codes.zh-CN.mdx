@@ -40,6 +40,7 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 | [`INVALID_SEVERITY`](#invalid_severity) | CLI | `2` |
 | [`LAYOUT_AMBIGUOUS`](#layout_ambiguous) | CLI | `2` |
 | [`MISSING_OPTIONS`](#missing_options) | CLI | `2` |
+| [`PACKAGE_OUTDATED`](#package_outdated) | CLI | `2` |
 | [`REDACTION_UNSUPPORTED`](#redaction_unsupported) | CLI | `2` |
 | [`USAGE_ERROR`](#usage_error) | CLI | `2` |
 | [`CONFIG_NOT_FOUND`](#config_not_found) | SDK | `2` 或 `1` |
@@ -83,6 +84,7 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | 无 |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -275,6 +277,13 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 - **触发来源**：`init`
 - **下一步**：Pass the flags the message names, or --yes where the message offers it.
+
+### PACKAGE_OUTDATED
+
+`studio` 或 `mcp` 加载了较旧的 `@verbatra/studio` 或 `@verbatra/mcp`，它不支持 `files.pattern` 中的列表，而配置使用了列表；服务器在提供任何服务之前就已停止。 <AvailableFrom version="0.15.0" />
+
+- **触发来源**：`studio`, `mcp`
+- **下一步**：Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 
@@ -482,14 +491,14 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` 和 `files.localeStyle` 无法组合，或样式对某个已配置的语言环境没有有效的路径写法。
+`files.pattern` 和 `files.localeStyle` 无法组合，样式对某个已配置的语言环境没有有效的路径写法，或 `files.pattern` 是空列表，或是用于单一目录格式的列表（直接调用解析器时；在配置文件中，这两种列表情形会先以 `CONFIG_INVALID` 失败）。
 
 - **触发来源**：每个读取语言文件的命令；Studio 和 MCP 服务器
 - **下一步**：Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-两个已配置的语言环境解析到同一个绝对文件路径。
+两个语言环境，或同一语言环境的两个 `files.pattern` 条目，解析到一个绝对文件路径。
 
 - **触发来源**：每个读取语言文件的命令；Studio 和 MCP 服务器
 - **下一步**：Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -584,6 +593,13 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 - **触发来源**：仅 SDK
 - **下一步**：Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` 被要求写入列出多个 `files.pattern` 条目的配置的源目录，而在代码中找到的新 key 没有所属文件。它会在读取任何源码根目录之前被拒绝。试运行会被接受，并读取每个文件。 <AvailableFrom version="0.15.0" />
+
+- **触发来源**：`extract`
+- **下一步**：Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 
@@ -1082,7 +1098,7 @@ XLIFF 交接把一些键标记为已审校或最终，它们在 `verbatra.proven
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` 中有一些键的条目，这些键既不在源文件中，也不在该语言环境的文件中，而这次运行把它们替换掉了。这些键要么已从两个文件中删除，要么属于同一目录中的另一个配置（它与本配置共用锁文件和 `verbatra.provenance.json`）。它们的锁条目已经没有了。消息会给出数量。本次运行已清理（prune）的键不计入。试运行不会触发，只要文件和锁文件没有变化，同一配置再次运行也不会再有可丢弃的内容。`verbatra doctor` 会在运行删除它们之前，于 Locale state（语言环境状态）下发出警告。<AvailableFrom version="0.14.1" />
+`verbatra.lock.json` 中有一些键的条目，这些键不在任何已配置的源文件中，也不在该语言环境的文件中，而这次运行移除了它们的锁条目。这些键已从所有文件中删除，或属于已移除的模式，或属于同一目录中的另一个配置。消息会给出数量。本次运行已清理（prune）的键不计入。试运行不会触发。`verbatra doctor` 会在运行删除它们之前，于 Locale state（语言环境状态）下发出警告。<AvailableFrom version="0.15.0" />
 
 - **触发来源**：`translate`、`watch`、`import`
 - **退出码**：无

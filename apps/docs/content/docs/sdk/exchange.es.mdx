@@ -9,7 +9,7 @@ type: reference
 ## Instantáneas de archivos de locale
 
 Los bloques con los que se construye un watcher de actualización en vivo como el de Studio: captura el
-estado de un archivo de locale y luego cuenta qué cambió desde entonces.
+estado de un archivo de locale y luego cuenta los cambios.
 
 ### readLocaleFileSnapshot
 
@@ -64,7 +64,7 @@ Resuelve la correspondencia entre locales y rutas del proyecto en ambos sentidos
 config)` devuelve `{ pathFor, localeFor }`: `pathFor(locale)` es la ruta absoluta del archivo de un
 locale, y `localeFor(path)` es el locale al que pertenece una ruta, o `undefined` para una ruta que
 este proyecto no posee, y siempre `undefined` para un formato de catálogo compartido como `apple-xcstrings`. Todos los puntos de entrada del SDK resuelven rutas a través de él, así que
-un watcher o un panel construido sobre el SDK ve exactamente las rutas que escribe una ejecución.
+un watcher o un panel ve exactamente las rutas que escribe una ejecución.
 
 ```ts title="Firma"
 function createLocalePathResolver(
@@ -84,6 +84,12 @@ y un estilo que no se pueden combinar, o un locale para el que el estilo no tien
 correcta, lanzan `LOCALE_LAYOUT_INVALID`, y dos locales que resuelven a la misma ruta lanzan
 `LOCALE_PATH_COLLISION`.
 
+<AvailableFrom version="0.15.0" />
+
+[`pathsFor` y `ownerOf`](/es/docs/several-file-patterns#history-git-and-path-helpers) sirven para listas de patrones.
+
+<SdkTypeTable name="LocalePathOwner" />
+
 Con una lista en `files.pattern`, `pathsFor(locale)` devuelve una ruta absoluta por patrón en el orden de la config (con un solo patrón, una ruta, igual a `pathFor`), y `ownerOf(path)` devuelve `{ locale, pattern }` para una ruta que el proyecto posee, o `undefined`. Entonces `pathFor` lanza `LOCALE_LAYOUT_INVALID`, porque una locale no tiene una única ruta.
 
 ### formatPatterns
@@ -97,6 +103,22 @@ function formatPatterns(pattern: string | readonly string[]): string;
 ```
 
 **Devuelve:** `string`
+
+### projectFilePatterns
+
+<AvailableFrom version="0.15.0" />
+
+Proyecta `files.pattern` a la forma que informa una salida: `pattern` es el primer patrón, y `patterns` lista todos los patrones solo cuando `files.pattern` es una lista de dos o más. Una sola cadena o una lista de un elemento no produce el campo `patterns`. Un `transform` opcional se aplica a cada patrón, por ejemplo para ocultarlo.
+
+```ts title="Firma"
+function projectFilePatterns(
+  pattern: string | readonly string[],
+  transform?: (entry: string) => string,
+): ProjectedFilePatterns;
+```
+
+**Devuelve:** `ProjectedFilePatterns`
+
 
 ### localeWatchPaths
 

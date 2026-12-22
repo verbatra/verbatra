@@ -59,6 +59,18 @@ Schema：[`watch-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/wat
 
 使用 `--json` 时，stdout 是 NDJSON：每次运行一个[信封](/zh-CN/docs/cli/output#json-输出)，其中 `command: "watch"`。成功的运行是一条 `ok: true` 记录，带有该次运行的 [`RunSummary`](/zh-CN/docs/cli/translate#json-输出)；失败的运行是一条 `ok: false` 记录，带有该失败自身的错误码，没有错误码时为 `WATCH_RUN_FAILED`，有 `hint` 时还会附上它。失败的运行只是一条记录：它既不会停止监听进程，也不会改变退出码。启动行、停止通知和进度输出到 stderr。不带 `--json` 时，一次运行的摘要输出到 stdout，失败运行的 `verbatra: error [CODE] message` 行输出到 stderr。
 
+### 多个文件模式 [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+当 `files.pattern` 有多个条目时，`watch` 会监视每个模式的源文件，其中任何一个发生变化，都会对所有模式启动一次运行。启动行用逗号分隔列出各个模式，`change detected:` 会列出每个变化的文件：
+
+```text output
+verbatra: watching de (a/{locale}/mail.json, b/{locale}/mail.json); running initial translation
+...
+verbatra: change detected: a/de/mail.json
+```
+
 ### 终端反馈
 
 <AvailableFrom version="0.12.0" />

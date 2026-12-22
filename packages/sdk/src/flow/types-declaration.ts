@@ -8,7 +8,7 @@ export interface DeclaredMessage {
 }
 
 export interface TypesDeclarationInput {
-  readonly sourcePath: string;
+  readonly sourceLabel: string;
   readonly format: FormatId;
   readonly messages: readonly DeclaredMessage[];
 }
@@ -110,7 +110,7 @@ function pluralKeyUnion(messages: readonly DeclaredMessage[]): string {
 
 export function renderTypesDeclaration(input: TypesDeclarationInput): string {
   const lines = [
-    `${GENERATED_HEADER}${onOneLine(input.sourcePath)} (${onOneLine(input.format)}). Do not edit by hand.`,
+    `${GENERATED_HEADER}${onOneLine(input.sourceLabel)} (${onOneLine(input.format)}). Do not edit by hand.`,
     "// Re-run `verbatra types` after the source catalog changes.",
     "",
     ...PREAMBLE,

@@ -78,6 +78,8 @@ const SDK_ERROR_HINTS = {
     'Add an `extract` block to the config naming the framework and source roots, for example `extract: { framework: "i18next", roots: ["src"] }`.',
   EXTRACT_FS_UNSUPPORTED:
     "Pass a file system that implements `readDirectory`, or use the default one.",
+  EXTRACT_MULTI_PATTERN_UNSUPPORTED:
+    "Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.",
   TYPES_OUTPUT_CONFLICT:
     "Choose a relative `.ts`, `.mts` or `.cts` output path inside the project that names no file verbatra manages.",
   TYPES_UNWRITABLE: WRITABLE_OUTPUT_HINT,

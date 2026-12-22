@@ -9,15 +9,15 @@ import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { readSourceLayout } from "../locale-path/layout-index.js";
+import { readMergedTarget } from "../locale-path/merged-view.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { baselineFor } from "../lock/lock-file.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import { branchArmProblems } from "./integrity-gate.js";
 import { readCarriedOverLock } from "./locale-carry-over.js";
 import { judgeEntryMarkup } from "./markup-verdict.js";
-import { readTargetResource } from "./read-target.js";
 import { selectLocales } from "./select-locales.js";
-import { readSourceResource } from "./source.js";
 
 /**
  * One key's placeholder, ICU, ICU-arm, and inline-markup verdict in a {@link LocaleKeyIntegrity}
@@ -220,20 +220,16 @@ export async function keyIntegrity(
   const adapter = selectAdapter(config.format, deps.adapterRegistry, deps.fs);
   const resolver = createLocalePathResolver(cwd, config);
 
-  const source = await readSourceResource(config, resolver, fs, adapter);
+  const context = { config, cwd, resolver, fs, adapter };
+  const sourceLayout = await readSourceLayout(context);
+  const source = sourceLayout.merged;
   const locales = selectLocales(config, input.locales);
   assertSourceKeys(source.resource, input.keys);
   const lock = await readCarriedOverLock(cwd, fs, locales);
 
   return Promise.all(
     locales.map(async (locale) => {
-      const target = await readTargetResource({
-        resolver,
-        format: config.format,
-        locale,
-        adapter,
-        fs,
-      });
+      const target = await readMergedTarget(context, sourceLayout, locale);
       const diffResult = diffResources(source.resource, target, {
         baseline: baselineFor(lock, locale),
       });
