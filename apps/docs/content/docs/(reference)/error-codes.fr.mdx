@@ -491,14 +491,14 @@ Le fichier de limites existe mais n'a pas pu être lu (un problème de droits), 
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` et `files.localeStyle` ne peuvent pas être combinés, ou le style n'a pas d'écriture de chemin valide pour une locale configurée.
+`files.pattern` et `files.localeStyle` ne peuvent pas être combinés, le style n'a pas d'écriture de chemin valide pour une locale configurée, ou `files.pattern` est une liste vide ou une liste pour un format à catalogue unique (en appelant directement le résolveur ; dans un fichier de configuration, les deux cas de liste échouent d'abord avec `CONFIG_INVALID`).
 
 - **Levé par** : toute commande qui lit des fichiers de locale ; Studio et le serveur MCP
 - **Étape suivante** : Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-Deux locales configurées résolvent vers le même chemin absolu.
+Deux locales, ou deux entrées de `files.pattern` d'une locale, résolvent vers un chemin absolu.
 
 - **Levé par** : toute commande qui lit des fichiers de locale ; Studio et le serveur MCP
 - **Étape suivante** : Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -1216,7 +1216,7 @@ Enregistrer cette locale aurait fait grossir `verbatra.provenance.json` au-delà
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` contenait des entrées pour des clés absentes à la fois du fichier source et du fichier de cette locale, et l'exécution les a remplacées. Les clés ont été supprimées des deux fichiers ou appartiennent à une autre configuration du même répertoire, qui partage avec celle-ci le fichier de verrouillage et `verbatra.provenance.json`. Leurs entrées de verrouillage ont disparu. Le message donne leur nombre. Les clés élaguées par cette exécution ne comptent pas. Une simulation ne le lève pas, et l'exécution suivante de cette configuration n'a plus rien à écarter. `verbatra doctor` prévient sous Locale state avant qu'une exécution les efface. <AvailableFrom version="0.14.1" />
+`verbatra.lock.json` contenait des entrées pour des clés absentes de tous les fichiers source configurés et des fichiers de cette locale, et l'exécution a retiré leurs entrées de verrouillage. Les clés ont été supprimées de tous les fichiers, appartenaient à un motif retiré ou appartiennent à une autre configuration du même répertoire. Le message donne leur nombre. Les clés élaguées par cette exécution ne comptent pas. Une simulation ne le lève pas. `verbatra doctor` prévient sous Locale state avant qu'une exécution les efface. <AvailableFrom version="0.15.0" />
 
 - **Levé par** : `translate`, `watch`, `import`
 - **Code de sortie** : aucun

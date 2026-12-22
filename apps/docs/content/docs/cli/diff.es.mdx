@@ -95,6 +95,27 @@ Cada clave listada muestra su forma decodificada (una entrada `msgctxt` de gette
 
 Las claves faltantes y cambiadas que `translate` dejaría para una persona (una persona escribió, importó o cambió el valor fuera de verbatra, o la clave coincide con `pinnedKeys`) se listan además bajo `protected`; consulta [Proteger traducciones humanas](/es/docs/protecting-human-translations). Siguen en `add` y `re-translate`, porque siguen pendientes. Si `verbatra.provenance.json` está dañado o es de un verbatra más nuevo, solo se listan las claves fijadas.
 
+### Varios patrones de archivo [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Con varios patrones en `files.pattern`, un locale también puede listar tres hallazgos a nivel de archivo, todos de solo lectura:
+
+| Lista | Significado |
+| --- | --- |
+| `misplaced` | una clave traducida está en un archivo de destino distinto de aquel al que pertenece su clave de origen; cuenta como pendiente, porque una ejecución de [`verbatra translate`](/es/docs/cli/translate) la mueve sin llamar al proveedor, salvo que su texto de origen también haya cambiado |
+| `strayCopies` (se muestra como `stray copy`) | el archivo propietario y otro archivo tienen la clave; vale el valor del propietario y la otra copia es una huérfana de su propio archivo |
+| `orphanedIn` (se muestra como `orphaned in`) | los archivos de destino que contienen cada clave huérfana |
+
+```text output
+  en: 0 to add, 0 to re-translate, 1 orphaned
+    orphaned:     gone
+    misplaced:    foot is in a/en/mail.json, belongs in b/en/mail.json
+    orphaned in:  gone (c/en/mail.json)
+```
+
+Con `--json` son `misplaced: { key, expectedIn, foundIn }[]`, `strayCopies: { key, keptIn, copiesIn }[]` y `orphanedIn: { key, files }[]`, con rutas relativas a la raíz del proyecto. Con un solo patrón estos campos no existen.
+
 ### Salida JSON
 
 Esquema: [`diff-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/diff-envelope.json) valida el envoltorio completo; [Esquemas](/es/docs/cli/output#esquemas) enumera los demás.
@@ -117,6 +138,9 @@ interface LocaleDiff {
   hasPendingChanges: boolean;  // missing.length > 0 || changed.length > 0
   changedOrigins?: Record<string, KeyOrigin>; // ausente si el archivo de procedencia no se puede leer
   protected?: string[];        // claves pendientes que translate deja como están
+  misplaced?: MisplacedKey[];  // solo con varios patrones
+  strayCopies?: StrayCopy[];
+  orphanedIn?: OrphanFiles[];
 }
 ```
 
@@ -138,7 +162,7 @@ Si todas las claves pendientes están protegidas, sugiere `verbatra studio`; con
 | Código | Significado |
 | --- | --- |
 | `0` | ningún locale tiene una clave que añadir o retraducir, y ningún análisis completo con `--unused` encontró una clave sin uso |
-| `1` | al menos un locale tiene una clave faltante o cambiada, o un análisis `complete` con `--unused` encontró una clave sin uso |
+| `1` | al menos un locale tiene una clave faltante o cambiada, o un análisis `complete` con `--unused` encontró una clave sin uso; con varios patrones en `files.pattern`, también una clave fuera de su archivo |
 | `2` | no se pudo ejecutar: un error de toda la ejecución, un valor `--locales` no configurado (`UNKNOWN_LOCALE`) o un error de uso, como una lista `--locales` vacía (`INVALID_LOCALES`) |
 
 Las claves huérfanas, posiblemente dinámicas e ignoradas, y un informe `unreliable` o `not-run`, nunca producen `1` por sí solos. Consulta [el contrato de códigos de salida](/es/docs/cli/output#códigos-de-salida).

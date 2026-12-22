@@ -93,6 +93,12 @@ Como el archivo queda fuera de `files.pattern`, [`translate`](/es/docs/cli/trans
 
 Los escritores de `xliff` y `apple-xcstrings` parchean unidades que ya están en el documento de destino, así que el archivo del pseudolocale se vuelve a copiar desde tu archivo de origen en cada escritura, y una clave añadida después al origen también llega. En un XLIFF copiado, `target-language` se reescribe al pseudolocale.
 
+### Varios patrones de archivo [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Con varios patrones en `files.pattern`, cada patrón se expande dentro del directorio de salida y se escribe un archivo de pseudolocale por patrón. Cada archivo se informa por separado, como `wrote` o `unchanged`. Con `--json`, `path` es el primer archivo, `paths` lista todos los archivos y `writtenPaths` los que cambió esta ejecución.
+
 ### Salida JSON
 
 Esquema: [`pseudo-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/pseudo-envelope.json) valida el envoltorio completo; [Esquemas](/es/docs/cli/output#esquemas) enumera los demás.
