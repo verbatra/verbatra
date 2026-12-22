@@ -491,7 +491,7 @@ Die Limits-Datei existiert, ließ sich aber nicht lesen (ein Rechteproblem), ode
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` und `files.localeStyle` lassen sich nicht kombinieren, der Style hat keine gültige Pfadschreibweise für eine konfigurierte Locale, oder `files.pattern` ist eine leere Liste oder eine Liste für ein Einzelkatalog-Format.
+`files.pattern` und `files.localeStyle` lassen sich nicht kombinieren, der Style hat keine gültige Pfadschreibweise für eine konfigurierte Locale, oder `files.pattern` ist eine leere Liste oder eine Liste für ein Einzelkatalog-Format (beim direkten Aufruf des Resolvers; in einer Konfigurationsdatei scheitern die beiden Listenfälle vorher mit `CONFIG_INVALID`).
 
 - **Ausgelöst von**: jeder Befehl, der Locale-Dateien liest; Studio und der MCP-Server
 - **Nächster Schritt**: Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
@@ -1215,7 +1215,7 @@ Das Festhalten dieser Locale hätte `verbatra.provenance.json` über die Größe
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` hielt Einträge für Keys, die in keiner Quell- oder Locale-Datei vorkommen, und der Lauf hat ihre Lock-Einträge entfernt. Die Keys wurden aus allen Dateien gelöscht, gehörten zu einem entfernten Pattern oder gehören zu einer anderen Konfiguration im selben Verzeichnis. Die Meldung nennt die Anzahl. Keys, die dieser Lauf bereinigt hat, zählen nicht. Ein Probelauf löst nichts aus. `verbatra doctor` warnt unter Locale state, bevor ein Lauf sie löscht. <AvailableFrom version="0.15.0" />
+`verbatra.lock.json` hielt Einträge für Keys, die in keiner der konfigurierten Quelldateien und keiner Datei dieser Locale vorkommen, und der Lauf hat ihre Lock-Einträge entfernt. Die Keys wurden aus allen Dateien gelöscht, gehörten zu einem entfernten Pattern oder gehören zu einer anderen Konfiguration im selben Verzeichnis. Die Meldung nennt die Anzahl. Keys, die dieser Lauf bereinigt hat, zählen nicht. Ein Probelauf löst nichts aus. `verbatra doctor` warnt unter Locale state, bevor ein Lauf sie löscht. <AvailableFrom version="0.15.0" />
 
 - **Ausgelöst von**: `translate`, `watch`, `import`
 - **Exit-Code**: keiner

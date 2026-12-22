@@ -103,7 +103,7 @@ verbatra diff --unused
 
 | 列表 | 含义 |
 | --- | --- |
-| `misplaced` | 已翻译的键位于目标文件中，但不是其源键所属的文件；它算作待处理，因为运行 [`verbatra translate`](/zh-CN/docs/cli/translate) 会在不调用提供商的情况下把它移走 |
+| `misplaced` | 已翻译的键位于目标文件中，但不是其源键所属的文件；它算作待处理，因为运行 [`verbatra translate`](/zh-CN/docs/cli/translate) 会在不调用提供商的情况下把它移走（源文本也变了的除外） |
 | `strayCopies`（显示为 `stray copy`） | 所属文件和另一个文件都含有该键；以所属文件的值为准，另一份副本是其自身文件的孤立键 |
 | `orphanedIn`（显示为 `orphaned in`） | 含有每个孤立键的目标文件 |
 

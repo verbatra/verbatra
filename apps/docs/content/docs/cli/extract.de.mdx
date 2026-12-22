@@ -93,7 +93,7 @@ Kataloge in `xliff` und `apple-xcstrings` werden nie aus dem Nichts erzeugt: Leg
 
 <AvailableFrom version="0.15.0" />
 
-Bei mehreren `files.pattern`-Einträgen hat ein neu im Code gefundener Key keine zuständige Datei, deshalb verweigert `extract` das Schreiben: Es endet mit Exit `2` und [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/de/docs/error-codes#extract_multi_pattern_unsupported), bevor ein Quellverzeichnis gelesen wird. `--dry-run` ist erlaubt und vergleicht den Code mit allen Quelldateien zusammen. Zum Schreiben führst du `extract` einmal pro Ort mit eigener Konfiguration und `--cwd` aus.
+Bei mehreren `files.pattern`-Einträgen hat ein neu im Code gefundener Key keine zuständige Datei, deshalb verweigert `extract` das Schreiben: Es endet mit Exit `2` und [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/de/docs/error-codes#extract_multi_pattern_unsupported), bevor ein Quellverzeichnis gelesen wird. `--dry-run` ist erlaubt und vergleicht den Code mit allen Quelldateien zusammen. Zum Schreiben führst du `extract` einmal pro Ort mit eigener Konfiguration und `--cwd` aus und stelle sicher, dass jeder Scan nur die Keys seines eigenen Katalogs findet: Ein Key, der schon in einem anderen Katalog steht, lässt den nächsten Lesevorgang mit [`SOURCE_KEY_CONFLICT`](/de/docs/error-codes#source_key_conflict) scheitern. Andernfalls trag neue Keys von Hand ein.
 
 ### Was er meldet, statt zu raten
 

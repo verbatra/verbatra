@@ -93,7 +93,7 @@ Only the source locale file, and only keys that are genuinely new:
 
 <AvailableFrom version="0.15.0" />
 
-With several `files.pattern` entries, a new key found in code has no owning file, so `extract` refuses to write: it exits `2` with [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/docs/error-codes#extract_multi_pattern_unsupported) before any source root is read. `--dry-run` is accepted and compares the code with every source file together. To write, run `extract` once per location with its own config, using `--cwd`.
+With several `files.pattern` entries, a new key found in code has no owning file, so `extract` refuses to write: it exits `2` with [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/docs/error-codes#extract_multi_pattern_unsupported) before any source root is read. `--dry-run` is accepted and compares the code with every source file together. To write, run `extract` once per location with its own config, using `--cwd`, and make sure each scan finds only the keys of its own catalog: a key already in another catalog fails the next read with [`SOURCE_KEY_CONFLICT`](/docs/error-codes#source_key_conflict). Otherwise add new keys by hand.
 
 ### What it reports instead of guessing
 

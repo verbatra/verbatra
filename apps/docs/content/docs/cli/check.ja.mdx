@@ -69,7 +69,7 @@ out of sync (run verbatra translate to update)
 
 <AvailableFrom version="0.15.0" />
 
-`files.pattern` に複数のエントリがある場合、`check` は、ソースキーが属するファイルとは別のターゲットファイルにある翻訳済みキーも一覧に出します。そのキーは欠落でも古くなってもいませんが、ロケールは同期が取れていない扱いになり、[`verbatra translate`](/ja/docs/cli/translate) がプロバイダーを呼ばずに移動するまで、コマンドは終了コード `1` で終わります。
+`files.pattern` に複数のエントリがある場合、`check` は、ソースキーが属するファイルとは別のターゲットファイルにある翻訳済みキーも一覧に出します。そのキーは欠落でも古くなってもいませんが、ロケールは同期が取れていない扱いになり、[`verbatra translate`](/ja/docs/cli/translate) が移動するまで、コマンドは終了コード `1` で終わります。移動自体にプロバイダーの呼び出しは要りませんが、ソーステキストも変わったキーは翻訳されます。
 
 ```text output
   en: 0 missing, 0 stale, 4 up-to-date (out of sync)
@@ -79,7 +79,7 @@ misplaced keys (verbatra translate moves them without a provider call)
     foot is in a/en/mail.json, belongs in b/en/mail.json
 ```
 
-`--json` では、ロケールに `misplaced: { key, expectedIn, foundIn }[]` が付き、パスはプロジェクトルートからの相対です。パターンが 1 つのときはこのフィールドはありません。`--file` も同じ内容を報告します。[`verbatra diff`](/ja/docs/cli/diff#several-file-patterns) は、余分なコピーと孤立キーのあるファイルも一覧にします。
+`--json` では、ロケールに `misplaced: { key, expectedIn, foundIn }[]` が付き、パスはプロジェクトルートからの相対です。パターンが 1 つのときはこのフィールドはありません。`--file` は、チェック対象のファイルにある誤配置キーだけを報告します。ファイルが問題なしでも、ロケール全体が問題なしとは限りません。[`verbatra diff`](/ja/docs/cli/diff#several-file-patterns) は、余分なコピーと孤立キーのあるファイルも一覧にします。
 
 ### 一貫性レポート
 
@@ -242,7 +242,7 @@ interface LocaleCheckSummary {
   missing: number;              // ソースにあり、ターゲットにない
   stale: number;                // 最後に翻訳してからソースが変更された
   upToDate: number;
-  inSync: boolean;              // missing === 0 && stale === 0
+  inSync: boolean;              // missing === 0 && stale === 0 && no misplaced key
   emptySource?: number;         // ソースの値が空：欠落にも古くなったキーにもならない
   misplaced?: MisplacedKey[];  // 複数パターンのときのみ
   provenance?: ProvenanceSummary; // 出どころとレビュー状態ごとの件数

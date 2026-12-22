@@ -103,7 +103,7 @@ Avec plusieurs entrées `files.pattern`, une locale peut aussi lister trois cons
 
 | Liste | Signification |
 | --- | --- |
-| `misplaced` | une clé traduite se trouve dans un autre fichier cible que celui auquel appartient sa clé source ; elle compte comme en attente, car une exécution de [`verbatra translate`](/fr/docs/cli/translate) la déplace sans appel au fournisseur |
+| `misplaced` | une clé traduite se trouve dans un autre fichier cible que celui auquel appartient sa clé source ; elle compte comme en attente, car une exécution de [`verbatra translate`](/fr/docs/cli/translate) la déplace sans appel au fournisseur, sauf si son texte source a aussi changé |
 | `strayCopies` (affichée comme `stray copy`) | le fichier propriétaire et un autre fichier contiennent la clé ; la valeur du propriétaire l'emporte et l'autre copie est une orpheline de son propre fichier |
 | `orphanedIn` (affichée comme `orphaned in`) | les fichiers cibles qui contiennent chaque clé orpheline |
 

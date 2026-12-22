@@ -103,7 +103,7 @@ Bei mehreren `files.pattern`-Einträgen kann eine Locale zusätzlich drei Befund
 
 | Liste | Bedeutung |
 | --- | --- |
-| `misplaced` | ein übersetzter Key liegt in einer anderen Ziel-Datei als der, zu der sein Quell-Key gehört; er zählt als ausstehend, weil ein Lauf von [`verbatra translate`](/de/docs/cli/translate) ihn ohne Provider-Aufruf verschiebt |
+| `misplaced` | ein übersetzter Key liegt in einer anderen Ziel-Datei als der, zu der sein Quell-Key gehört; er zählt als ausstehend, weil ein Lauf von [`verbatra translate`](/de/docs/cli/translate) ihn ohne Provider-Aufruf verschiebt, es sei denn, sein Quelltext hat sich auch geändert |
 | `strayCopies` (angezeigt als `stray copy`) | die zuständige Datei und eine weitere Datei halten den Key; der Wert der zuständigen Datei gilt, und die andere Kopie ist ein verwaister Key ihrer eigenen Datei |
 | `orphanedIn` (angezeigt als `orphaned in`) | die Ziel-Dateien, die jeden verwaisten Key halten |
 

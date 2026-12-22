@@ -69,7 +69,7 @@ out of sync (run verbatra translate to update)
 
 <AvailableFrom version="0.15.0" />
 
-Bei mehreren `files.pattern`-Einträgen listet `check` zusätzlich jeden übersetzten Key, der in einer anderen Ziel-Datei liegt als der, zu der sein Quell-Key gehört. Er ist weder fehlend noch veraltet, aber seine Locale gilt als nicht synchron, und der Befehl endet mit Exit `1`, bis [`verbatra translate`](/de/docs/cli/translate) ihn ohne Provider-Aufruf verschiebt:
+Bei mehreren `files.pattern`-Einträgen listet `check` zusätzlich jeden übersetzten Key, der in einer anderen Ziel-Datei liegt als der, zu der sein Quell-Key gehört. Er ist weder fehlend noch veraltet, aber seine Locale gilt als nicht synchron, und der Befehl endet mit Exit `1`, bis [`verbatra translate`](/de/docs/cli/translate) ihn verschiebt; das Verschieben braucht keinen Provider-Aufruf, ein Key, dessen Quelltext sich auch geändert hat, wird aber übersetzt:
 
 ```text output
   en: 0 missing, 0 stale, 4 up-to-date (out of sync)
@@ -79,7 +79,7 @@ misplaced keys (verbatra translate moves them without a provider call)
     foot is in a/en/mail.json, belongs in b/en/mail.json
 ```
 
-Mit `--json` trägt die Locale `misplaced: { key, expectedIn, foundIn }[]`, mit Pfaden relativ zur Projektwurzel; bei einem einzelnen Pattern fehlt das Feld. `--file` meldet dasselbe für seine Locale. [`verbatra diff`](/de/docs/cli/diff#several-file-patterns) listet außerdem Streukopien und die Dateien jedes verwaisten Keys.
+Mit `--json` trägt die Locale `misplaced: { key, expectedIn, foundIn }[]`, mit Pfaden relativ zur Projektwurzel; bei einem einzelnen Pattern fehlt das Feld. `--file` meldet nur die falsch abgelegten Keys, die in der geprüften Datei liegen; ein sauberes Dateiergebnis macht die Locale also nicht sauber. [`verbatra diff`](/de/docs/cli/diff#several-file-patterns) listet außerdem Streukopien und die Dateien jedes verwaisten Keys.
 
 ### Konsistenzbericht
 
@@ -242,7 +242,7 @@ interface LocaleCheckSummary {
   missing: number;              // in der Quelle, fehlt im Ziel
   stale: number;                // Quelle seit der letzten Übersetzung geändert
   upToDate: number;
-  inSync: boolean;              // missing === 0 && stale === 0
+  inSync: boolean;              // missing === 0 && stale === 0 && no misplaced key
   emptySource?: number;         // Quellwert leer: nie fehlend oder veraltet
   misplaced?: MisplacedKey[];  // nur bei mehreren Patterns
   provenance?: ProvenanceSummary; // Zählungen nach Herkunft und Review-Status

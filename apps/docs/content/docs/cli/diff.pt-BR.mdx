@@ -103,7 +103,7 @@ Com várias entradas em `files.pattern`, um locale também pode listar três ach
 
 | Lista | Significado |
 | --- | --- |
-| `misplaced` | uma chave traduzida está em um arquivo de destino diferente daquele a que sua chave de origem pertence; conta como pendente, porque uma execução do [`verbatra translate`](/pt-BR/docs/cli/translate) a move sem chamar o provedor |
+| `misplaced` | uma chave traduzida está em um arquivo de destino diferente daquele a que sua chave de origem pertence; conta como pendente, porque uma execução do [`verbatra translate`](/pt-BR/docs/cli/translate) a move sem chamar o provedor, a menos que o texto de origem também tenha mudado |
 | `strayCopies` (exibida como `stray copy`) | o arquivo dono e outro arquivo têm a chave; vale o valor do dono e a outra cópia é uma órfã do próprio arquivo |
 | `orphanedIn` (exibida como `orphaned in`) | os arquivos de destino que contêm cada chave órfã |
 
