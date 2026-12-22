@@ -1,4 +1,4 @@
-import { basename, dirname, relative, resolve, sep } from "node:path";
+import { relative, resolve, sep } from "node:path";
 import { CACHE_FILE_NAME } from "../cache/translation-memory.js";
 import { CONFIG_SEARCH_PLACES } from "../config/load-config.js";
 import type { VerbatraConfig } from "../config/schema.js";
@@ -6,6 +6,7 @@ import type { SdkFs } from "../fs.js";
 import type { LocalePathResolver } from "../locale-path/resolver.js";
 import { LOCK_FILE_NAME } from "../lock/lock-file.js";
 import { PROVENANCE_FILE_NAME } from "../lock/provenance-file.js";
+import { canonicalPath } from "./canonical-path.js";
 import { escapesProjectRoot } from "./write-target.js";
 
 export type ReservedPathKind =
@@ -82,26 +83,6 @@ function reservedPathAt(
 
 export function namesNoFile(requested: string): boolean {
   return requested.trim() === "" || requested.endsWith("/") || requested.endsWith(sep);
-}
-
-async function canonicalPath(
-  realpath: (path: string) => Promise<string>,
-  path: string,
-): Promise<string> {
-  const missing: string[] = [];
-  let current = path;
-  while (true) {
-    try {
-      return resolve(await realpath(current), ...missing);
-    } catch {
-      const parent = dirname(current);
-      if (parent === current) {
-        return path;
-      }
-      missing.unshift(basename(current));
-      current = parent;
-    }
-  }
 }
 
 type ProjectRootConflict = "working-directory" | "outside-working-directory";

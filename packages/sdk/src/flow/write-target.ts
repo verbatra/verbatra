@@ -2,7 +2,9 @@ import { isAbsolute, relative, sep } from "node:path";
 import type { LocaleResource } from "@verbatra/core";
 import { AdapterError, type FormatAdapter, type WriteContext } from "@verbatra/format-adapters";
 import { SdkError } from "../errors.js";
+import { defaultFs } from "../fs.js";
 import { assertLocksHeld } from "../lock/lock-ownership.js";
+import { canonicalPath } from "./canonical-path.js";
 
 const REMEDY_BY_CODE: Readonly<Record<string, string>> = {
   EACCES: "Check the write permissions on the containing directory, then run again.",
@@ -51,6 +53,18 @@ export function targetUnwritableMessage(targetPath: string, cwd: string, error: 
   return unwritableFileMessage("the locale file", targetPath, cwd, error);
 }
 
+export async function writesOutsideProject(cwd: string, targetPath: string): Promise<boolean> {
+  const realpath = (path: string): Promise<string> =>
+    defaultFs.realpath === undefined ? Promise.resolve(path) : defaultFs.realpath(path);
+  const root = await canonicalPath(realpath, cwd);
+  const target = await canonicalPath(realpath, targetPath);
+  return escapesProjectRoot(relative(root, target));
+}
+
+export function outsideProjectMessage(targetPath: string, cwd: string): string {
+  return `Refusing to write ${displayPath(targetPath, cwd)}: it resolves outside the project root. Keep the files.pattern locations inside the project directory.`;
+}
+
 export async function writeTargetResource(
   adapter: FormatAdapter,
   resource: LocaleResource,
@@ -59,6 +73,9 @@ export async function writeTargetResource(
   context: WriteContext,
 ): Promise<void> {
   await assertLocksHeld();
+  if (await writesOutsideProject(cwd, targetPath)) {
+    throw new SdkError("TARGET_UNWRITABLE", outsideProjectMessage(targetPath, cwd));
+  }
   try {
     await adapter.write(resource, targetPath, context);
   } catch (error) {
