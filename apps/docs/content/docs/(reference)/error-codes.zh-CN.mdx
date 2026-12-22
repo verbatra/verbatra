@@ -561,7 +561,7 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 ### TARGET_UNWRITABLE
 
-无法写入目标语言文件（它的目录不可写、不存在、是只读的，或空间已满）；信息会给出目标文件和文件系统错误码，从不给出原子写入所用的内部临时文件。
+无法写入目标语言文件（它的目录不可写、不存在、是只读的，或空间已满）；信息会给出目标文件和文件系统错误码，从不给出原子写入所用的内部临时文件。文件位置解析到项目目录之外时也会出现。
 
 - **触发来源**：`translate`、`import`、`pseudo`；Studio 和 MCP 服务器
 - **下一步**：Make the target locale file and its directory writable, then try again.
@@ -575,7 +575,7 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 
 ### SOURCE_UNWRITABLE
 
-无法写入源语言文件（仅 `extract`）；`xliff` 和 `apple-xcstrings` 在还没有消息目录时会遇到它，因为两者都不能从零创建。
+无法写入源语言文件（仅 `extract`）；`xliff` 和 `apple-xcstrings` 在还没有消息目录时会遇到它，因为两者都不能从零创建。文件位置解析到项目目录之外时也会出现。
 
 - **触发来源**：`extract`
 - **下一步**：Make the source locale file writable; for xliff and apple-xcstrings, create the catalog first.

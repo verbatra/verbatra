@@ -561,7 +561,7 @@ O texto `find` passado a `previewValueReplace` ou `applyValueReplace` está vazi
 
 ### TARGET_UNWRITABLE
 
-Um arquivo de locale de destino não pôde ser gravado (seu diretório não é gravável, não existe, é somente leitura ou está sem espaço); a mensagem indica o arquivo de destino e o código do sistema de arquivos, nunca o arquivo temporário interno que a gravação atômica usa.
+Um arquivo de locale de destino não pôde ser gravado (seu diretório não é gravável, não existe, é somente leitura ou está sem espaço); a mensagem indica o arquivo de destino e o código do sistema de arquivos, nunca o arquivo temporário interno que a gravação atômica usa. Também ocorre quando o local do arquivo fica fora do diretório do projeto.
 
 - **Gerado por**: `translate`, `import`, `pseudo`; o Studio e o servidor MCP
 - **Próximo passo**: Make the target locale file and its directory writable, then try again.
@@ -575,7 +575,7 @@ O `pseudolocalize` recebeu um pseudolocale que corresponde a um locale configura
 
 ### SOURCE_UNWRITABLE
 
-O arquivo de locale de origem não pôde ser gravado (somente `extract`); `xliff` e `apple-xcstrings` caem nesse erro quando ainda não existe catálogo, porque nenhum dos dois é criado do nada.
+O arquivo de locale de origem não pôde ser gravado (somente `extract`); `xliff` e `apple-xcstrings` caem nesse erro quando ainda não existe catálogo, porque nenhum dos dois é criado do nada. Também ocorre quando o local do arquivo fica fora do diretório do projeto.
 
 - **Gerado por**: `extract`
 - **Próximo passo**: Make the source locale file writable; for xliff and apple-xcstrings, create the catalog first.

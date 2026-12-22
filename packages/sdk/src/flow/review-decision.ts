@@ -376,6 +376,7 @@ async function removeValue(context: ReviewContext, file: RejectFile): Promise<vo
     file.path,
     context.cwd,
     { sourcePath: file.sourcePath },
+    context.fs,
   );
 }
 

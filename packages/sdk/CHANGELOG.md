@@ -1,5 +1,21 @@
 # @verbatra/sdk
 
+## 0.15.1
+
+### Patch Changes
+
+- Security: fixes GHSA-v7rc-5xf9-vwj3 (https://github.com/verbatra/verbatra/security/advisories/GHSA-v7rc-5xf9-vwj3)
+
+- [#465](https://github.com/verbatra/verbatra/pull/465) [`6ababb0`](https://github.com/verbatra/verbatra/commit/6ababb0f4e2b2c756bbeacb780fb6986184eeafd) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Update the DeepL client library to its 2.x line.
+  
+  - **@verbatra/sdk:** deepl-node 1.29.0 -> 2.1.0, loaded on demand for the `deepl` provider. Tag handling, glossary and formality options, translation results and error codes are unchanged; requests now carry a JSON body instead of a form-encoded one, which matters only to a proxy or allowlist that inspects the body. A DeepL response cut off mid-read is now retried by the client before it surfaces as a provider error.
+  - **Install size:** the DeepL client no longer pulls `adm-zip`, `form-data` or `@types/node` into your install.
+
+- [#470](https://github.com/verbatra/verbatra/pull/470) [`31cf84c`](https://github.com/verbatra/verbatra/commit/31cf84c2ea2f5b0648645290081c42ec186f798c) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Harden locale file write handling
+  
+  - **Writes:** locale files are now only written inside the project directory. A `files.pattern` that resolves outside it, by a relative path, an absolute path or a symbolic link, makes the run fail with `TARGET_UNWRITABLE` (or `SOURCE_UNWRITABLE` for `extract`) instead of writing there.
+  - **Upgrade:** a project whose `files.pattern` pointed outside its directory (for example `../shared/{locale}.json`) used to write there. It now fails with the error above. Move the locale files inside the project, or run verbatra from the directory that contains them with `--cwd`.
+
 ## 0.15.0
 
 ### Minor Changes

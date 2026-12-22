@@ -561,7 +561,7 @@ El texto `find` pasado a `previewValueReplace` o `applyValueReplace` está vací
 
 ### TARGET_UNWRITABLE
 
-Un archivo de locale de destino no se pudo escribir (su directorio no es escribible, no existe, es de solo lectura o se quedó sin espacio); el mensaje nombra el archivo de destino y el código del sistema de archivos, nunca el archivo temporal interno que usa la escritura atómica.
+Un archivo de locale de destino no se pudo escribir (su directorio no es escribible, no existe, es de solo lectura o se quedó sin espacio); el mensaje nombra el archivo de destino y el código del sistema de archivos, nunca el archivo temporal interno que usa la escritura atómica. También se lanza cuando la ubicación del archivo queda fuera del directorio del proyecto.
 
 - **Lo lanza**: `translate`, `import`, `pseudo`; Studio y el servidor MCP
 - **Siguiente paso**: Make the target locale file and its directory writable, then try again.
@@ -575,7 +575,7 @@ Se pidió a `pseudolocalize` un pseudolocale que nombra un locale configurado, o
 
 ### SOURCE_UNWRITABLE
 
-El archivo del locale de origen no se pudo escribir (solo `extract`); `xliff` y `apple-xcstrings` llegan aquí cuando todavía no existe un catálogo, porque ninguno se crea desde cero.
+El archivo del locale de origen no se pudo escribir (solo `extract`); `xliff` y `apple-xcstrings` llegan aquí cuando todavía no existe un catálogo, porque ninguno se crea desde cero. También se lanza cuando la ubicación del archivo queda fuera del directorio del proyecto.
 
 - **Lo lanza**: `extract`
 - **Siguiente paso**: Make the source locale file writable; for xliff and apple-xcstrings, create the catalog first.

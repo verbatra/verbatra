@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checkPlaceholders } from "./integrity.js";
 
@@ -34,16 +34,16 @@ function equalAsMultisets(a: readonly string[], b: readonly string[]): boolean {
 }
 
 describe("checkPlaceholders properties", () => {
-  it("never throws, for related or wholly unrelated lists", () => {
-    fc.assert(
+  it("never throws, for related or wholly unrelated lists", async () => {
+    await fc.assert(
       fc.property(tokenList, tokenList, (source, translated) => {
         expect(() => checkPlaceholders(source, translated)).not.toThrow();
       }),
     );
   });
 
-  it("reports a match exactly when the lists are equal as multisets", () => {
-    fc.assert(
+  it("reports a match exactly when the lists are equal as multisets", async () => {
+    await fc.assert(
       fc.property(sourceWithNeighbour, ([source, translated]) => {
         expect(checkPlaceholders(source, translated).matches).toBe(
           equalAsMultisets(source, translated),
@@ -52,8 +52,8 @@ describe("checkPlaceholders properties", () => {
     );
   });
 
-  it("treats any list as matching itself, and never calls that a reorder", () => {
-    fc.assert(
+  it("treats any list as matching itself, and never calls that a reorder", async () => {
+    await fc.assert(
       fc.property(tokenList, (source) => {
         expect(checkPlaceholders(source, source)).toEqual({
           matches: true,
@@ -65,7 +65,7 @@ describe("checkPlaceholders properties", () => {
     );
   });
 
-  it("accepts every permutation of the source as a match", () => {
+  it("accepts every permutation of the source as a match", async () => {
     const listWithPermutation = tokenList.chain((source) =>
       fc.tuple(
         fc.constant(source),
@@ -73,15 +73,15 @@ describe("checkPlaceholders properties", () => {
       ),
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(listWithPermutation, ([source, permuted]) => {
         expect(checkPlaceholders(source, permuted).matches).toBe(true);
       }),
     );
   });
 
-  it("swaps missing and extra when the arguments are swapped", () => {
-    fc.assert(
+  it("swaps missing and extra when the arguments are swapped", async () => {
+    await fc.assert(
       fc.property(tokenList, tokenList, (source, translated) => {
         const forward = checkPlaceholders(source, translated);
         const reverse = checkPlaceholders(translated, source);
@@ -92,8 +92,8 @@ describe("checkPlaceholders properties", () => {
     );
   });
 
-  it("flags a reorder only when the multisets match but the order differs", () => {
-    fc.assert(
+  it("flags a reorder only when the multisets match but the order differs", async () => {
+    await fc.assert(
       fc.property(sourceWithNeighbour, ([source, translated]) => {
         const result = checkPlaceholders(source, translated);
         const orderDiffers =
@@ -105,8 +105,8 @@ describe("checkPlaceholders properties", () => {
     );
   });
 
-  it("returns missing and extra sorted, so the report is stable across input orderings", () => {
-    fc.assert(
+  it("returns missing and extra sorted, so the report is stable across input orderings", async () => {
+    await fc.assert(
       fc.property(tokenList, tokenList, (source, translated) => {
         const { missing, extra } = checkPlaceholders(source, translated);
         expect(missing).toEqual([...missing].sort());

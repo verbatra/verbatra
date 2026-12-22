@@ -22,6 +22,7 @@ import { type FuzzyCacheMatch, findFuzzyMatch } from "../cache/fuzzy-lookup.js";
 import { lookupMemory, lookupSource } from "../cache/translation-memory.js";
 import type { CacheAddition, TranslationMemory } from "../cache/types.js";
 import { isAbandoned, isCancelled, signalField } from "../cancellation.js";
+import { SdkError } from "../errors.js";
 import type { SdkFs } from "../fs.js";
 import type { LocalePathResolver } from "../locale-path/resolver.js";
 import { carrySourcelessLockEntry } from "../lock/carry-forward.js";
@@ -99,7 +100,11 @@ import type {
 } from "./summary.js";
 import { buildTranslateRequest } from "./translate-request.js";
 import { combineUsage, countableUsage, createUsageAccumulator, foldUsage } from "./usage.js";
-import { writeTargetResource } from "./write-target.js";
+import {
+  outsideProjectMessage,
+  writesOutsideProject,
+  writeTargetResource,
+} from "./write-target.js";
 
 export type LocaleRunMode =
   | {
@@ -569,7 +574,18 @@ function reportPlan(
   });
 }
 
+async function refuseOutsideProject(params: LocaleRunParams): Promise<void> {
+  if (params.mode.kind !== "translate") {
+    return;
+  }
+  const path = params.file?.path ?? params.resolver.pathFor(params.targetLocale);
+  if (await writesOutsideProject(params.cwd, path, params.fs)) {
+    throw new SdkError("TARGET_UNWRITABLE", outsideProjectMessage(path, params.cwd));
+  }
+}
+
 export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResult> {
+  await refuseOutsideProject(params);
   const resolved = await resolveFile(params);
   const target = resolved.target;
   const diff = diffResources(params.source, target, { baseline: params.baseline });
@@ -750,6 +766,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
       path,
       params.cwd,
       { sourcePath: resolved.sourcePath },
+      params.fs,
     );
     written = await readWrittenTarget(params, pending.size > 0, written, path, resolved.label);
   }

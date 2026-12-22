@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { DoNotTranslateTerm, LocaleGlossary } from "./glossary.js";
 import { computeReviewFlags } from "./review-flags.js";
@@ -97,8 +97,8 @@ const text = (maxLength: number) =>
 const fixedTerm = fc.record({ term: text(4), caseSensitive: fc.boolean() });
 
 describe("computeReviewFlags: EQUALS_SOURCE beside fixed terms", () => {
-  it("flags an untranslated value exactly when a letter lies outside every fixed-term occurrence", () => {
-    fc.assert(
+  it("flags an untranslated value exactly when a letter lies outside every fixed-term occurrence", async () => {
+    await fc.assert(
       fc.property(
         text(16),
         fc.array(fixedTerm, { minLength: 1, maxLength: 3 }),

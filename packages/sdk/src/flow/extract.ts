@@ -28,6 +28,7 @@ import { selectAdapter } from "../selection/select-adapter.js";
 import { requiredAt } from "./required-at.js";
 import { requireExtractionConfig, runScan } from "./source-scan.js";
 import { callSiteKeysOf } from "./unused-key-forms.js";
+import { outsideProjectMessage, writesOutsideProject } from "./write-target.js";
 
 /** One key the run added to the source catalog, and the call site it was found at. */
 export interface AddedKey {
@@ -183,7 +184,12 @@ async function writeResource(
   resource: LocaleResource,
   sourcePath: string,
   adapter: FormatAdapter,
+  cwd: string,
+  fs: SdkFs,
 ): Promise<void> {
+  if (await writesOutsideProject(cwd, sourcePath, fs)) {
+    throw new SdkError("SOURCE_UNWRITABLE", outsideProjectMessage(sourcePath, cwd));
+  }
   try {
     await adapter.write(resource, sourcePath, { sourcePath });
   } catch (error) {
@@ -282,7 +288,7 @@ export async function extract(input: ExtractInput, deps: ExtractDeps = {}): Prom
     const missing = scan.keys.filter((key) => !present.has(key.key));
     if (missing.length > 0 && !dryRun) {
       await assertLocksHeld();
-      await writeResource(mergedResource(resource, missing, adapter), sourcePath, adapter);
+      await writeResource(mergedResource(resource, missing, adapter), sourcePath, adapter, cwd, fs);
     }
     return missing;
   };
