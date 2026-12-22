@@ -25,8 +25,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+
+      - name: Require the checkout to be the commit CI verified
+        run: '[ "$(git rev-parse HEAD)" = "$VERIFIED_SHA" ] || { echo "::error::main moved past the commit CI verified"; exit 1; }'
+        env:
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
@@ -53,8 +57,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+
+      - name: Require the checkout to be the commit CI verified
+        run: '[ "$(git rev-parse HEAD)" = "$VERIFIED_SHA" ] || { echo "::error::main moved past the commit CI verified"; exit 1; }'
+        env:
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
@@ -89,8 +97,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+
+      - name: Pin the checkout to the commit CI verified
+        run: |
+          git fetch --depth=1 origin "$VERIFIED_SHA"
+          git checkout --detach "$VERIFIED_SHA"
+          [ "$(git rev-parse HEAD)" = "$VERIFIED_SHA" ]
+        env:
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -115,8 +130,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+
+      - name: Pin the checkout to the commit CI verified
+        run: |
+          git fetch --depth=1 origin "$VERIFIED_SHA"
+          git checkout --detach "$VERIFIED_SHA"
+          [ "$(git rev-parse HEAD)" = "$VERIFIED_SHA" ]
+        env:
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
