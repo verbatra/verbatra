@@ -11,7 +11,7 @@ const TRANSLATED = TRANSLATED_LOCALES;
 const SAME_AS_ENGLISH: Readonly<Record<TranslatedLocale, ReadonlySet<string>>> = {
   de: new Set(["System(theme switcher)(aria-label)"]),
   es: new Set(),
-  fr: new Set(["Type(type table)", "Images(image zoom)(aria-label)"]),
+  fr: new Set(["Type(type table)", "Images(image zoom)(aria-label)", "Options(aria-label)"]),
   "zh-CN": new Set(),
   "pt-BR": new Set(["slide(image zoom)(aria-roledescription)"]),
   ja: new Set(),

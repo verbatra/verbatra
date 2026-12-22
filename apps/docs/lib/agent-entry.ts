@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import * as cli from "@verbatra/cli";
 import { AGENT_INIT_COMMAND } from "./install-commands";
 import { type MarkdownFile, replaceMarkdown } from "./llm-markdown";
 import { DEFAULT_LOCALE, type Locale, TRANSLATED_LOCALES, translationFilePattern } from "./locales";
@@ -102,12 +103,12 @@ function addCompileDependency(file: MdxFile, path: string): void {
   }
 }
 
-async function loadMcpInstallConfigs(file: MdxFile): Promise<McpInstallConfigs> {
+function loadMcpInstallConfigs(file: MdxFile): McpInstallConfigs {
   addCompileDependency(file, fileURLToPath(import.meta.resolve(CLI_MODULE)));
-  return mcpInstallConfigsFrom(await import("@verbatra/cli"));
+  return mcpInstallConfigsFrom(cli);
 }
 
 export function remarkAgentEntryMarkdown() {
   return async (root: MdxNode, file: MdxFile): Promise<void> =>
-    stringifyAgentEntries(root, file, await loadMcpInstallConfigs(file));
+    stringifyAgentEntries(root, file, loadMcpInstallConfigs(file));
 }

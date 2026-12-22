@@ -67,7 +67,7 @@ async function render(locale: Locale = "en"): Promise<HTMLDivElement> {
   const root = createRoot(container);
   act(() =>
     root.render(
-      <SearchProvider SearchDialog={SearchDialogStub} preload={false}>
+      <SearchProvider SearchDialog={SearchDialogStub}>
         <HomeNavProvider value={value}>
           <HomeSiteHeader wordmark="verbatra" homeUrl="/" />
         </HomeNavProvider>
@@ -190,7 +190,7 @@ describe("the landing nav", () => {
     expect(before?.textContent).toBe("verbatra");
     act(() =>
       mounted?.root.render(
-        <SearchProvider SearchDialog={SearchDialogStub} preload={false}>
+        <SearchProvider SearchDialog={SearchDialogStub}>
           <HomeNavProvider value={value}>
             <HomeSiteHeader wordmark="verbatra" homeUrl="/de" />
           </HomeNavProvider>

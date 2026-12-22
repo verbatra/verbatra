@@ -175,7 +175,7 @@ describe("third-party licenses", () => {
       }
     }
     const mit = manifest.texts.filter((text) => text.license === "MIT");
-    for (const text of mit) expect(text.text, text.id).toMatch(/COPYRIGHT HOLDERS BE LIABLE/i);
+    for (const text of mit) expect(text.text, text.id).toMatch(/COPYRIGHT HOLDERS BE\s+LIABLE/i);
   });
 
   it("names the exact resync command in its staleness message", () => {
@@ -295,5 +295,10 @@ describe("third-party licenses", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("groups one license under one spelling, so two groups never share a heading id", () => {
+    const spellings = manifest.groups.map((group) => group.license.toLowerCase());
+    expect(new Set(spellings).size).toBe(spellings.length);
   });
 });

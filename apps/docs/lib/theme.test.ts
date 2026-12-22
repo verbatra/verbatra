@@ -51,17 +51,14 @@ const { dark: DARK, light: LIGHT } = themeTokens(rules);
 
 async function githubLightPalette(): Promise<string[]> {
   const core = realpathSync(join(process.cwd(), "node_modules/fumadocs-core"));
-  const shiki = realpathSync(join(dirname(core), "shiki"));
-  const themes = realpathSync(join(dirname(shiki), "@shikijs/themes"));
-  const module = await import(pathToFileURL(join(themes, "dist/github-light.mjs")).href);
-  const theme = module.default as {
-    colors: Record<string, string>;
-    tokenColors?: Array<{ settings?: { foreground?: string; background?: string } }>;
-    settings?: Array<{ settings?: { foreground?: string; background?: string } }>;
+  const theme = realpathSync(join(dirname(core), "@pierre/highlights/dist/themes/github-light.js"));
+  const module = await import(pathToFileURL(theme).href);
+  const { style } = module.default as {
+    style: { "editor.foreground": string; syntax: Record<string, { color?: string }> };
   };
   const found = new Set<string>();
-  for (const entry of theme.tokenColors ?? theme.settings ?? []) {
-    const color = entry.settings?.background ? undefined : entry.settings?.foreground;
+  const tokenColors = Object.values(style.syntax).map((entry) => entry.color);
+  for (const color of [style["editor.foreground"], ...tokenColors]) {
     if (color && /^#[0-9a-f]{6}$/i.test(color)) found.add(color.toUpperCase());
   }
   return [...found];

@@ -1180,8 +1180,12 @@ html.light .vk-theme-icon-light {
 }
 
 :is(#nd-sidebar, #nd-sidebar-mobile)
-  div[data-state]:has(> :is(button, a) > .vk-label)
-  > div[data-state]
+  div[data-open]:has(> :is(button, a) > .vk-label)
+  > div[data-open]
+  a[data-active],
+:is(#nd-sidebar, #nd-sidebar-mobile)
+  div[data-closed]:has(> :is(button, a) > .vk-label)
+  > div[data-closed]
   a[data-active] {
   /* biome-ignore lint/complexity/noImportantStyles: Fumadocs sets the per-depth start padding as an inline style, which only an important declaration outranks, so every rail item starts at one offset. */
   padding-inline-start: 1rem !important;
@@ -1205,16 +1209,23 @@ html.light .vk-theme-icon-light {
 }
 
 :is(#nd-sidebar, #nd-sidebar-mobile)
-  div[data-state]:has(> :is(button, a) > .vk-label)
-  > div[data-state]::before {
+  div[data-open]:has(> :is(button, a) > .vk-label)
+  > div[data-open]::before,
+:is(#nd-sidebar, #nd-sidebar-mobile)
+  div[data-closed]:has(> :is(button, a) > .vk-label)
+  > div[data-closed]::before {
   inset-block: 0;
   inset-inline-start: 0;
   background: var(--vk-rail);
 }
 
 :is(#nd-sidebar, #nd-sidebar-mobile)
-  div[data-state]:has(> :is(button, a) > .vk-label)
-  > div[data-state]
+  div[data-open]:has(> :is(button, a) > .vk-label)
+  > div[data-open]
+  a[data-active="true"]::before,
+:is(#nd-sidebar, #nd-sidebar-mobile)
+  div[data-closed]:has(> :is(button, a) > .vk-label)
+  > div[data-closed]
   a[data-active="true"]::before {
   inset-inline-start: 0;
 }
@@ -1229,14 +1240,28 @@ html.light .vk-theme-icon-light {
   padding-inline-start: 0 !important;
 }
 
-:is(#nd-sidebar, #nd-sidebar-mobile) div[data-state]:has(> :is(button, a) > .vk-label) {
+:is(#nd-sidebar, #nd-sidebar-mobile) div[data-open]:has(> :is(button, a) > .vk-label),
+:is(#nd-sidebar, #nd-sidebar-mobile) div[data-closed]:has(> :is(button, a) > .vk-label) {
   margin-bottom: 1.5rem;
 }
 
 :is(#nd-sidebar, #nd-sidebar-mobile)
   a[data-active]
-  + div[data-state]:has(> :is(button, a) > .vk-label) {
+  + div[data-open]:has(> :is(button, a) > .vk-label),
+:is(#nd-sidebar, #nd-sidebar-mobile)
+  a[data-active]
+  + div[data-closed]:has(> :is(button, a) > .vk-label) {
   margin-top: 1rem;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-id$="-scrollbar"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-id$="-scrollbar"][data-scrolling] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 :is(#nd-sidebar, #nd-sidebar-mobile) .vk-label {
@@ -1547,7 +1572,7 @@ html.light .vk-theme-icon-light {
   }
 }
 
-body > [data-radix-popper-content-wrapper] > * {
+[data-base-ui-portal] > [data-side] > [data-side] {
   background: var(--surface-raised);
   backdrop-filter: none;
 }
@@ -2512,6 +2537,11 @@ figure.shiki:not(:has(figcaption)):has(code > .line:only-of-type) > [role="regio
   color: #434a53 !important;
 }
 
+.light .shiki span[style*="--shiki-light:#848D97" i] {
+  /* biome-ignore lint/complexity/noImportantStyles: shiki sets token colors through inline custom properties; only an important declaration outranks them, raising hint tokens to WCAG AA on every light code surface. */
+  color: #4a525b !important;
+}
+
 .light .shiki span[style*="--shiki-light:#D73A49" i] {
   /* biome-ignore lint/complexity/noImportantStyles: shiki sets token colors through inline custom properties; only an important declaration outranks them, raising keyword tokens to WCAG AA on every light code surface. */
   color: #a1161f !important;
@@ -3201,13 +3231,13 @@ figure.shiki:not(:has(figcaption)):has(code > .line:only-of-type) > [role="regio
   }
 
   #nd-sidebar-mobile[data-state="closed"] {
-    animation: none;
+    animation: vk-sheet-out 1ms forwards;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-fd-"] {
-    animation: none;
+    animation-duration: 1ms;
   }
 }
 
@@ -3215,6 +3245,12 @@ figure.shiki:not(:has(figcaption)):has(code > .line:only-of-type) > [role="regio
   from {
     opacity: 0;
     transform: translateY(calc(var(--motion-distance-md) * -1));
+  }
+}
+
+@keyframes vk-sheet-out {
+  to {
+    opacity: 0;
   }
 }
 
@@ -4290,7 +4326,9 @@ html.light .vk-deck-shot-light {
   color: var(--text-faint);
 }
 
-:is(#nd-sidebar, #nd-sidebar-mobile) div:has(> div > div[data-state] > :is(button, a) > .vk-label) {
+:is(#nd-sidebar, #nd-sidebar-mobile) div:has(> div > div[data-open] > :is(button, a) > .vk-label),
+:is(#nd-sidebar, #nd-sidebar-mobile)
+  div:has(> div > div[data-closed] > :is(button, a) > .vk-label) {
   padding: 1.25rem 1rem 3rem 1.5rem;
 }
 

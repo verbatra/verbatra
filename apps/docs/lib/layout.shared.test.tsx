@@ -103,7 +103,7 @@ async function renderHomeHeader(locale: "en" | "de" = "en"): Promise<HTMLDivElem
   const root = createRoot(container);
   act(() =>
     root.render(
-      <SearchProvider SearchDialog={() => null} preload={false}>
+      <SearchProvider SearchDialog={() => null}>
         <HomeNavProvider value={navValue(locale)}>
           <HomeSiteHeader wordmark="verbatra" homeUrl="/" />
         </HomeNavProvider>
@@ -127,11 +127,6 @@ afterEach(() => {
 });
 
 describe("search options", () => {
-  it("loads the search dialog on first open, not on every page load", async () => {
-    const { SEARCH_OPTIONS } = await import("./root-provider-options");
-    expect(SEARCH_OPTIONS.preload).toBe(false);
-  });
-
   it("uses the dialog that hands focus back to its opener on close", async () => {
     const { SEARCH_OPTIONS } = await import("./root-provider-options");
     const { FocusRestoringSearchDialog } = await import(

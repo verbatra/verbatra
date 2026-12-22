@@ -1,6 +1,6 @@
 ---
 name: docs-ui
-description: 'Visual and component conventions for the verbatra docs site (apps/docs), a Fumadocs 16 / Next.js 16 / Tailwind 4 app. Use when adding or reshaping UI in apps/docs: landing sections, MDX-facing components, design tokens (packages/ui/src/tokens.css, imported by app/global.css), or anything touching the Fumadocs theme layer. Also use before accepting generic design advice that does not account for Fumadocs.'
+description: 'Visual and component conventions for the verbatra docs site (apps/docs), a Fumadocs 17 / Next.js 16 / Tailwind 4 app. Use when adding or reshaping UI in apps/docs: landing sections, MDX-facing components, design tokens (packages/ui/src/tokens.css, imported by app/global.css), or anything touching the Fumadocs theme layer. Also use before accepting generic design advice that does not account for Fumadocs.'
 license: MIT
 metadata:
   author: verbatra
@@ -35,8 +35,8 @@ dashboard in `packages/studio` (different app, different stack), or anything out
 
 ## The stack, and why it constrains you
 
-- `fumadocs-ui` and `fumadocs-core` 16.18.4, `next` 16.4.6, `tailwindcss` 4.3.5, `next-intl` 4.14.10.
-  `motion` is no direct dependency (Fumadocs still brings its own): no landing code imports it,
+- `fumadocs-ui` and `fumadocs-core` 17.0.3, `fumadocs-mdx` 16.1.6, `fumadocs-typescript` 6.0.1, `next` 16.5.3, `tailwindcss` 4.3.5, `next-intl` 4.17.4.
+  `motion` is no direct dependency (Fumadocs 17 no longer brings its own): no landing code imports it,
   and nothing animates through a React motion provider or an `m.*` element. Animate `opacity` and
   `transform` only (the paint-only cross-highlight of the highlights section, below, is the one exception; the gate also animates `scale` and a few registered custom properties that derive its opacity, translate and scale), and keep layout shift at 0.
   Scroll-driven motion beyond the two edge-fade rules (`scroll(self inline)` masks on `.vk-edge-fade` and `.vk-home-tabs-scroller`, behind
@@ -88,7 +88,7 @@ dashboard in `packages/studio` (different app, different stack), or anything out
   (`lib/use-site-theme.ts`, `useSyncExternalStore` with an `undefined` server snapshot), and
   `lib/theme-store.test.ts` fails on any `next-themes` or `useTheme` import. The layout
   server-renders `DEFAULT_THEME` (`dark`) as a class on `<html>` (with `suppressHydrationWarning`),
-  so a visitor without JavaScript still gets the dark Shiki tokens. No layout exports a viewport
+  so a visitor without JavaScript still gets the dark code tokens. No layout exports a viewport
   `themeColor` or `colorScheme`: React matches a hoisted meta tag by its `content`, so a tag the
   script had changed came back as a second pair after hydration. `THEME_INIT_SCRIPT` (`lib/theme.ts`,
   the inline script that opens `<body>`, hashed into the CSP by `scripts/write-csp-hashes.mjs` like
@@ -1163,7 +1163,7 @@ hashes the proxy serves for any path it has no entry for. The fonts both documen
 `app/global.css` carries a docs layer keyed on Fumadocs' DOM ids (`#nd-sidebar` and its phone-width
 twin `#nd-sidebar-mobile`, `#nd-toc`, `#nd-page`, `#nd-nav`) and on `figure.shiki`. Every sidebar
 rule is written for both ids; a rule that names only one of them is a bug, since the drawer is a
-separate `aside` outside `#nd-sidebar`. It exists so a reader coming from the landing page
+separate `aside` outside `#nd-sidebar`. A sidebar folder and its panel carry Base UI's `data-open` or `data-closed`, never `data-state`; `lib/docs-shell.test.tsx` renders the real `DocsLayout` sidebar to pin it. Its Base UI scroll bar is invisible until the list scrolls (`[data-scrolling]`), as in 16, never `display: none`. Popovers (language menu, page-actions menu) are opaque `--surface-raised` with no blur through `[data-base-ui-portal] > [data-side] > [data-side]`, pinned by `lib/docs-surfaces.test.tsx`. The phone drawer (`#nd-sidebar-mobile`) closes instantly through a 1ms `vk-sheet-out` animation at every motion setting, because Fumadocs 17 hides it on `animationend` and an `animation: none` would leave it open. It exists so a reader coming from the landing page
 recognizes the same product. The shared vocabulary, and where each piece comes from:
 
 - **Display headlines.** The docs home header sets a solid `--text-strong` headline; the landing
@@ -1235,11 +1235,11 @@ subsets each configured face to the characters of that locale's OG text (`lib/og
   the page name sits below the body. The sidebar gets it from `lib/docs-group-labels.tsx`, which
   wraps every folder and separator name directly under a root folder (the Docs and Reference tabs)
   in the class before the tree reaches `DocsLayout`, and leaves the tab names themselves plain; do
-  not target Fumadocs' or Radix's internal DOM for it. Use the class for a new label rather than
+  not target Fumadocs' or Base UI's internal DOM for it. Use the class for a new label rather than
   restating the four declarations.
 - **Owned hooks, not library internals**: callouts carry `.vk-callout` (added by the `Callout`
   mapping in `components/mdx.tsx` and passed explicitly by the locale notice in the docs page), and
-  the prev/next footer is `.vk-docs-footer` (the `footer.component` of `DocsPage`). Style
+  the prev/next footer is `.vk-docs-footer` (`PageNeighbours`, rendered as the last child of `DocsPage` with its `footer` option off). Style
   those classes, not Fumadocs' utility classes.
 - **Flat panels**: `rounded-xl border border-(--border-default)` on `var(--surface-bg)`, with
   `--border-accent` as the border on hover.
@@ -1253,9 +1253,9 @@ subsets each configured face to the characters of that locale's OG text (`lib/og
   edge. A fence with a `title` keeps Fumadocs' bar above the code: the filename in mono
   `--text-xs` `--text-muted` on the start side, the copy button at the end, one `--border-default`
   rule under it and no language icon; an untitled fence stays bare. `DocsHomeFeatures` cards carry the same 3px `--v-purple` start bar. Code blocks use
-  Fumadocs' dual Shiki themes, which follow the `dark` / `light` class; comment tokens are raised to
+  Fumadocs' dual Highlights themes (`--shiki-light` and `--shiki-dark` custom properties), which follow the `dark` / `light` class; comment tokens are raised to
   AA in both themes, and the light theme's orange property token (`#E36209`) to `#8f3600` and its red
-  keyword token (`#D73A49`) to `#a1161f`, which
+  keyword token (`#D73A49`) to `#a1161f`, and its `hint` token (`#848D97`) to `#4a525b`, which
   `lib/theme.test.ts` holds at 4.5:1 on every code surface, under the highlighted-line tint and
   under Fumadocs' diff tints.
 - **Callouts**: a 3px start bar, a tint of 9 percent of `--callout-color` over `--surface-bg` and a
@@ -1361,7 +1361,7 @@ subsets each configured face to the characters of that locale's OG text (`lib/og
 - **Content tabs**: MDX `<Tabs>` is `DocsTabs` (`components/docs-tabs.tsx`), Fumadocs' `Tabs`
   with `.vk-docs-tabs`: the trigger row hides its scrollbar, fades its end edge like
   `.vk-edge-fade`, and scrolls the active trigger into view whenever it changes (a click, a
-  remembered group choice, or a TOC jump into a tab).
+  remembered group choice, or a TOC jump into a tab). Arrow keys, Home and End select the tab they focus, as in Fumadocs 16 (`activateOnKeyboardFocus`; Base UI only moves focus).
 - **Sidebar tabs**: the Docs and Reference root folders render as two inline `.vk-label` links
   (`SidebarTabs` in `components/root-tabs.tsx`, the `.vk-sidebar-tabs` hook) in the sidebar banner
   slot of the sidebar and the phone drawer, with a `--accent` underline and `aria-current` on the

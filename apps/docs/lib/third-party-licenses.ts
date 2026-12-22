@@ -208,11 +208,17 @@ function readManifest(dir: string): Manifest {
   return JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Manifest;
 }
 
+const SPDX_SPELLINGS: Readonly<Record<string, string>> = { "apache-2.0": "Apache-2.0" };
+
+function canonicalLicense(license: string): string {
+  return SPDX_SPELLINGS[license.toLowerCase()] ?? license;
+}
+
 function licenseOf(manifest: Manifest): string {
-  if (typeof manifest.license === "string") return manifest.license;
+  if (typeof manifest.license === "string") return canonicalLicense(manifest.license);
   if (manifest.license !== null && typeof manifest.license === "object") {
     const type = (manifest.license as { type?: unknown }).type;
-    if (typeof type === "string") return type;
+    if (typeof type === "string") return canonicalLicense(type);
   }
   if (Array.isArray(manifest.licenses)) {
     const types = manifest.licenses
@@ -220,7 +226,7 @@ function licenseOf(manifest: Manifest): string {
         entry !== null && typeof entry === "object" ? (entry as { type?: unknown }).type : entry,
       )
       .filter((type): type is string => typeof type === "string");
-    if (types.length > 0) return types.join(" OR ");
+    if (types.length > 0) return types.map(canonicalLicense).join(" OR ");
   }
   return "UNKNOWN";
 }

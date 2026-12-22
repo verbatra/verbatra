@@ -11,7 +11,8 @@ describe("highlightLandingCode", () => {
     const markup = await html("command: check\n", "yaml");
     expect(LANDING_CODE_THEMES).toEqual({ light: "github-light", dark: "github-dark" });
     expect(markup).toContain('class="shiki shiki-themes github-light github-dark"');
-    expect(markup).toMatch(/<span style="--shiki-light:#[0-9a-f]{6};--shiki-dark:#[0-9a-f]{6}"/i);
+    expect(markup).toMatch(/<span style="[^"]*--shiki-light:#[0-9a-f]{6}[^"]*"/i);
+    expect(markup).toMatch(/<span style="[^"]*--shiki-dark:#[0-9a-f]{6}[^"]*"/i);
     expect(markup).not.toMatch(/style="color:/);
   });
 

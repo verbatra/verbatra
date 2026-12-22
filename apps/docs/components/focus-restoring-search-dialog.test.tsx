@@ -5,15 +5,24 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { report } from "@/lib/analytics-report";
 
-vi.mock("fumadocs-ui/components/dialog/search-default", () => ({
-  default: function FakeDialog({ open }: { open: boolean }): ReactNode {
-    const input = useRef<HTMLInputElement>(null);
-    useEffect(() => {
-      if (open) input.current?.focus();
-    }, [open]);
-    return open ? <input ref={input} aria-label="search" /> : null;
-  },
-}));
+const loaded = vi.hoisted(() => vi.fn());
+
+vi.mock("fumadocs-ui/components/dialog/search-default", () => {
+  loaded();
+  return {
+    default: function FakeDialog({ open }: { open: boolean }): ReactNode {
+      const input = useRef<HTMLInputElement>(null);
+      useEffect(() => {
+        if (open) input.current?.focus();
+      }, [open]);
+      return (
+        <div data-dialog data-open={open}>
+          {open ? <input ref={input} aria-label="search" /> : null}
+        </div>
+      );
+    },
+  };
+});
 
 vi.mock("@/lib/analytics-report", () => ({ report: vi.fn() }));
 
@@ -50,6 +59,25 @@ function setup(): { opener: HTMLButtonElement; other: HTMLButtonElement } {
 }
 
 describe("FocusRestoringSearchDialog", () => {
+  it("does not load the dialog chunk while it has never been opened", async () => {
+    setup();
+    await renderDialog(false);
+    expect(loaded).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-dialog]")).toBeNull();
+  });
+
+  it("loads it on the first open, hands focus back on close, and keeps it mounted", async () => {
+    const { opener } = setup();
+    await renderDialog(false);
+    opener.focus();
+    await renderDialog(true);
+    expect(loaded).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-dialog][data-open="true"]')).not.toBeNull();
+    await renderDialog(false);
+    expect(document.activeElement).toBe(opener);
+    expect(document.querySelector('[data-dialog][data-open="false"]')).not.toBeNull();
+  });
+
   it("returns focus to the element that opened search when it closes", async () => {
     const { opener } = setup();
     opener.focus();

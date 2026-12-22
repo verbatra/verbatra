@@ -3,6 +3,7 @@ import { createMDX } from "fumadocs-mdx/next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { DEFAULT_LOCALE, localeAlternation, TRANSLATED_LOCALES } from "./lib/locales.ts";
 import { securityHeaders } from "./lib/security-headers.mjs";
+import { SOURCE_MACRO_OPTIONS } from "./lib/source-macro.mjs";
 
 export const MOVED_DOCS_PAGES = {
   testing: "translation-safety",
@@ -77,7 +78,7 @@ const config = {
   },
 };
 
-const withMDX = createMDX();
+const withMDX = createMDX(SOURCE_MACRO_OPTIONS);
 
 const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 

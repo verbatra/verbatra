@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "dependsOn": ["^build", "generate", "typecheck"],
+      "dependsOn": ["^build", "typecheck"],
       "outputs": [
         ".next/**",
         "!.next/cache/**",
@@ -13,12 +13,8 @@
         "lib/translation-freshness.generated.json"
       ]
     },
-    "generate": {
-      "inputs": ["content/**", "source.config.ts", "package.json"],
-      "outputs": [".source/**"]
-    },
     "typecheck": {
-      "dependsOn": ["^build", "generate"],
+      "dependsOn": ["^build"],
       "outputs": []
     },
     "test": {

@@ -11,7 +11,7 @@ const localeNames = i18n.languages.map((locale) => ({
   name: LOCALE_DISPLAY_NAMES[locale],
 }));
 
-export const SEARCH_OPTIONS = { preload: false, SearchDialog: FocusRestoringSearchDialog } as const;
+export const SEARCH_OPTIONS = { SearchDialog: FocusRestoringSearchDialog } as const;
 
 export function i18nConfig(locale: string) {
   return { ...i18nProvider(translations, locale), locales: localeNames };

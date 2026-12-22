@@ -31,13 +31,9 @@
     "license": "Apache-2.0 AND MIT",
     "author": "강동윤"
   },
-  "@typescript/typescript-linux-x64@7.1.0-beta": {
+  "@typescript/typescript-linux-x64@7.1.2": {
     "license": "Apache-2.0",
     "author": "Microsoft Corp."
-  },
-  "@yuku-core/binding-linux-x64-gnu@0.19.0": {
-    "license": "MIT",
-    "author": null
   },
   "lightningcss-linux-x64-gnu@1.33.0": {
     "license": "MPL-2.0",
