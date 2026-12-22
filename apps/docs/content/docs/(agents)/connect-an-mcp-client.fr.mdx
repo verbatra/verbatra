@@ -30,7 +30,7 @@ Le serveur figure aussi dans le [registre MCP officiel](https://registry.modelco
 
 Le serveur démarre seulement avec des outils de lecture et d'édition locale : les outils payants restent masqués et aucun outil ne lit de clé.
 
-<Accordions type="single">
+<Accordions>
 <Accordion title="Règles de dépense et de clés">
 
 Pour que l'agent puisse dépenser, ajoute les deux :
@@ -54,7 +54,7 @@ Pour que les valeurs de traduction n'atteignent pas le modèle de l'agent, ajout
 Le serveur demande quand même à l'agent de lancer `translation.estimate` et d'attendre ton oui avant de dépenser.
 
 <Tabs items={["Claude Code", "Codex", "Gemini CLI", "Cursor", "VS Code", "Autres"]}>
-<Tab value="Claude Code" forceMount>
+<Tab value="Claude Code" keepMounted>
 
 ## Claude Code
 
@@ -124,7 +124,7 @@ Voir la [référence des plugins de Claude Code](https://code.claude.com/docs/en
 
 </Tab>
 
-<Tab value="Codex" forceMount>
+<Tab value="Codex" keepMounted>
 
 ## Codex
 
@@ -153,7 +153,7 @@ env_vars = ["ANTHROPIC_API_KEY"]
 
 </Tab>
 
-<Tab value="Gemini CLI" forceMount>
+<Tab value="Gemini CLI" keepMounted>
 
 ## Gemini CLI
 
@@ -195,7 +195,7 @@ Gemini CLI cache aux serveurs les variables de clés, donc passe la clé par `en
 
 </Tab>
 
-<Tab value="Cursor" forceMount>
+<Tab value="Cursor" keepMounted>
 
 ## Cursor
 
@@ -217,7 +217,7 @@ Pour dépenser, ajoute `"--allow-spend"` à la fin de `args` et `"env": { "ANTHR
 
 </Tab>
 
-<Tab value="VS Code" forceMount>
+<Tab value="VS Code" keepMounted>
 
 ## VS Code
 
@@ -272,7 +272,7 @@ Voir la [référence de configuration MCP de VS Code](https://code.visualstudio.
 
 </Tab>
 
-<Tab value="Autres" forceMount>
+<Tab value="Autres" keepMounted>
 
 ## GitHub Copilot
 

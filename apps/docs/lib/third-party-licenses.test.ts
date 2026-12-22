@@ -44,6 +44,32 @@ describe("third-party licenses", () => {
     expect(readFileSync(NOTICES_PATH, "utf8"), RESYNC).toBe(renderThirdPartyNotices(fresh));
   });
 
+  it("fences a NOTICE or license text with a run longer than any backtick run inside it", () => {
+    const rendered = renderThirdPartyNotices({
+      packageCount: 1,
+      assets: [],
+      groups: [
+        {
+          license: "MIT",
+          fallbackTextIds: [],
+          packages: [
+            {
+              name: "pkg",
+              version: "1.0.0",
+              copyright: [],
+              author: null,
+              textId: null,
+              notice: "before\n```\ninner\n```\nafter",
+            },
+          ],
+        },
+      ],
+      texts: [{ id: "text-1", license: "MIT", text: "plain" }],
+    });
+    expect(rendered).toContain("````text\nbefore\n```\ninner\n```\nafter\n````\n");
+    expect(rendered).toContain("```text\nplain\n```\n");
+  });
+
   it("covers every direct production dependency and no development-only one", () => {
     const names = new Set(packageNames(manifest));
     for (const name of Object.keys(docsManifest.dependencies))
@@ -175,7 +201,7 @@ describe("third-party licenses", () => {
       }
     }
     const mit = manifest.texts.filter((text) => text.license === "MIT");
-    for (const text of mit) expect(text.text, text.id).toMatch(/COPYRIGHT HOLDERS BE LIABLE/i);
+    for (const text of mit) expect(text.text, text.id).toMatch(/COPYRIGHT HOLDERS BE\s+LIABLE/i);
   });
 
   it("names the exact resync command in its staleness message", () => {
@@ -295,5 +321,10 @@ describe("third-party licenses", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("groups one license under one spelling, so two groups never share a heading id", () => {
+    const spellings = manifest.groups.map((group) => group.license.toLowerCase());
+    expect(new Set(spellings).size).toBe(spellings.length);
   });
 });

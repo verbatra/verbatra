@@ -143,17 +143,12 @@ export default async function Page(props: { params: Promise<{ slug?: string[]; l
       tableOfContentPopover={{ trigger: { "aria-label": onThisPageLabel(lang) } }}
       full={isHome}
       tableOfContent={{ single: true }}
-      breadcrumb={{
-        enabled: !isHome,
-        component: <PageEyebrow tree={tree} url={page.url} />,
-      }}
-      footer={{
-        enabled: !isHome,
-        component: <PageNeighbours locale={lang} {...neighbours} />,
-      }}
+      breadcrumb={{ enabled: false }}
+      footer={{ enabled: false }}
       className={isHome ? "max-w-none p-0 md:p-0 xl:p-0" : undefined}
       tabIndex={-1}
     >
+      {isHome ? null : <PageEyebrow tree={tree} url={page.url} />}
       {jsonLd.map((data) => (
         <JsonLd key={String(data["@type"])} data={data} />
       ))}
@@ -177,6 +172,7 @@ export default async function Page(props: { params: Promise<{ slug?: string[]; l
         />
         {editHref ? <EditOnGitHub href={editHref} className="vk-tap" /> : null}
       </DocsBody>
+      {isHome ? null : <PageNeighbours locale={lang} {...neighbours} />}
     </DocsPage>
   );
 }

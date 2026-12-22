@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "playwright/test";
+import { expect, type Page, type Response, test } from "playwright/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NewPill } from "@/components/new-pill";
@@ -16,6 +16,8 @@ import {
   THEMES,
   wordsFailing,
 } from "./support";
+
+const PAGE_NAVIGATION_LABEL = { en: "Page navigation", de: "Seitennavigation" } as const;
 
 const REFLOW_WIDTHS = [320, 375] as const;
 const TABLE_CHECK_WIDTH = 375;
@@ -207,6 +209,47 @@ test.describe("docs shell on a phone", () => {
     });
     expect(covered).toBe(false);
   });
+
+  test("fetches the search dialog code only once search opens", async ({ page }) => {
+    const SEARCH_DIALOG_MARKER = /"Close Search",\s*\{\s*note:\s*"aria-label"\s*\}/;
+    const scripts = new Map<string, Response>();
+    page.on("response", (response) => {
+      if (response.request().resourceType() === "script") scripts.set(response.url(), response);
+    });
+    await openDocsPage(page, "/docs/cli/translate");
+    await page.waitForLoadState("networkidle");
+    const loadedBefore = new Set(scripts.keys());
+    const carriesDialog = async (list: Iterable<Response>): Promise<boolean> => {
+      for (const response of list) {
+        if (SEARCH_DIALOG_MARKER.test(await response.text())) return true;
+      }
+      return false;
+    };
+    expect(await carriesDialog(scripts.values())).toBe(false);
+    await page.locator("#nd-subnav [data-search]").click();
+    await expect(page.getByRole("combobox")).toBeVisible();
+    const added = [...scripts]
+      .filter(([url]) => !loadedBefore.has(url))
+      .map(([, response]) => response);
+    expect(await carriesDialog(added)).toBe(true);
+  });
+
+  for (const locale of ["en", "de"] as const) {
+    test(`puts the eyebrow first and the page navigation last in the ${locale} article, and neither on the docs home`, async ({
+      page,
+    }) => {
+      await openDocsPage(page, pageUrl(locale, "/docs/cli/translate"));
+      const article = page.locator("article#nd-page");
+      await expect(article.locator("> :first-child")).toHaveClass(/vk-page-eyebrow/);
+      const last = article.locator("> :last-child");
+      expect(await last.evaluate((node) => node.tagName)).toBe("NAV");
+      await expect(last).toHaveAttribute("aria-label", PAGE_NAVIGATION_LABEL[locale]);
+      await expect(last).toHaveClass(/vk-docs-footer/);
+      await openDocsPage(page, pageUrl(locale, "/docs"));
+      await expect(page.locator(".vk-page-eyebrow")).toHaveCount(0);
+      await expect(page.locator("nav.vk-docs-footer")).toHaveCount(0);
+    });
+  }
 
   test("never breaks a word of a heading", async ({ page }) => {
     await openDocsPage(page, "/de/docs/cli/translate");

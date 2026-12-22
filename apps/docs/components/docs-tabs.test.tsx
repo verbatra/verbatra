@@ -22,7 +22,7 @@ function tabList(activeLeft: number, activeRight: number, scrollLeft = 0): HTMLE
   list.getBoundingClientRect = () => box(0, 300);
   const tab = document.createElement("button");
   tab.setAttribute("role", "tab");
-  tab.dataset.state = "active";
+  tab.dataset.active = "";
   tab.getBoundingClientRect = () => box(activeLeft, activeRight);
   list.append(tab);
   list.scrollLeft = scrollLeft;

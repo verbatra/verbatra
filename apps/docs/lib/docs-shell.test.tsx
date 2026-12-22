@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 
+import { FrameworkProvider } from "fumadocs-core/framework";
 import { Callout } from "fumadocs-ui/components/callout";
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
+import { DocsLayout } from "fumadocs-ui/layouts/notebook";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { withGroupLabels } from "@/lib/docs-group-labels";
 import { docsStylesheetRules, type StyleRule } from "@/lib/stylesheet-rules";
 
 const rules = docsStylesheetRules();
@@ -25,80 +28,146 @@ function matching(element: Element | null, property: string, media = ""): StyleR
   });
 }
 
-const SIDEBAR = `
-<aside id="nd-sidebar"><div>
-  <div class="tabs"><div class="vk-sidebar-tabs"></div></div>
-  <div><div>
-    <a id="top" data-active="false" href="/docs">Introduction</a>
-    <div id="group" data-state="open">
-      <button><span class="vk-label">Guides</span></button>
-      <div id="rail" data-state="open">
-        <p id="sub"><span class="vk-sidebar-group">Automate</span></p>
-        <a id="item" data-active="true" href="/docs/a">A</a>
-      </div>
-    </div>
-    <div id="plain" data-state="open"><div data-state="open"><a id="stray" data-active="false" href="/x">X</a></div></div>
-  </div></div>
-</div></aside>`;
+const sidebarTree = withGroupLabels({
+  name: "Documentation",
+  children: [
+    { type: "page", name: "Introduction", url: "/docs" },
+    {
+      type: "folder",
+      name: "Guides",
+      defaultOpen: true,
+      children: [
+        { type: "separator", name: "Automate" },
+        { type: "page", name: "A", url: "/docs/a" },
+        {
+          type: "folder",
+          name: "Plain",
+          defaultOpen: true,
+          children: [{ type: "page", name: "X", url: "/x" }],
+        },
+      ],
+    },
+    {
+      type: "folder",
+      name: "Closed",
+      defaultOpen: false,
+      children: [{ type: "page", name: "B", url: "/docs/b" }],
+    },
+  ],
+});
+
+function renderSidebar(): Document {
+  return parse(
+    renderToStaticMarkup(
+      <FrameworkProvider
+        Link={(props) => <a {...props} />}
+        useRouter={() => ({ push: () => undefined, refresh: () => undefined })}
+        useParams={() => ({})}
+        usePathname={() => "/docs/a"}
+      >
+        <DocsLayout tree={sidebarTree} tabs={false} nav={{ enabled: false }}>
+          page
+        </DocsLayout>
+      </FrameworkProvider>,
+    ),
+  );
+}
+
+function elementWith(doc: Document, selector: string): Element {
+  const found = doc.querySelector(selector);
+  if (!found) throw new Error(`no element for ${selector}`);
+  return found;
+}
 
 describe("sidebar rules", () => {
-  const doc = parse(SIDEBAR);
-  const at = (id: string) => doc.getElementById(id);
+  const doc = renderSidebar();
+  const labelled = (name: string): Element => {
+    const label = [...doc.querySelectorAll(".vk-label")].find((node) => node.textContent === name);
+    const group = label?.parentElement?.parentElement;
+    if (!group) throw new Error(`no labelled group ${name}`);
+    return group;
+  };
+  const guides = labelled("Guides");
+  const closed = labelled("Closed");
+  const rail = guides.lastElementChild;
+  const plain = [...doc.querySelectorAll("button")].find(
+    (button) => button.textContent === "Plain",
+  )?.parentElement;
+  if (!rail || !plain) throw new Error("sidebar fixture lost a folder");
+  const plainPanel = plain.lastElementChild;
+  const item = elementWith(doc, 'a[href="/docs/a"]');
+  const top = elementWith(doc, 'a[href="/docs"]');
+
+  it("renders the folders with the Base UI state attributes the rail rules read, not data-state", () => {
+    expect(guides.hasAttribute("data-open")).toBe(true);
+    expect(closed.hasAttribute("data-closed")).toBe(true);
+    expect(rail.hasAttribute("data-open")).toBe(true);
+    expect(doc.querySelector("aside#nd-sidebar [data-state]")).toBeNull();
+  });
 
   it("starts a rail item one step in, and a top-level link at the single left edge", () => {
-    const railPadding = matching(at("item"), "padding-inline-start");
+    const railPadding = matching(item, "padding-inline-start");
     expect(railPadding.map((rule) => rule.declarations["padding-inline-start"])).toContain(
       "1rem !important",
     );
-    const topPadding = matching(at("top"), "padding-inline-start");
+    const topPadding = matching(top, "padding-inline-start");
     expect(topPadding.map((rule) => rule.declarations["padding-inline-start"])).toEqual([
       "0 !important",
     ]);
   });
 
   it("draws the rail only inside a group that has a label, never inside any other collapsible", () => {
-    const railRules = rules.filter(
-      (rule) =>
-        rule.selector.includes("> div[data-state]::before") ||
-        rule.selector.endsWith("div[data-state]::before"),
-    );
+    const railRules = rules.filter((rule) => rule.selector.includes("> div[data-open]::before"));
     expect(railRules.length).toBeGreaterThan(0);
-    const rail = at("rail");
-    const plain = at("plain")?.firstElementChild ?? null;
+    expect(
+      rules.some((rule) => rule.selector.includes("> div[data-closed]::before")),
+      "a closed labelled group draws the rail too",
+    ).toBe(true);
     for (const rule of railRules) {
-      const base = rule.selector.replace(/::before$/, "");
-      expect(rail?.matches(base), rule.selector).toBe(true);
-      expect(plain?.matches(base), rule.selector).toBe(false);
+      const base = rule.selector.replaceAll("::before", "");
+      expect(rail.matches(base), rule.selector).toBe(true);
+      expect(plainPanel?.matches(base), rule.selector).toBe(false);
     }
   });
 
-  it("indents a sub-group label with the rail items and leaves group labels at the rail edge", () => {
+  it("spaces an open and a closed labelled group alike", () => {
+    for (const group of [guides, closed]) {
+      expect(
+        matching(group, "margin-bottom").map((rule) => rule.declarations["margin-bottom"]),
+      ).toContain("1.5rem");
+    }
     expect(
-      matching(at("sub"), "padding-inline-start").map(
+      matching(plain, "margin-bottom").map((rule) => rule.declarations["margin-bottom"]),
+    ).not.toContain("1.5rem");
+  });
+
+  it("indents a sub-group label with the rail items and leaves group labels at the rail edge", () => {
+    const sub = elementWith(doc, ".vk-sidebar-group").parentElement;
+    expect(
+      matching(sub, "padding-inline-start").map(
         (rule) => rule.declarations["padding-inline-start"],
       ),
     ).toEqual(["1rem !important"]);
     expect(
-      matching(doc.querySelector("button"), "padding-inline-start").map(
+      matching(elementWith(doc, "button:has(> .vk-label)"), "padding-inline-start").map(
         (rule) => rule.declarations["padding-inline-start"],
       ),
     ).toEqual(["0 !important"]);
   });
 
   it("pads the viewport that holds the groups and nothing else", () => {
-    const viewport = doc.querySelector("aside > div > div:nth-child(2)");
+    const viewport = elementWith(doc, '[data-id$="-viewport"]');
     const padded = (element: Element | null) =>
       matching(element, "padding").some(
         (rule) => rule.declarations.padding === "1.25rem 1rem 3rem 1.5rem",
       );
     expect(padded(viewport)).toBe(true);
-    expect(padded(at("rail"))).toBe(false);
-    expect(padded(doc.querySelector("aside"))).toBe(false);
+    expect(padded(rail)).toBe(false);
+    expect(padded(elementWith(doc, "aside"))).toBe(false);
   });
 
   it("insets the focus ring of its links so a scroll container never clips it", () => {
-    const link = at("item");
-    link?.setAttribute("tabindex", "0");
+    item.setAttribute("tabindex", "0");
     expect(
       rules.some(
         (rule) =>
@@ -201,7 +270,10 @@ describe("shell breakpoints", () => {
     expect(sheet?.width).toBe("100%");
     expect(
       find('#nd-sidebar-mobile[data-state="closed"]', "@media (width < 48rem)")?.animation,
-    ).toBe("none");
+    ).toBe("vk-sheet-out 1ms forwards");
+    expect(
+      find('#nd-sidebar-mobile[data-state="closed"]', "@media (prefers-reduced-motion: reduce)"),
+    ).toBeUndefined();
     expect(
       find('#nd-sidebar-mobile[data-state="open"]', "@media (prefers-reduced-motion: reduce)")
         ?.animation,
@@ -212,10 +284,12 @@ describe("shell breakpoints", () => {
     expect(find(".vk-crumb-bar", "@media (min-width: 48rem)")?.display).toBe("none");
   });
 
-  it("switches every Fumadocs entrance animation off under reduced motion", () => {
+  it("shortens every Fumadocs animation to one frame under reduced motion, since the drawer hides itself on animationend", () => {
     expect(
-      find('[class*="animate-fd-"]', "@media (prefers-reduced-motion: reduce)")?.animation,
-    ).toBe("none");
+      find('[class*="animate-fd-"]', "@media (prefers-reduced-motion: reduce)")?.[
+        "animation-duration"
+      ],
+    ).toBe("1ms");
   });
 
   it("keeps the header below the search dialog and raises it only while the sheet is open", () => {

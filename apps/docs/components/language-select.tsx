@@ -68,7 +68,7 @@ export function LocaleAwareLanguageSelect({
         aria-label={ariaLabel}
         className={cn(
           buttonVariants({ variant }),
-          "vk-tap gap-1.5 p-1.5 data-[state=open]:bg-(--surface-hover)",
+          "vk-tap gap-1.5 p-1.5 data-popup-open:bg-(--surface-hover)",
           className,
         )}
         {...rest}

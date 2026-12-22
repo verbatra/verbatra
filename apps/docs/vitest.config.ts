@@ -1,7 +1,10 @@
 import { fileURLToPath } from "node:url";
+import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { defineConfig } from "vitest/config";
+import { SOURCE_MACRO_OPTIONS } from "./lib/source-macro.mjs";
 
 export default defineConfig({
+  plugins: [fumadocsMdx(SOURCE_MACRO_OPTIONS)],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL(".", import.meta.url)),
@@ -10,7 +13,6 @@ export default defineConfig({
   },
   test: {
     testTimeout: 60_000,
-    env: { _FUMADOCS_MDX: "1" },
     server: {
       deps: {
         inline: ["fumadocs-core", "fumadocs-mdx", "@verbatra/sdk", "@verbatra/ui"],

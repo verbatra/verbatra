@@ -208,11 +208,17 @@ function readManifest(dir: string): Manifest {
   return JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Manifest;
 }
 
+const SPDX_SPELLINGS: Readonly<Record<string, string>> = { "apache-2.0": "Apache-2.0" };
+
+function canonicalLicense(license: string): string {
+  return SPDX_SPELLINGS[license.toLowerCase()] ?? license;
+}
+
 function licenseOf(manifest: Manifest): string {
-  if (typeof manifest.license === "string") return manifest.license;
+  if (typeof manifest.license === "string") return canonicalLicense(manifest.license);
   if (manifest.license !== null && typeof manifest.license === "object") {
     const type = (manifest.license as { type?: unknown }).type;
-    if (typeof type === "string") return type;
+    if (typeof type === "string") return canonicalLicense(type);
   }
   if (Array.isArray(manifest.licenses)) {
     const types = manifest.licenses
@@ -220,7 +226,7 @@ function licenseOf(manifest: Manifest): string {
         entry !== null && typeof entry === "object" ? (entry as { type?: unknown }).type : entry,
       )
       .filter((type): type is string => typeof type === "string");
-    if (types.length > 0) return types.join(" OR ");
+    if (types.length > 0) return types.map(canonicalLicense).join(" OR ");
   }
   return "UNKNOWN";
 }
@@ -683,6 +689,12 @@ function missingTextLine(group: LicenseGroup): string {
     : `  - No license file in the package; license text: ${group.fallbackTextIds.join(", ")}`;
 }
 
+function fencedText(text: string): string[] {
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longestRun + 1));
+  return [`${fence}text`, text, fence];
+}
+
 export function renderThirdPartyNotices(data: ThirdPartyLicenses): string {
   const lines: string[] = [
     "# Third-party notices",
@@ -708,13 +720,13 @@ export function renderThirdPartyNotices(data: ThirdPartyLicenses): string {
       lines.push(...ownerLines(pkg.copyright, pkg.author));
       lines.push(pkg.textId === null ? missingTextLine(group) : `  - License text: ${pkg.textId}`);
       if (pkg.notice !== null) {
-        lines.push("  - NOTICE:", "", "```text", pkg.notice, "```", "");
+        lines.push("  - NOTICE:", "", ...fencedText(pkg.notice), "");
       }
     }
   }
   lines.push("", "## License texts", "");
   for (const text of data.texts) {
-    lines.push(`### ${text.id} (${text.license})`, "", "```text", text.text, "```", "");
+    lines.push(`### ${text.id} (${text.license})`, "", ...fencedText(text.text), "");
   }
   while (lines.at(-1) === "") lines.pop();
   return `${lines.join("\n")}\n`;
