@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   decodeMaskedFromHtml,
@@ -37,8 +37,8 @@ const maskedValue = fc
   });
 
 describe("wire encoding round trip", () => {
-  it("decodes the XML encoding back to the masked text and restores every original", () => {
-    fc.assert(
+  it("decodes the XML encoding back to the masked text and restores every original", async () => {
+    await fc.assert(
       fc.property(maskedValue, (masked) => {
         const decoded = decodeMaskedFromXml(encodeMaskedForXml(masked));
         expect(decoded).toBe(masked.text);
@@ -49,8 +49,8 @@ describe("wire encoding round trip", () => {
     );
   });
 
-  it("decodes the HTML encoding back to the masked text whenever it encodes at all", () => {
-    fc.assert(
+  it("decodes the HTML encoding back to the masked text whenever it encodes at all", async () => {
+    await fc.assert(
       fc.property(maskedValue, (masked) => {
         const encoded = encodeMaskedForHtml(masked);
         fc.pre(encoded !== undefined);
@@ -78,8 +78,8 @@ function injectAt(encoded: string, at: number, injected: string): string {
 }
 
 describe("engine-introduced brackets", () => {
-  it("are rejected wherever they land in the XML output, raw or entity-encoded", () => {
-    fc.assert(
+  it("are rejected wherever they land in the XML output, raw or entity-encoded", async () => {
+    await fc.assert(
       fc.property(maskedValue, fc.nat(), engineBracket, (masked, at, injected) => {
         expect(
           decodeMaskedFromXml(injectAt(encodeMaskedForXml(masked), at, injected)),
@@ -88,8 +88,8 @@ describe("engine-introduced brackets", () => {
     );
   });
 
-  it("are rejected wherever they land in the HTML output, raw or entity-encoded", () => {
-    fc.assert(
+  it("are rejected wherever they land in the HTML output, raw or entity-encoded", async () => {
+    await fc.assert(
       fc.property(maskedValue, fc.nat(), engineBracket, (masked, at, injected) => {
         const encoded = encodeMaskedForHtml(masked);
         fc.pre(encoded !== undefined);

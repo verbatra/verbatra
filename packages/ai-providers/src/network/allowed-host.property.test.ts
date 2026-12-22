@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { ALLOWED_HOST_PATTERN } from "./allowed-host.js";
 
@@ -13,8 +13,8 @@ const host = fc
   .map((parts) => parts.join(""));
 
 describe("ALLOWED_HOST_PATTERN", () => {
-  it("accepts exactly what the backtracking pattern accepted", () => {
-    fc.assert(
+  it("accepts exactly what the backtracking pattern accepted", async () => {
+    await fc.assert(
       fc.property(host, (value) => {
         expect(ALLOWED_HOST_PATTERN.test(value)).toBe(BACKTRACKING_PATTERN.test(value));
       }),
