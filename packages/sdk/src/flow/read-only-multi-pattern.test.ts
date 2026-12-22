@@ -1,16 +1,22 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createI18nextJsonAdapter } from "@verbatra/format-adapters";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { VerbatraConfig } from "../config/schema.js";
-import { SdkError } from "../errors.js";
 import { defaultFs } from "../fs.js";
-import { baseConfig, makeTempDir, writeJsonFile } from "../test-support.js";
+import {
+  baseConfig,
+  makeStubProvider,
+  makeTempDir,
+  readJsonFile,
+  writeJsonFile,
+} from "../test-support.js";
 import { check } from "./check.js";
 import { checkFile } from "./check-file.js";
 import { buildDataFlowManifest } from "./data-flow.js";
 import { diff } from "./diff.js";
 import { diffLocalesWithSource } from "./diff-locales.js";
+import { keyContext } from "./key-context.js";
 import { keyIntegrity } from "./key-integrity.js";
 import { keyValue } from "./key-value.js";
 import { describeLimits } from "./limits-doctor.js";
@@ -18,6 +24,7 @@ import { localeIntegrity } from "./locale-integrity.js";
 import { readLocaleFileSnapshot } from "./locale-snapshot.js";
 import { localeValues } from "./locale-values.js";
 import { describePluralCompleteness } from "./plural-completeness-doctor.js";
+import { translate } from "./translate-project.js";
 
 const PATTERNS = ["locales/{locale}/common.json", "locales/{locale}/admin.json"];
 const COMMON_DE = "locales/de/common.json";
@@ -95,6 +102,7 @@ describe("diff over several patterns", () => {
     expect(summary.hasPendingChanges).toBe(true);
     expect(de?.missing).toEqual(["beta"]);
     expect(de?.orphaned).toEqual(["old"]);
+    expect(de?.orphanedIn).toEqual([{ key: "old", files: [ADMIN_DE] }]);
     expect(de?.misplaced).toEqual([{ key: "gamma", expectedIn: ADMIN_DE, foundIn: [COMMON_DE] }]);
     expect(de?.strayCopies).toEqual([{ key: "alpha", keptIn: COMMON_DE, copiesIn: [ADMIN_DE] }]);
   });
@@ -216,6 +224,22 @@ describe("locale snapshot over several patterns without a readable source", () =
   });
 });
 
+describe("diff orphanedIn over several patterns", () => {
+  it("names the files of every orphaned key, an extra plural form included", async () => {
+    const dir = await makeTempDir();
+    await put(dir, "locales/en/common.json", { item_one: "one", item_other: "many" });
+    await put(dir, "locales/en/admin.json", { gamma: "Gamma" });
+    await put(dir, COMMON_DE, { item_one: "eins", item_other: "viele", item_few: "wenige" });
+    await put(dir, ADMIN_DE, { gamma: "G" });
+
+    const summary = await diff({ config: multiConfig(), cwd: dir });
+
+    const [de] = summary.locales;
+    expect(de?.orphaned).toEqual(["item_few"]);
+    expect(de?.orphanedIn).toEqual([{ key: "item_few", files: [COMMON_DE] }]);
+  });
+});
+
 describe("checkFile over several patterns", () => {
   it("checks a target file against its own pattern and reports a misplaced key without other files' keys missing", async () => {
     const cwd = await messy();
@@ -262,10 +286,7 @@ describe("checkFile over several patterns", () => {
 
     await expect(
       checkFile({ config: multiConfig(), cwd, file: "locales/en/common.json" }),
-    ).rejects.toMatchObject({ code: "SOURCE_KEY_CONFLICT" });
-    await expect(
-      checkFile({ config: multiConfig(), cwd, file: "locales/en/common.json" }),
-    ).rejects.toBeInstanceOf(SdkError);
+    ).rejects.toMatchObject({ name: "SdkError", code: "SOURCE_KEY_CONFLICT" });
   });
 
   it("refuses a file no pattern owns", async () => {
@@ -290,5 +311,105 @@ describe("the merged view every paging flow reads", () => {
     expect([...source.entries.keys()]).toEqual(["alpha", "beta", "gamma"]);
     expect([...(results[0]?.target.entries.keys() ?? [])]).toEqual(["gamma", "beta", "alpha"]);
     expect(results[0]?.target.entries.get("alpha")?.value).toBe("A");
+  });
+});
+
+describe("states a misplaced or stray key never takes part in", () => {
+  it("counts a misplaced key in none of missing, stale, upToDate or orphaned, even with an old baseline", async () => {
+    const cwd = await project({
+      common: { alpha: "A", beta: "B", gamma: "G-moved" },
+      admin: {},
+    });
+    await put(cwd, "verbatra.lock.json", { version: 1, locales: { de: { gamma: "stale-hash" } } });
+
+    const checked = await check({ config: multiConfig(), cwd });
+    const listed = await diff({ config: multiConfig(), cwd });
+
+    expect(checked.locales[0]).toMatchObject({ missing: 0, stale: 0, upToDate: 2, inSync: false });
+    expect(listed.locales[0]).toMatchObject({ changed: [], orphaned: [], missing: [] });
+    expect(listed.locales[0]?.misplaced).toHaveLength(1);
+  });
+
+  it("reports a generated plural form in a non-owner file as misplaced only, never orphaned", async () => {
+    const cwd = await makeTempDir();
+    await put(cwd, "locales/en/common.json", { item_one: "one", item_other: "many" });
+    await put(cwd, "locales/en/admin.json", { gamma: "Gamma" });
+    await put(cwd, COMMON_DE, { item_one: "eins", item_other: "viele" });
+    await put(cwd, ADMIN_DE, { gamma: "G", item_few: "wenige" });
+
+    const checked = await check({ config: multiConfig(), cwd });
+    const listed = await diff({ config: multiConfig(), cwd });
+
+    expect(checked.inSync).toBe(false);
+    expect(checked.locales[0]?.misplaced).toEqual([
+      { key: "item_few", expectedIn: COMMON_DE, foundIn: [ADMIN_DE] },
+    ]);
+    expect(listed.locales[0]?.orphaned).toEqual([]);
+    expect(listed.locales[0]?.orphanedIn).toBeUndefined();
+  });
+
+  it("a stray copy keeps check and check --file in agreement: neither fails", async () => {
+    const cwd = await project({
+      common: { alpha: "A", beta: "B" },
+      admin: { gamma: "G", alpha: "A-stray" },
+    });
+
+    const checked = await check({ config: multiConfig(), cwd });
+    const file = await checkFile({ config: multiConfig(), cwd, file: ADMIN_DE });
+
+    expect(checked.inSync).toBe(true);
+    expect(file.locales[0]).not.toHaveProperty("misplaced");
+    expect(file.qa.errors).toBe(0);
+  });
+
+  it("a misplaced key fails check and check --file alike, naming the same files", async () => {
+    const cwd = await project({
+      common: { alpha: "A", beta: "B", gamma: "G" },
+      admin: {},
+    });
+
+    const checked = await check({ config: multiConfig(), cwd });
+    const file = await checkFile({ config: multiConfig(), cwd, file: COMMON_DE });
+
+    expect(checked.inSync).toBe(false);
+    expect(file.locales[0]?.misplaced).toEqual(checked.locales[0]?.misplaced);
+  });
+
+  it("translate relocates the key check named, and check is green afterwards", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    const cwd = await project({
+      common: { alpha: "A", beta: "B", gamma: "G-moved" },
+      admin: {},
+    });
+    const [named] = (await check({ config: multiConfig(), cwd })).locales[0]?.misplaced ?? [];
+
+    const stub = makeStubProvider();
+    await translate({ config: multiConfig(), cwd }, { createProvider: () => stub.provider });
+
+    expect(named?.key).toBe("gamma");
+    expect(stub.calls).toHaveLength(0);
+    expect(await readJsonFile(join(cwd, named?.expectedIn ?? ""))).toMatchObject({
+      gamma: "G-moved",
+    });
+    expect((await check({ config: multiConfig(), cwd })).inSync).toBe(true);
+    vi.unstubAllEnvs();
+  });
+});
+
+describe("keyContext over several patterns", () => {
+  it("reads the source and the owning target value of a key from either file", async () => {
+    const cwd = await project({
+      common: { alpha: "A", beta: "B" },
+      admin: { gamma: "G" },
+    });
+
+    const context = await keyContext({
+      loaded: { config: multiConfig(), glossary: { source: "inline" } },
+      cwd,
+      locale: "de",
+      key: "gamma",
+    });
+
+    expect(context).toMatchObject({ source: "Gamma", target: "G" });
   });
 });

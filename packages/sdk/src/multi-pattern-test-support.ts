@@ -309,6 +309,7 @@ export const SORTED_LIST_FIELDS: ReadonlySet<string> = new Set([
   "protected",
   "needsReview",
   "incompletePlurals",
+  "orphanedIn",
 ]);
 
 export const ORDERED_LIST_FIELDS: ReadonlySet<string> = new Set([
@@ -318,6 +319,7 @@ export const ORDERED_LIST_FIELDS: ReadonlySet<string> = new Set([
   "duplicateKeys",
   "copied",
   "unreviewed",
+  "entries",
 ]);
 
 function sortKeyOf(item: unknown): string {
@@ -575,11 +577,35 @@ function contextOf(
   };
 }
 
+function withOrphanedIn(entry: unknown, unit: MailUnit): unknown {
+  if (!isRecord(entry) || !hasLocale(entry)) {
+    return entry;
+  }
+  const { orphaned, missing, changed } = entry;
+  if (!Array.isArray(orphaned) || !Array.isArray(missing) || !Array.isArray(changed)) {
+    return entry;
+  }
+  const keys = orphaned.filter(isString);
+  if (keys.length === 0) {
+    return entry;
+  }
+  const file = `${unit.directory}/${entry.locale}/mail.json`;
+  return { ...entry, orphanedIn: keys.map((key) => ({ key, files: [file] })) };
+}
+
+export function deriveArrayOnlyFields(result: unknown, unit: MailUnit): unknown {
+  if (!isRecord(result) || !Array.isArray(result.locales)) {
+    return result;
+  }
+  return { ...result, locales: result.locales.map((entry) => withOrphanedIn(entry, unit)) };
+}
+
 async function runSinglesIn(project: Project, flow: HarnessFlow): Promise<HarnessArtifacts[]> {
   const singles: HarnessArtifacts[] = [];
   for (const [index, unit] of project.units.entries()) {
     const cwd = project.singleRoots[index] ?? "";
-    singles.push(await collectArtifacts(cwd, await flow(contextOf(project, unit.id, cwd, [unit]))));
+    const result = await flow(contextOf(project, unit.id, cwd, [unit]));
+    singles.push(await collectArtifacts(cwd, deriveArrayOnlyFields(result, unit)));
   }
   return singles;
 }

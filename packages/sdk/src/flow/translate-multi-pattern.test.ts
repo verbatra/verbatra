@@ -56,7 +56,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-async function put(file: string, content: Tree | string): Promise<void> {
+async function put(file: string, content: unknown): Promise<void> {
   await mkdir(dirname(join(root, file)), { recursive: true });
   const text = typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`;
   await writeFile(join(root, file), text, "utf8");
@@ -91,6 +91,22 @@ async function run(
     { createProvider: () => stub.provider },
   );
   return { summary, stub };
+}
+
+async function referenceLock(source: Tree): Promise<Record<string, string>> {
+  const reference = await mkdtemp(join(tmpdir(), "verbatra-translate-ref-"));
+  try {
+    await mkdir(join(reference, "a/de"), { recursive: true });
+    await writeFile(join(reference, "a/de/m.json"), JSON.stringify(source));
+    await translate(
+      { config: configFor([A]), cwd: reference },
+      { createProvider: () => makeStubProvider().provider },
+    );
+    const lock = JSON.parse(await readFile(join(reference, "verbatra.lock.json"), "utf8"));
+    return lock.locales.en;
+  } finally {
+    await rm(reference, { recursive: true, force: true });
+  }
 }
 
 function sentKeys(stub: ReturnType<typeof makeStubProvider>): string[] {
@@ -235,7 +251,8 @@ describe("translate with several patterns", () => {
       expect(summary.failed).toEqual(["en"]);
       expect(locale?.translated).toEqual(["x"]);
       expect(await read("a/en/m.json")).toEqual({ x: "[en] Ex" });
-      expect(Object.keys(await lockOf())).toEqual(["x"]);
+      expect(await lockOf()).toEqual(await referenceLock({ x: "Ex" }));
+      expect(await provenanceOf()).toMatchObject({ x: { origin: "machine" } });
     } finally {
       await chmod(join(root, "b/en"), 0o755);
       await chmod(join(root, "b/en/m.json"), 0o644);
@@ -322,10 +339,10 @@ describe("translate with several patterns", () => {
   });
 
   it("writes every file with its own namespace, never the merged one", async () => {
-    await put("a/de/m.json", { x: "Ex" });
-    await put("b/de/m.json", { y: "Why" });
-    await put("a/en/m.json", {});
-    await put("b/en/m.json", {});
+    await put("a/de/one.json", { x: "Ex" });
+    await put("b/de/two.json", { y: "Why" });
+    await put("a/en/one.json", {});
+    await put("b/en/two.json", {});
     const written: { path: string; namespace: string }[] = [];
     const real = createDefaultRegistry().resolve("", { format: "i18next-json" });
     if (real.status !== "resolved") {
@@ -339,31 +356,155 @@ describe("translate with several patterns", () => {
         return real.adapter.write(resource, path, context);
       },
     };
-    const stub = makeStubProvider();
     await translate(
-      { config: configFor([A, B]), cwd: root },
+      { config: configFor(["a/{locale}/one.json", "b/{locale}/two.json"]), cwd: root },
       {
-        createProvider: () => stub.provider,
+        createProvider: () => makeStubProvider().provider,
         adapterRegistry: { resolve: () => ({ status: "resolved", adapter }) } as never,
       },
     );
 
-    const own = await adapter.read(join(root, "a/en/m.json"), "en");
-    expect(written.map((entry) => entry.path.split("/").slice(-3).join("/"))).toEqual([
-      "a/en/m.json",
-      "b/en/m.json",
-    ]);
-    expect(written.every((entry) => entry.namespace === own.resource.namespace)).toBe(true);
-    expect(own.resource.namespace).not.toBe("");
+    expect(written).toHaveLength(2);
+    for (const entry of written) {
+      const own = await adapter.read(entry.path, "en");
+      expect(entry.namespace).toBe(own.resource.namespace);
+      expect(entry.namespace).not.toBe("");
+    }
+    expect(new Set(written.map((entry) => entry.namespace)).size).toBe(2);
   });
 
-  it("emits the written file on the writing event only for several patterns", async () => {
+  it("emits the written file on the writing event for a list config only", async () => {
     await put("a/de/m.json", { x: "Ex" });
-    const events: ProgressEvent[] = [];
-    await run(configFor([A]), {}, { onProgress: (event) => events.push(event) });
-    expect(events.find((event) => event.type === "writing")).toEqual({
+    await put("b/de/m.json", { y: "Why" });
+    const listed: ProgressEvent[] = [];
+    await run(configFor([A, B]), {}, { onProgress: (event) => listed.push(event) });
+    expect(listed.filter((event) => event.type === "writing")).toEqual([
+      { type: "writing", locale: "en", path: "a/en/m.json" },
+      { type: "writing", locale: "en", path: "b/en/m.json" },
+    ]);
+
+    await rm(join(root, "a/en"), { recursive: true });
+    const single: ProgressEvent[] = [];
+    await run(configFor([A]), {}, { onProgress: (event) => single.push(event) });
+    expect(single.find((event) => event.type === "writing")).toEqual({
       type: "writing",
       locale: "en",
     });
   });
+
+  it("estimates one request per pattern, as the live run batches", async () => {
+    const keys = (prefix: string): Tree =>
+      Object.fromEntries(
+        Array.from({ length: 5 }, (_, i) => [`${prefix}${i}`, `Text ${prefix}${i}`]),
+      );
+    const patterns = [A, B, C];
+    for (const [index, file] of ["a", "b", "c"].entries()) {
+      await put(`${file}/de/m.json`, keys(`k${index}_`));
+    }
+    const config = configFor(patterns, { maxBatchSize: 40 });
+
+    const estimated = await run(config, {}, { estimate: true });
+    const estimate = estimated.summary.estimate;
+    const live = await run(config);
+
+    expect(estimate?.requests).toBe(3);
+    expect(live.stub.calls).toHaveLength(3);
+
+    const singles: Awaited<ReturnType<typeof translate>>["estimate"][] = [];
+    for (const [index, file] of ["a", "b", "c"].entries()) {
+      const reference = await mkdtemp(join(tmpdir(), "verbatra-estimate-ref-"));
+      try {
+        await mkdir(join(reference, "a/de"), { recursive: true });
+        await writeFile(join(reference, "a/de/m.json"), JSON.stringify(keys(`k${index}_`)));
+        const result = await translate(
+          { config: configFor([A], { maxBatchSize: 40 }), cwd: reference, estimate: true },
+          { createProvider: () => makeStubProvider().provider },
+        );
+        singles.push(result.estimate);
+      } finally {
+        await rm(reference, { recursive: true, force: true });
+      }
+      expect(file).toBeDefined();
+    }
+    const sum = (pick: (value: NonNullable<typeof estimate>) => number): number =>
+      singles.reduce((total, value) => total + (value === undefined ? 0 : pick(value)), 0);
+    expect(estimate?.keys).toBe(sum((value) => value.keys));
+    expect(estimate?.requests).toBe(sum((value) => value.requests));
+    expect((estimate as { inputTokens?: number }).inputTokens).toBe(
+      sum((value) => (value as { inputTokens: number }).inputTokens),
+    );
+    expect((estimate as { outputTokens?: number }).outputTokens).toBe(
+      sum((value) => (value as { outputTokens: number }).outputTokens),
+    );
+  });
+
+  it("raises no dropped-entries notice when the first file failed before anything was committed", async () => {
+    if (process.getuid?.() === 0) {
+      return;
+    }
+    await put("a/de/m.json", { x: "Ex" });
+    await put("b/de/m.json", { y: "Why" });
+    await put("a/en/m.json", {});
+    await put("verbatra.lock.json", {
+      version: 1,
+      locales: { en: { ghost: "0".repeat(16) } },
+    });
+    await chmod(join(root, "a/en"), 0o555);
+    await chmod(join(root, "a/en/m.json"), 0o444);
+    try {
+      const { summary } = await run(configFor([A, B]));
+
+      expect(summary.locales[0]?.status).toBe("failed");
+      expect(summary.locales[0]?.error?.message).toContain("a/en/m.json");
+      expect(summary.locales[0]?.notices.map((notice) => notice.code)).not.toContain(
+        "LOCK_ENTRIES_DROPPED",
+      );
+      expect(await lockOf()).toEqual({ ghost: "0".repeat(16) });
+    } finally {
+      await chmod(join(root, "a/en"), 0o755);
+      await chmod(join(root, "a/en/m.json"), 0o644);
+    }
+  });
+
+  it("words the dropped-entries notice for several files when a list config drops keys", async () => {
+    await put("a/de/m.json", { x: "Ex" });
+    await put("b/de/m.json", { y: "Why" });
+    await put("verbatra.lock.json", {
+      version: 1,
+      locales: { en: { ghost: "0".repeat(16) } },
+    });
+
+    const { summary } = await run(configFor([A, B]));
+
+    const notice = summary.locales[0]?.notices.find(
+      (entry) => entry.code === "LOCK_ENTRIES_DROPPED",
+    );
+    expect(notice?.message).toContain('neither the source files nor the "en" files');
+  });
+
+  it.each([
+    ["donor first", [A, B]],
+    ["owner first", [B, A]],
+  ])(
+    "prunes a stray plural form the owner would call an orphan in one run: %s",
+    async (_name, order) => {
+      await put("a/de/m.json", { z: "Zed" });
+      await put("b/de/m.json", { x_one: "One", x_other: "Many" });
+      await put("a/ru/m.json", { x_few: "stray", z: "old" });
+      await put("b/ru/m.json", { x_one: "b-one", x_other: "b-other" });
+      const config = configFor(order, { targetLocales: ["ru"] });
+      const before = await read("b/ru/m.json");
+
+      const first = await run(config, {}, { prune: true });
+
+      expect(first.summary.locales[0]?.relocated).toBeUndefined();
+      expect(first.summary.locales[0]?.pruned).toEqual(["x_few"]);
+      expect(await read("a/ru/m.json")).not.toHaveProperty("x_few");
+      expect(await read("b/ru/m.json")).toEqual(before);
+
+      const second = await run(config, {}, { prune: true });
+      expect(second.summary.locales[0]?.relocated).toBeUndefined();
+      expect(second.summary.locales[0]?.pruned).toEqual([]);
+    },
+  );
 });

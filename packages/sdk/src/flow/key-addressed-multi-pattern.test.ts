@@ -28,8 +28,11 @@ const B_EN = "b/en/m.json";
 const LOCK = "verbatra.lock.json";
 const PROVENANCE = "verbatra.provenance.json";
 
-function arrayConfig(extra: Partial<VerbatraConfig> = {}): VerbatraConfig {
-  return baseConfig({ files: { pattern: [PATTERN_A, PATTERN_B] }, ...extra });
+function arrayConfig(
+  extra: Partial<VerbatraConfig> = {},
+  patterns: readonly string[] = [PATTERN_A, PATTERN_B],
+): VerbatraConfig {
+  return baseConfig({ files: { pattern: [...patterns] }, ...extra });
 }
 
 async function put(dir: string, file: string, value: unknown): Promise<void> {
@@ -45,11 +48,11 @@ async function tree(dir: string, file: string): Promise<Record<string, string>> 
   return JSON.parse(await text(dir, file)) as Record<string, string>;
 }
 
-async function translated(): Promise<string> {
+async function translated(patterns?: readonly string[]): Promise<string> {
   const dir = await makeTempDir();
   await put(dir, A_EN, { alpha: "Alpha", beta: "Beta" });
   await put(dir, B_EN, { gamma: "Gamma", delta: "Delta" });
-  await translate({ config: arrayConfig(), cwd: dir }, { createProvider: stubCreate });
+  await translate({ config: arrayConfig({}, patterns), cwd: dir }, { createProvider: stubCreate });
   return dir;
 }
 
@@ -393,10 +396,14 @@ describe("lock state, key limits and reserved paths over several patterns", () =
   });
 });
 
-async function filledHandoff(dir: string, keys: readonly string[]): Promise<string> {
+async function filledHandoff(
+  dir: string,
+  keys: readonly string[],
+  patterns?: readonly string[],
+): Promise<string> {
   const out = join(dir, "handoff");
   await exportWorkbook({
-    config: arrayConfig(),
+    config: arrayConfig({}, patterns),
     cwd: dir,
     format: "csv",
     includeUnchanged: true,
@@ -487,6 +494,46 @@ describe("workbook exchange over several patterns", () => {
 
     expect(summary.failed).toEqual(["de"]);
     expect(await bytesOf(dir, [A_DE, B_DE, LOCK, PROVENANCE])).toEqual(before);
+  });
+
+  it("yields the same lock and provenance whichever order the patterns are listed in", async () => {
+    const forward = [PATTERN_A, PATTERN_B];
+    const backward = [PATTERN_B, PATTERN_A];
+    const results: string[][] = [];
+    for (const patterns of [forward, backward]) {
+      const dir = await translated(patterns);
+      await put(dir, "a/en/m.json", { alpha: "Alpha", beta: "Beta" });
+      const handoff = await filledHandoff(dir, ["alpha", "gamma"], patterns);
+      const summary = await importWorkbook({
+        config: arrayConfig({}, patterns),
+        cwd: dir,
+        workbook: handoff,
+      });
+      expect(summary.failed).toEqual([]);
+      results.push(await Promise.all([text(dir, LOCK), text(dir, PROVENANCE)]));
+    }
+
+    expect(results[1]).toEqual(results[0]);
+  });
+
+  it("keeps the lock entry of a key a later pattern owns but its file lacks when that file fails", async () => {
+    const dir = await translated();
+    await put(dir, B_DE, { delta: "[de] Delta" });
+    const handoff = await filledHandoff(dir, ["alpha", "gamma"]);
+    await chmod(join(dir, "b/de"), 0o500);
+    let summary: Awaited<ReturnType<typeof importWorkbook>>;
+    try {
+      summary = await importWorkbook({ config: arrayConfig(), cwd: dir, workbook: handoff });
+    } finally {
+      await chmod(join(dir, "b/de"), 0o700);
+    }
+
+    expect(summary.failed).toEqual(["de"]);
+    expect(summary.locales[0]?.error?.message).toContain(B_DE);
+    expect(await tree(dir, A_DE)).toMatchObject({ alpha: "IMPORT Alpha" });
+    expect(await tree(dir, B_DE)).not.toHaveProperty("gamma");
+    const lock = JSON.parse(await text(dir, LOCK)) as { locales: { de: Record<string, string> } };
+    expect(Object.keys(lock.locales.de).sort()).toEqual(["alpha", "beta", "delta", "gamma"]);
   });
 
   it("keeps the first file committed when the second file cannot be written", async () => {

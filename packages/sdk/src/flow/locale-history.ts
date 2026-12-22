@@ -77,8 +77,8 @@ export async function localeHistory(
 ): Promise<LocaleHistoryResult> {
   const cwd = projectCwd(input);
   const resolver = createLocalePathResolver(cwd, input.config);
-  const candidates = [input.config.sourceLocale, ...input.config.targetLocales].map((locale) =>
-    resolver.pathFor(locale),
+  const candidates = [input.config.sourceLocale, ...input.config.targetLocales].flatMap((locale) =>
+    resolver.pathsFor(locale),
   );
   return runGitLog({
     execFile: deps.execFile ?? defaultGitExecFile,

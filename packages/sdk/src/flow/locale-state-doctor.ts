@@ -1,4 +1,3 @@
-import { relative } from "node:path";
 import type { LocaleResource } from "@verbatra/core";
 import type { FormatAdapter } from "@verbatra/format-adapters";
 import {
@@ -10,7 +9,13 @@ import {
 import type { VerbatraConfig } from "../config/schema.js";
 import { errorMessage } from "../errors.js";
 import type { SdkFs } from "../fs.js";
-import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
+import {
+  type LayoutContext,
+  readSourceLayout,
+  type SourceLayout,
+} from "../locale-path/layout-index.js";
+import { readLocaleView } from "../locale-path/merged-view.js";
+import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { foreignLockKeys, heldKeysOf } from "../lock/foreign-lock-keys.js";
 import {
   baselineFor,
@@ -27,8 +32,6 @@ import {
 } from "../lock/provenance-file.js";
 import { type DoctorFinding, passFinding, warnFinding } from "./doctor-finding.js";
 import { type LocaleStateFile, planLocaleMoves, respellingsOf } from "./locale-carry-over.js";
-import { readTargetResource } from "./read-target.js";
-import { readSourceResource } from "./source.js";
 
 async function stateLocalesByFile(
   cwd: string,
@@ -88,14 +91,6 @@ const REMEDY =
 
 type LockFile = Awaited<ReturnType<typeof readLockFile>>;
 
-interface ForeignCountContext {
-  readonly resolver: LocalePathResolver;
-  readonly config: VerbatraConfig;
-  readonly adapter: FormatAdapter;
-  readonly fs: SdkFs;
-  readonly cwd: string;
-}
-
 interface LocaleScan {
   readonly count?: string;
   readonly unreadable?: string;
@@ -104,38 +99,36 @@ interface LocaleScan {
 async function scanLocale(
   locale: string,
   lock: LockFile,
-  source: LocaleResource,
-  context: ForeignCountContext,
+  source: SourceLayout,
+  context: LayoutContext,
 ): Promise<LocaleScan> {
   const baseline = baselineFor(lock, locale);
   let target: LocaleResource;
   try {
-    target = await readTargetResource({
-      resolver: context.resolver,
-      format: context.config.format,
-      locale,
-      adapter: context.adapter,
-      fs: context.fs,
-    });
-  } catch {
-    return baseline.size === 0
-      ? {}
-      : { unreadable: `"${locale}" (${relative(context.cwd, context.resolver.pathFor(locale))})` };
+    target = (await readLocaleView(context, source, locale)).target;
+  } catch (error) {
+    return baseline.size === 0 ? {} : { unreadable: `"${locale}" (${errorMessage(error)})` };
   }
-  const foreign = foreignLockKeys(baseline, heldKeysOf(source, target)).length;
+  const foreign = foreignLockKeys(baseline, heldKeysOf(source.merged.resource, target)).length;
   return foreign > 0 ? { count: `"${locale}" ${foreign}` } : {};
 }
 
 function foreignLockText(
   counts: readonly string[],
   unreadable: readonly string[],
+  several: boolean,
 ): string | undefined {
   const parts: string[] = [];
   if (counts.length > 0) {
+    const where = several
+      ? "keys in none of the source files or the locale's files"
+      : "keys in neither the source file nor the locale's file";
+    const gone = several
+      ? "They were removed from all of them, a pattern was removed from files.pattern,"
+      : "They were deleted from both files,";
     parts.push(
-      `${LOCK_FILE_NAME} holds entries for keys in neither ` +
-        `the source file nor the locale's file: ${counts.join(", ")}. The next translate or import ` +
-        "run removes their lock entries, except those it regenerates. They were deleted from both files, " +
+      `${LOCK_FILE_NAME} holds entries for ${where}: ${counts.join(", ")}. The next translate or import ` +
+        `run removes their lock entries, except those it regenerates. ${gone} ` +
         "or belong to another config in this directory; if so, give each config its own project " +
         "root with --cwd so they stop sharing the file.",
     );
@@ -159,19 +152,20 @@ async function foreignLockLine(
     return undefined;
   }
   let lock: LockFile;
-  let source: LocaleResource;
-  let resolver: LocalePathResolver;
+  let source: SourceLayout;
+  let context: LayoutContext;
   try {
-    resolver = createLocalePathResolver(cwd, config);
+    const resolver = createLocalePathResolver(cwd, config);
+    context = { config, cwd, resolver, fs, adapter };
     lock = await readLockFile(lockFilePath(cwd), fs);
-    source = (await readSourceResource(config, resolver, fs, adapter)).resource;
+    source = await readSourceLayout(context);
   } catch {
     return undefined;
   }
   const counts: string[] = [];
   const unreadable: string[] = [];
   for (const locale of config.targetLocales) {
-    const found = await scanLocale(locale, lock, source, { resolver, config, adapter, fs, cwd });
+    const found = await scanLocale(locale, lock, source, context);
     if (found.count !== undefined) {
       counts.push(found.count);
     }
@@ -179,7 +173,7 @@ async function foreignLockLine(
       unreadable.push(found.unreadable);
     }
   }
-  return foreignLockText(counts, unreadable);
+  return foreignLockText(counts, unreadable, source.patterns.length > 1);
 }
 
 export async function describeLocaleState(

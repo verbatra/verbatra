@@ -7,7 +7,7 @@ import type { SdkFs } from "../fs.js";
 import { type KeyOrigin, originsOf } from "../lock/key-provenance.js";
 import type { ScanProgressListener } from "../progress/types.js";
 import { diffLocalesWithSource } from "./diff-locales.js";
-import type { MisplacedKeyReport, StrayCopyReport } from "./layout-report.js";
+import type { MisplacedKeyReport, OrphanFilesReport, StrayCopyReport } from "./layout-report.js";
 import { reportedProtectedKeys } from "./protection.js";
 import { findUnusedKeys, type UnusedKeysReport } from "./unused-keys.js";
 
@@ -67,6 +67,11 @@ export interface LocaleDiff {
    * are any.
    */
   readonly strayCopies?: readonly StrayCopyReport[];
+  /**
+   * The target files holding each key listed in `orphaned`, sorted by key. Present only for a
+   * config with several `files.pattern` entries and only when `orphaned` is not empty.
+   */
+  readonly orphanedIn?: readonly OrphanFilesReport[];
 }
 
 /** The result of {@link diff}: per-locale key lists plus one project-wide verdict. */
@@ -190,10 +195,13 @@ export async function diff(input: DiffInput, deps: DiffDeps = {}): Promise<DiffS
     const { locale, diff: result, target, provenance, layout } = entry;
     const misplaced = layout?.misplaced ?? [];
     const strayCopies = layout?.strayCopies ?? [];
+    const listed = new Set(result.orphaned);
+    const orphanedIn = (layout?.orphanFiles ?? []).filter((entry) => listed.has(entry.key));
     return {
       ...toLocaleDiff(locale, result, misplaced.length > 0),
       ...(misplaced.length > 0 ? { misplaced } : {}),
       ...(strayCopies.length > 0 ? { strayCopies } : {}),
+      ...(orphanedIn.length > 0 ? { orphanedIn } : {}),
       ...(provenance !== undefined
         ? { changedOrigins: originsOf(provenance, target, result.changed) }
         : {}),

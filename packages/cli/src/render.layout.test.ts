@@ -50,7 +50,7 @@ describe("render: files of a locale under several patterns", () => {
     expect(renderCheckHuman(makeCheckSummary({ locales: [locale] }))).not.toContain("misplaced");
   });
 
-  it("lists misplaced keys and stray copies under diff", () => {
+  it("lists misplaced keys, stray copies and orphan files under diff", () => {
     const text = renderDiffHuman(
       makeDiffSummary({
         hasPendingChanges: true,
@@ -60,13 +60,15 @@ describe("render: files of a locale under several patterns", () => {
             orphaned: ["old"],
             misplaced: [{ key: "gamma", expectedIn: ADMIN, foundIn: [COMMON] }],
             strayCopies: [{ key: "alpha", keptIn: COMMON, copiesIn: [ADMIN] }],
+            orphanedIn: [{ key: "old", files: [ADMIN] }],
           }),
         ],
       }),
     );
 
-    expect(text).toContain(`    misplaced:   gamma is in ${COMMON}, belongs in ${ADMIN}`);
-    expect(text).toContain(`    stray copy:  alpha also in ${ADMIN}, ${COMMON} wins`);
+    expect(text).toContain(`    misplaced:    gamma is in ${COMMON}, belongs in ${ADMIN}`);
+    expect(text).toContain(`    stray copy:   alpha also in ${ADMIN}, ${COMMON} wins`);
+    expect(text).toContain(`    orphaned in:  old (${ADMIN})`);
   });
 
   it("reports a locale with only a misplaced key as having changes", () => {

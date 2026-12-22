@@ -73,7 +73,7 @@ import {
   partition,
   withProjectRelativeMessages,
 } from "../locale-failure.js";
-import { entriesRetained, foreignKeysOf, unionOf } from "../locale-files.js";
+import { entriesRetained, foreignKeysOf, retainedKeys, unionOf } from "../locale-files.js";
 import { readTargetFile, readTargetResource } from "../read-target.js";
 import { assertReviewer } from "../review-decision.js";
 import { inSourceOrder } from "../source-order.js";
@@ -564,6 +564,7 @@ interface PatternCommit {
   readonly imported: ImportLocaleResult;
   readonly layout: TargetLayout;
   readonly held: Map<number, ReadonlySet<string>>;
+  readonly waiting: Set<number>;
   readonly commit: FileCommitter | undefined;
 }
 
@@ -591,6 +592,7 @@ async function commitPattern(
   readonly approved: ReadonlySet<string>;
 }> {
   const { ctx, sheet, imported, layout, held } = run;
+  run.waiting.delete(pattern.index);
   const file = layout.patterns[pattern.index];
   /* v8 ignore next 3 -- the layout holds one file per configured pattern. */
   if (file === undefined) {
@@ -628,7 +630,9 @@ async function commitPattern(
     [...imported.approved].filter((key) => ctx.sourceLayout.ownerOfKey(key) === pattern.index),
   );
   const approved = recordableApprovals(approvedHere, written.entries, ctx.source);
-  const retain = unionOf(held);
+  const retain = retainedKeys(unionOf(held), baseline, (key) =>
+    run.waiting.has(ctx.sourceLayout.ownerOfKey(key) ?? -1),
+  );
   const patch = importProvenance(written, merged, accepted);
   const provenance = await withHandoffApprovals(
     { ...patch, retain },
@@ -695,7 +699,8 @@ async function runSheetPatterns(
   const held = new Map<number, ReadonlySet<string>>(
     layout.patterns.map((file) => [file.index, new Set(file.resource.entries.keys())]),
   );
-  const run: PatternCommit = { ctx, sheet, imported, layout, held, commit };
+  const waiting = new Set(ctx.sourceLayout.patterns.map((pattern) => pattern.index));
+  const run: PatternCommit = { ctx, sheet, imported, layout, held, waiting, commit };
   let current = baseline;
   const approved = new Set<string>();
   for (const pattern of ctx.sourceLayout.patterns) {

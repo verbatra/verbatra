@@ -7,6 +7,7 @@ import {
 import { z } from "zod";
 import type { McpToolContext } from "../types.js";
 import { defineTool } from "./define-tool.js";
+import { misplacedKeysSchema } from "./layout-schema.js";
 
 const paramsSchema = z.strictObject({
   locales: z.array(z.string().min(1)).min(1).optional(),
@@ -41,16 +42,7 @@ const localeCheckSchema = z.object({
   provenance: provenanceSummarySchema.optional(),
   protected: z.number().optional(),
   incompletePlurals: z.array(incompletePluralSchema).readonly().optional(),
-  misplaced: z
-    .array(
-      z.object({
-        key: z.string(),
-        expectedIn: z.string(),
-        foundIn: z.array(z.string()).readonly(),
-      }),
-    )
-    .readonly()
-    .optional(),
+  misplaced: misplacedKeysSchema.optional(),
 });
 
 const statusCheckResultSchema = z.object({

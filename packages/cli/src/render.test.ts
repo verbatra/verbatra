@@ -1518,11 +1518,13 @@ describe("render: misplaced keys of a multi-pattern config", () => {
           hasPendingChanges: true,
           misplaced,
           strayCopies: [{ key: "alpha", keptIn: "a.json", copiesIn: ["b.json"] }],
+          orphanedIn: [{ key: "old", files: ["b.json"] }],
         },
       ],
     });
-    expect(text).toContain("misplaced:   gamma is in locales/de/common.json");
-    expect(text).toContain("stray copy:  alpha also in b.json, a.json wins");
+    expect(text).toContain("    misplaced:    gamma is in locales/de/common.json");
+    expect(text).toContain("    stray copy:   alpha also in b.json, a.json wins");
+    expect(text).toContain("    orphaned in:  old (b.json)");
   });
 
   it("check --file lists the misplaced keys of the file", () => {

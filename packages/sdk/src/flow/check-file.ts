@@ -17,6 +17,7 @@ import {
   type LayoutContext,
   readSourceLayout,
   type SourceLayout,
+  type SourcePatternRead,
 } from "../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import { isSharedCatalogueFormat } from "../locale-path/shared-catalogue-format.js";
@@ -320,12 +321,13 @@ async function checkTargetFile(
   if (read.kind === "syntax") {
     return summary(context, "target", [syntaxOnly(locale, read.finding)], []);
   }
-  const layout = await readSourceLayout(layoutContextOf(context));
-  const own = layout.patterns[named.patternIndex]?.read ?? layout.merged;
+  const layoutContext = layoutContextOf(context);
+  const sourceLayout = await readSourceLayout(layoutContext);
+  const own = (sourceLayout.patterns[named.patternIndex] as SourcePatternRead).read;
   const qa = qaContextFor(context, own.invalidIcuKeys);
   const checked = checkAgainstSource(context, qa, own.resource, read.result.resource);
   const misplaced = isMultiPattern(context)
-    ? await misplacedIn(context, layout, named, read.result.resource)
+    ? await misplacedIn(context, sourceLayout, named, read.result.resource)
     : [];
   return summary(
     context,

@@ -129,7 +129,7 @@ async function baselineLock(root: string): Promise<LockJson> {
 }
 
 describe("one array config over a reporter-shaped project, provider none, no key", () => {
-  it("check --qa is green after the baseline and red once a source value changes", async () => {
+  it("check --qa is green on a lock that is the union of per-module baselines, and red once a source value changes", async () => {
     const root = join(consumer.dir, "multi-pattern-check");
     const dir = join(root, "project");
     await seed(dir, UNITS);
@@ -183,6 +183,7 @@ describe("one array config over a reporter-shaped project, provider none, no key
     if (!envelope.ok) {
       throw new Error(`Expected a check success envelope, got [${envelope.code}]`);
     }
+    expect(envelope.result.locales[0]).toMatchObject({ missing: 0, stale: 0 });
     expect(envelope.result.locales[0]?.misplaced).toEqual([
       {
         key: "resetPassword.subject",

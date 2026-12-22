@@ -77,8 +77,9 @@ export async function diffLocalesWithSource(
     locales.map(async (locale) => {
       const { target, layout: targetLayout } = await readLocaleView(context, sourceLayout, locale);
       const baseline = baselineFor(lock, locale);
-      const layout = targetLayout === undefined ? undefined : layoutReportOf(targetLayout, cwd);
       const plain = diffResources(source.resource, target, { baseline });
+      const layout =
+        targetLayout === undefined ? undefined : layoutReportOf(targetLayout, cwd, plain.orphaned);
       const diff = layout === undefined ? plain : withoutMisplaced(plain, layout);
       return {
         locale,
@@ -101,5 +102,12 @@ export async function diffLocalesWithSource(
 
 function withoutMisplaced(diff: DiffResult, layout: LocaleLayoutReport): DiffResult {
   const misplaced = new Set(layout.misplaced.map((entry) => entry.key));
-  return { ...diff, unchanged: diff.unchanged.filter((key) => !misplaced.has(key)) };
+  const settled = (keys: readonly string[]): readonly string[] =>
+    keys.filter((key) => !misplaced.has(key));
+  return {
+    ...diff,
+    changed: settled(diff.changed),
+    unchanged: settled(diff.unchanged),
+    orphaned: settled(diff.orphaned),
+  };
 }

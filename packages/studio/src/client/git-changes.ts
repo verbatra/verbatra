@@ -124,12 +124,41 @@ export interface ChangeRow {
   readonly state: GitFileState;
   readonly diffLocales: readonly string[];
   readonly clean: boolean;
+  readonly perFile?: true;
+  readonly scope?: string;
+}
+
+function distinguishingSegments(paths: readonly string[]): ReadonlyMap<string, string> {
+  if (paths.length === 0) {
+    return new Map();
+  }
+  const split = paths.map((path) => path.split("/"));
+  const depth = Math.min(...split.map((segments) => segments.length));
+  let at = 0;
+  for (let index = 0; index < depth; index += 1) {
+    if (new Set(split.map((segments) => segments[index])).size > 1) {
+      at = index;
+      break;
+    }
+  }
+  return new Map(paths.map((path, row) => [path, split[row]?.[at] ?? path]));
+}
+
+function scopesWithinLocales(files: readonly GitFile[]): ReadonlyMap<string, string> {
+  const byLocales = new Map<string, string[]>();
+  for (const file of files) {
+    const key = file.locales.join("\u0000");
+    byLocales.set(key, [...(byLocales.get(key) ?? []), file.path]);
+  }
+  return new Map([...byLocales.values()].flatMap((paths) => [...distinguishingSegments(paths)]));
 }
 
 export function changeRows(files: readonly GitFile[]): readonly ChangeRow[] {
   const offered = new Set<string>();
+  const scopes = scopesWithinLocales(files.filter((file) => file.pattern !== undefined));
   return files.map((file) => {
-    const diffLocales = file.locales.filter((locale) => !offered.has(locale));
+    const perFile = file.pattern !== undefined;
+    const diffLocales = file.locales.filter((locale) => perFile || !offered.has(locale));
     for (const locale of diffLocales) {
       offered.add(locale);
     }
@@ -139,6 +168,8 @@ export function changeRows(files: readonly GitFile[]): readonly ChangeRow[] {
       state: file.state,
       diffLocales,
       clean: false,
+      ...(perFile ? { perFile: true as const } : {}),
+      ...(perFile && scopes.has(file.path) ? { scope: scopes.get(file.path) as string } : {}),
     };
   });
 }
@@ -147,6 +178,24 @@ export interface OpenDiff {
   readonly locale: string;
   readonly path: string;
   readonly position: number;
+  readonly perFile?: true;
+}
+
+export function isOpenRow(row: ChangeRow, open: OpenDiff | undefined): boolean {
+  return (
+    open !== undefined &&
+    row.diffLocales.includes(open.locale) &&
+    (open.perFile !== true || row.path === open.path)
+  );
+}
+
+export function sameDiff(first: OpenDiff, second: OpenDiff): boolean {
+  const scoped = first.perFile === true || second.perFile === true;
+  return first.locale === second.locale && (!scoped || first.path === second.path);
+}
+
+export function diffScopePath(open: OpenDiff | undefined): string | undefined {
+  return open?.perFile === true ? open.path : undefined;
 }
 
 export function withOpenRow(
@@ -154,7 +203,7 @@ export function withOpenRow(
   open: OpenDiff | undefined,
   diffState: GitFileState | "unchanged" | undefined,
 ): readonly ChangeRow[] {
-  if (open === undefined || rows.some((row) => row.diffLocales.includes(open.locale))) {
+  if (open === undefined || rows.some((row) => isOpenRow(row, open))) {
     return rows;
   }
   const clean = diffState === undefined || diffState === "unchanged";
@@ -167,6 +216,7 @@ export function withOpenRow(
       state: clean ? "modified" : diffState,
       diffLocales: [open.locale],
       clean,
+      ...(open.perFile === true ? { perFile: true as const } : {}),
     },
     ...rows.slice(at),
   ];

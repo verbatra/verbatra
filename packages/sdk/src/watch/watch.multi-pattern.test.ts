@@ -49,6 +49,21 @@ async function until(condition: () => boolean): Promise<void> {
   }
 }
 
+async function rewriteUntil(
+  file: string,
+  content: Record<string, string>,
+  condition: () => boolean,
+): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  while (!condition()) {
+    if (Date.now() > deadline) {
+      throw new Error("the watcher did not react to the rewritten file in time");
+    }
+    await put(file, content);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+}
+
 async function quiet(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -79,8 +94,7 @@ describe("watch over several patterns", () => {
     expect(await read("b/en/m.json")).toEqual({ y: "[en] Why" });
     const callsBefore = stub.calls.length;
 
-    await put("b/de/m.json", { y: "Why", z: "Zed" });
-    await until(() => runs.length === 2);
+    await rewriteUntil("b/de/m.json", { y: "Why", z: "Zed" }, () => runs.length >= 2);
 
     expect(runs[1]?.status).toBe("succeeded");
     expect(
@@ -92,6 +106,35 @@ describe("watch over several patterns", () => {
       type: "change-detected",
       paths: [expect.stringMatching(/b[\\/]de[\\/]m\.json$/)],
     });
+  });
+
+  it("notices a pattern 2 source deleted and created again while running", async () => {
+    await put("a/de/m.json", { x: "Ex" });
+    await put("b/de/m.json", { y: "Why" });
+    const { runs, events } = await start();
+
+    await rm(join(root, "b/de/m.json"));
+    await rewriteUntil("b/de/m.json", { y: "Why", w: "Dub" }, () => runs.length >= 2);
+
+    expect(runs[1]?.status).toBe("succeeded");
+    expect(await read("b/en/m.json")).toMatchObject({ w: "[en] Dub" });
+    expect(events).toContainEqual({
+      type: "change-detected",
+      paths: [expect.stringMatching(/b[\\/]de[\\/]m\.json$/)],
+    });
+  });
+
+  it("reports a key shared by two source files as a failed first run and keeps watching", async () => {
+    await put("a/de/m.json", { k: "Kay" });
+    await put("b/de/m.json", { k: "Kay" });
+    const { runs } = await start();
+
+    expect(runs[0]).toMatchObject({ status: "failed", error: { code: "SOURCE_KEY_CONFLICT" } });
+
+    await rewriteUntil("b/de/m.json", { y: "Why" }, () => runs.length >= 2);
+
+    expect(runs[1]?.status).toBe("succeeded");
+    expect(await read("b/en/m.json")).toEqual({ y: "[en] Why" });
   });
 
   it("does not retrigger itself when a run writes the target files", async () => {
