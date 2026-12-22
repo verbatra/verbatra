@@ -96,6 +96,14 @@ describe("mergeField", () => {
     }
   });
 
+  it("concatenates output path lists in config order, which sorting would reorder", () => {
+    expect(mergeField("paths", [["z/en.json"], ["a/en.json"]])).toEqual(["z/en.json", "a/en.json"]);
+    expect(mergeField("writtenPaths", [["z/en.json"], [], ["a/en.json"]])).toEqual([
+      "z/en.json",
+      "a/en.json",
+    ]);
+  });
+
   it("throws on an unknown list field, even an empty one", () => {
     expect(() => mergeField("newFindings", [["a"], ["b"]])).toThrow(/unknown list field/);
     expect(() => mergeField("newFindings", [[], []])).toThrow(/newFindings/);

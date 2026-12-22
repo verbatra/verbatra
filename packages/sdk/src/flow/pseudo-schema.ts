@@ -9,6 +9,8 @@ export const pseudolocalizeResultSchema = z.object({
   locale: z.string(),
   mode: z.enum(PSEUDO_MODES),
   path: z.string(),
+  paths: z.array(z.string()).readonly().exactOptional(),
+  writtenPaths: z.array(z.string()).readonly().exactOptional(),
   entries: z.number(),
   transformed: z.number(),
   copied: z.array(z.string()).readonly(),

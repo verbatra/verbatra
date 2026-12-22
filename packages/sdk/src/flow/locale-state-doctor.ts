@@ -1,4 +1,3 @@
-import type { LocaleResource } from "@verbatra/core";
 import type { FormatAdapter } from "@verbatra/format-adapters";
 import {
   CACHE_FILE_NAME,
@@ -32,6 +31,8 @@ import {
 } from "../lock/provenance-file.js";
 import { type DoctorFinding, passFinding, warnFinding } from "./doctor-finding.js";
 import { type LocaleStateFile, planLocaleMoves, respellingsOf } from "./locale-carry-over.js";
+import { foreignKeysOf } from "./locale-files.js";
+import { displayPath } from "./write-target.js";
 
 async function stateLocalesByFile(
   cwd: string,
@@ -91,65 +92,61 @@ const REMEDY =
 
 type LockFile = Awaited<ReturnType<typeof readLockFile>>;
 
-interface LocaleScan {
-  readonly count?: string;
+interface ForeignOutcome {
+  readonly count: number;
   readonly unreadable?: string;
 }
 
-async function scanLocale(
+function projectRelative(message: string, locale: string, context: LayoutContext): string {
+  return context.resolver
+    .pathsFor(locale)
+    .reduce((text, path) => text.split(path).join(displayPath(path, context.cwd)), message);
+}
+
+async function foreignCountFor(
   locale: string,
   lock: LockFile,
   source: SourceLayout,
   context: LayoutContext,
-): Promise<LocaleScan> {
+): Promise<ForeignOutcome> {
   const baseline = baselineFor(lock, locale);
-  let target: LocaleResource;
   try {
-    target = (await readLocaleView(context, source, locale)).target;
+    const { target, layout } = await readLocaleView(context, source, locale);
+    const foreign =
+      layout === undefined
+        ? foreignLockKeys(baseline, heldKeysOf(source.merged.resource, target))
+        : foreignKeysOf(baseline, source, layout);
+    return { count: foreign.length };
   } catch (error) {
-    return baseline.size === 0 ? {} : { unreadable: `"${locale}" (${errorMessage(error)})` };
+    return baseline.size === 0
+      ? { count: 0 }
+      : { count: 0, unreadable: projectRelative(errorMessage(error), locale, context) };
   }
-  const foreign = foreignLockKeys(baseline, heldKeysOf(source.merged.resource, target)).length;
-  return foreign > 0 ? { count: `"${locale}" ${foreign}` } : {};
 }
 
-function foreignLockText(
-  counts: readonly string[],
-  unreadable: readonly string[],
-  several: boolean,
-): string | undefined {
-  const parts: string[] = [];
-  if (counts.length > 0) {
-    const where = several
-      ? "keys in none of the source files or the locale's files"
-      : "keys in neither the source file nor the locale's file";
-    const gone = several
-      ? "They were removed from all of them, a pattern was removed from files.pattern,"
-      : "They were deleted from both files,";
-    parts.push(
-      `${LOCK_FILE_NAME} holds entries for ${where}: ${counts.join(", ")}. The next translate or import ` +
-        `run removes their lock entries, except those it regenerates. ${gone} ` +
-        "or belong to another config in this directory; if so, give each config its own project " +
-        "root with --cwd so they stop sharing the file.",
-    );
-  }
-  if (unreadable.length > 0) {
-    parts.push(
-      `${LOCK_FILE_NAME} holds entries for locale files that could not be read, so their keys ` +
-        `could not be checked: ${unreadable.join(", ")}.`,
-    );
-  }
-  return parts.length === 0 ? undefined : parts.join(" ");
+function foreignLockText(counts: readonly string[], several: boolean): string {
+  const where = several
+    ? "keys in none of the source files or the locale's files"
+    : "keys in neither the source file nor the locale's file";
+  const gone = several
+    ? "They were removed from all of them, a pattern was removed from files.pattern,"
+    : "They were deleted from both files,";
+  return (
+    `${LOCK_FILE_NAME} holds entries for ${where}: ${counts.join(", ")}. The next translate or import ` +
+    `run removes their lock entries, except those it regenerates. ${gone} ` +
+    "or belong to another config in this directory; if so, give each config its own project " +
+    "root with --cwd so they stop sharing the file."
+  );
 }
 
-async function foreignLockLine(
+async function foreignLockLines(
   config: VerbatraConfig,
   cwd: string,
   fs: SdkFs,
   adapter: FormatAdapter | undefined,
-): Promise<string | undefined> {
+): Promise<readonly string[]> {
   if (adapter === undefined) {
-    return undefined;
+    return [];
   }
   let lock: LockFile;
   let source: SourceLayout;
@@ -160,20 +157,24 @@ async function foreignLockLine(
     lock = await readLockFile(lockFilePath(cwd), fs);
     source = await readSourceLayout(context);
   } catch {
-    return undefined;
+    return [];
   }
   const counts: string[] = [];
   const unreadable: string[] = [];
   for (const locale of config.targetLocales) {
-    const found = await scanLocale(locale, lock, source, context);
-    if (found.count !== undefined) {
-      counts.push(found.count);
-    }
-    if (found.unreadable !== undefined) {
-      unreadable.push(found.unreadable);
+    const outcome = await foreignCountFor(locale, lock, source, context);
+    if (outcome.unreadable !== undefined) {
+      unreadable.push(
+        `The "${locale}" locale could not be checked against ${LOCK_FILE_NAME}: ${outcome.unreadable}`,
+      );
+    } else if (outcome.count > 0) {
+      counts.push(`"${locale}" ${outcome.count}`);
     }
   }
-  return foreignLockText(counts, unreadable, source.patterns.length > 1);
+  return [
+    ...(counts.length === 0 ? [] : [foreignLockText(counts, source.patterns.length > 1)]),
+    ...unreadable,
+  ];
 }
 
 export async function describeLocaleState(
@@ -191,13 +192,13 @@ export async function describeLocaleState(
   const lines = byFile
     .map(([file, locales]) => describeFile(file, locales, config))
     .filter((line): line is string => line !== undefined);
-  const foreign = await foreignLockLine(config, cwd, fs, adapter);
-  if (lines.length === 0 && foreign === undefined) {
+  const foreign = await foreignLockLines(config, cwd, fs, adapter);
+  if (lines.length === 0 && foreign.length === 0) {
     return passFinding(ALL_CONFIGURED);
   }
   const orphanText =
     lines.length === 0
       ? undefined
       : `State recorded for locales that are not configured. ${lines.join(" ")} ${REMEDY}`;
-  return warnFinding([orphanText, foreign].filter((part) => part !== undefined).join(" "));
+  return warnFinding([orphanText, ...foreign].filter((part) => part !== undefined).join(" "));
 }

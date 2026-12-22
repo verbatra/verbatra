@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   expectArrayEqualsSingles,
   type HarnessFlow,
@@ -26,8 +26,15 @@ const flow: HarnessFlow = async ({ config, cwd }) => {
     await rm(join(cwd, pattern.replace("{locale}", "fr")), { force: true });
   }
   const summary = await translate({ config, cwd, cache: false }, deps);
+  const json = JSON.stringify(summary);
+  if (!Array.isArray(config.files.pattern)) {
+    return JSON.parse(json);
+  }
+  expect(json).toContain("source files nor the");
+  expect(json).toContain('\\"fr\\" files');
+  expect(json).toContain("removed from all of them");
   return JSON.parse(
-    JSON.stringify(summary)
+    json
       .replaceAll("source files nor the", "source file nor the")
       .replaceAll('\\"fr\\" files', '\\"fr\\" file')
       .replaceAll("removed from all of them", "deleted from both files"),

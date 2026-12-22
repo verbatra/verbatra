@@ -179,13 +179,36 @@ describe("doctor: array config", () => {
     expect(source?.detail).toContain("b/en.json");
   });
 
+  it("passes the existence fallback when every file exists and no adapter resolves", async () => {
+    const dir = await projectWith({ "a/en.json": { x: "X" }, "b/en.json": { y: "Y" } });
+    const loaded: LoadedConfig = {
+      config: { ...arrayConfig, format: "nope" as never },
+      source: { kind: "override" },
+      glossary: { source: "none" },
+    };
+
+    const result = await doctor({ cwd: dir }, { loadConfig: async () => loaded });
+    const source = result.checks.find((entry) => entry.id === "source-file");
+
+    expect(source?.status).toBe("pass");
+    expect(source?.detail).toContain("a/en.json");
+    expect(source?.detail).toContain("b/en.json");
+  });
+
   it("surfaces a key held by two source files as a finding, not a crash", async () => {
     const dir = await projectWith({ "a/en.json": { x: "X" }, "b/en.json": { x: "Y" } });
 
     const source = (await run(dir)).checks.find((entry) => entry.id === "source-file");
 
-    expect(source?.status).toBe("fail");
-    expect(source?.detail).toContain("x");
+    expect(source).toEqual({
+      id: "source-file",
+      title: "Source locale file",
+      status: "fail",
+      detail: expect.stringContaining('"x"'),
+      fix: expect.stringContaining("one source file"),
+    });
+    expect(source?.detail).toContain("a/en.json");
+    expect(source?.detail).toContain("b/en.json");
   });
 
   it("falls back to existence of every file when the format resolves to no adapter", async () => {
@@ -201,5 +224,89 @@ describe("doctor: array config", () => {
 
     expect(source?.status).toBe("fail");
     expect(source?.detail).toContain("b/en.json");
+  });
+});
+
+describe("doctor: an unreadable target file", () => {
+  async function stateOf(
+    cfg: VerbatraConfig,
+    files: Readonly<Record<string, string>>,
+  ): Promise<DoctorResult["checks"][number] | undefined> {
+    const dir = await makeTempDir();
+    for (const [name, content] of Object.entries(files)) {
+      await mkdir(dirname(join(dir, name)), { recursive: true });
+      await writeFile(join(dir, name), content, "utf8");
+    }
+    const loaded: LoadedConfig = {
+      config: cfg,
+      source: { kind: "override" },
+      glossary: { source: "none" },
+    };
+    const result = await doctor({ cwd: dir }, { loadConfig: async () => loaded });
+    return result.checks.find((entry) => entry.id === "locale-state");
+  }
+
+  const lock = JSON.stringify(lockOf({ de: { a: "h" }, fr: { gone: "h" } }));
+
+  it("warns naming the project-relative file for a single pattern and keeps other locales", async () => {
+    const cfg: VerbatraConfig = baseConfig({
+      format: "properties",
+      targetLocales: ["de", "fr"],
+      files: { pattern: "i18n/{locale}.properties", localeStyle: "posix" },
+    });
+
+    const check = await stateOf(cfg, {
+      "i18n/en.properties": "a=A\n",
+      "i18n/de.properties": "a=\\u12\n",
+      "i18n/fr.properties": "a=A\n",
+      "verbatra.lock.json": lock,
+    });
+
+    expect(check?.status).toBe("warn");
+    expect(check?.detail).toContain(
+      'The "de" locale could not be checked against verbatra.lock.json',
+    );
+    expect(check?.detail).toContain("i18n/de.properties");
+    expect(check?.detail).not.toContain(join("/", "i18n"));
+    expect(check?.detail).toContain('"fr" 1');
+  });
+
+  it("warns naming the file for an array config", async () => {
+    const cfg: VerbatraConfig = baseConfig({
+      targetLocales: ["de"],
+      files: { pattern: ["a/{locale}.json", "b/{locale}.json"], localeStyle: "posix" },
+    });
+
+    const check = await stateOf(cfg, {
+      "a/en.json": '{"x":"X"}',
+      "b/en.json": '{"y":"Y"}',
+      "a/de.json": "{broken",
+      "verbatra.lock.json": lock,
+    });
+
+    expect(check?.status).toBe("warn");
+    expect(check?.detail).toContain("a/de.json");
+  });
+
+  const singleCfg: VerbatraConfig = baseConfig({
+    format: "properties",
+    targetLocales: ["de"],
+    files: { pattern: "i18n/{locale}.properties", localeStyle: "posix" },
+  });
+  const brokenTarget = { "i18n/en.properties": "a=A\n", "i18n/de.properties": "a=\\u12\n" };
+
+  it("passes without a lock file even when a target file is malformed", async () => {
+    const check = await stateOf(singleCfg, brokenTarget);
+
+    expect(check?.status).toBe("pass");
+  });
+
+  it("passes when the lock holds no entries for the unreadable locale", async () => {
+    const check = await stateOf(singleCfg, {
+      ...brokenTarget,
+      "verbatra.lock.json": JSON.stringify(lockOf({ fr: { gone: "h" } })),
+    });
+
+    expect(check?.detail).not.toContain("could not be checked");
   });
 });

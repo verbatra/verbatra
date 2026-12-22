@@ -231,6 +231,24 @@ describe("translate with several patterns", () => {
     );
   });
 
+  it("does not count a plural form the run regenerated as a dropped entry", async () => {
+    const config = configFor([A, B], { sourceLocale: "en", targetLocales: ["pl"] });
+    await put("a/en/m.json", { items_one: "{{count}} item", items_other: "{{count}} items" });
+    await put("b/en/m.json", { y: "Why" });
+    await run(config, {}, { generatePlurals: true });
+    await put("a/en/m.json", { items_one: "{{count}} thing", items_other: "{{count}} things" });
+    const pl = (await read("a/pl/m.json")) ?? {};
+    delete pl.items_few;
+    await put("a/pl/m.json", pl);
+
+    const { summary } = await run(config, {}, { generatePlurals: true });
+
+    expect(summary.locales[0]?.generated).toContain("items_few");
+    expect(summary.locales[0]?.notices.map((notice) => notice.code)).not.toContain(
+      "LOCK_ENTRIES_DROPPED",
+    );
+  });
+
   it("keeps file 1 committed when file 2 fails, and names file 2", async () => {
     if (process.getuid?.() === 0) {
       return;
@@ -479,7 +497,9 @@ describe("translate with several patterns", () => {
     const notice = summary.locales[0]?.notices.find(
       (entry) => entry.code === "LOCK_ENTRIES_DROPPED",
     );
-    expect(notice?.message).toContain('neither the source files nor the "en" files');
+    expect(notice?.message).toBe(
+      '1 key recorded for "en" in verbatra.lock.json appear in neither the source files nor the "en" files, so this run removed its lock entry. They were either removed from all of them or belong to another config in this directory. If another config shares this directory, give each config its own project root with --cwd so they stop sharing verbatra.lock.json.',
+    );
   });
 
   it.each([

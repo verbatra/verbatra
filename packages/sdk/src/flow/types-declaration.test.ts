@@ -9,7 +9,7 @@ function message(overrides: Partial<DeclaredMessage> & { key: string }): Declare
 
 function render(messages: readonly DeclaredMessage[]): string {
   return renderTypesDeclaration({
-    sourcePath: "locales/en.json",
+    sourceLabel: "locales/en.json",
     format: "i18next-json",
     messages,
   });
@@ -71,7 +71,7 @@ describe("renderTypesDeclaration: the whole file", () => {
 
   it("names the source file and format it was generated from", () => {
     const declaration = renderTypesDeclaration({
-      sourcePath: "messages/en.json",
+      sourceLabel: "messages/en.json",
       format: "next-intl-json",
       messages: [],
     });
@@ -83,7 +83,7 @@ describe("renderTypesDeclaration: the whole file", () => {
 
   it("keeps the header on one line when the source path carries a line break", () => {
     const declaration = renderTypesDeclaration({
-      sourcePath: "locales/\nen.json",
+      sourceLabel: "locales/\nen.json",
       format: "i18next-json",
       messages: [],
     });
@@ -103,7 +103,7 @@ describe("renderTypesDeclaration: the whole file", () => {
       ["a\u2029b", "a\\u2029b"],
     ]) {
       const declaration = renderTypesDeclaration({
-        sourcePath: raw ?? "",
+        sourceLabel: raw ?? "",
         format: "i18next-json",
         messages: [],
       });

@@ -11,17 +11,18 @@ import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { readSourceLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import { gateCandidateValue } from "./integrity-gate.js";
 import { planPluralGeneration, syntheticEntry } from "./plural-categories.js";
+import { requiredAt } from "./required-at.js";
 import {
   createOutputPathGuard,
   type OutputPathGuard,
   outputRefusalReason,
   reservedProjectPaths,
 } from "./reserved-output.js";
-import { readSourceResource } from "./source.js";
 import {
   displayPath,
   escapesProjectRoot,
@@ -125,6 +126,17 @@ export interface PseudolocalizeResult {
   /** Absolute path of the file that was written, or would have been written on a changed run. */
   readonly path: string;
   /**
+   * Absolute path of every pseudolocale file, one per `files.pattern` entry in config order, each
+   * holding the entries of that pattern's source file. Present only when the config lists several
+   * patterns, where {@link PseudolocalizeResult.path} is the first of them.
+   */
+  readonly paths?: readonly string[];
+  /**
+   * The subset of {@link PseudolocalizeResult.paths} that was written, because its content
+   * differed from what was on disk. Present only alongside `paths`.
+   */
+  readonly writtenPaths?: readonly string[];
+  /**
    * How many entries the pseudolocale carries: one per source entry, plus, in `bidi` mode, each
    * plural form added for a CLDR category the source lacks.
    */
@@ -171,7 +183,7 @@ interface LinkedOutputCheck {
   readonly resolver: LocalePathResolver;
   readonly out: string | undefined;
   readonly root: string;
-  readonly outputPath: string;
+  readonly outputPaths: readonly string[];
 }
 
 async function assertOutputStaysInsideThroughLinks(check: LinkedOutputCheck): Promise<void> {
@@ -185,27 +197,32 @@ async function assertOutputStaysInsideThroughLinks(check: LinkedOutputCheck): Pr
   }
   const reserved = reservedProjectPaths({ cwd, config: check.config, resolver: check.resolver });
   const guard = createOutputPathGuard(fs, cwd, reserved);
-  const fileRefusal = await guard.refusal(check.outputPath);
-  if (fileRefusal !== undefined) {
-    throw new SdkError(
-      "PSEUDO_OUTPUT_CONFLICT",
-      `The pseudolocale would be written to ${displayPath(check.outputPath, cwd)}, which ${outputRefusalReason(fileRefusal)} Choose an output directory inside the project root that holds no project file.`,
-    );
+  for (const outputPath of check.outputPaths) {
+    const fileRefusal = await guard.refusal(outputPath);
+    if (fileRefusal !== undefined) {
+      throw new SdkError(
+        "PSEUDO_OUTPUT_CONFLICT",
+        `The pseudolocale would be written to ${displayPath(outputPath, cwd)}, which ${outputRefusalReason(fileRefusal)} Choose an output directory inside the project root that holds no project file.`,
+      );
+    }
+    await assertOutputIsAwayFromTheLocaleFilesThroughLinks(check, guard, outputPath);
   }
-  await assertOutputIsAwayFromTheLocaleFilesThroughLinks(check, guard);
 }
 
 async function assertOutputIsAwayFromTheLocaleFilesThroughLinks(
   check: LinkedOutputCheck,
   guard: OutputPathGuard,
+  outputPath: string,
 ): Promise<void> {
-  const outputDirectory = await guard.canonical(dirname(check.outputPath));
+  const outputDirectory = await guard.canonical(dirname(outputPath));
   for (const locale of configuredLocales(check.config)) {
-    if ((await guard.canonical(dirname(check.resolver.pathFor(locale)))) === outputDirectory) {
-      throw new SdkError(
-        "PSEUDO_OUTPUT_CONFLICT",
-        `The pseudolocale would be written to ${displayPath(check.outputPath, check.cwd)}, which resolves through a symbolic link to the directory holding the locale file for "${locale}", where it is not covered by the scaffolded ignore list. Choose an output directory that holds no real locale file.`,
-      );
+    for (const localePath of check.resolver.pathsFor(locale)) {
+      if ((await guard.canonical(dirname(localePath))) === outputDirectory) {
+        throw new SdkError(
+          "PSEUDO_OUTPUT_CONFLICT",
+          `The pseudolocale would be written to ${displayPath(outputPath, check.cwd)}, which resolves through a symbolic link to the directory holding the locale file for "${locale}", where it is not covered by the scaffolded ignore list. Choose an output directory that holds no real locale file.`,
+        );
+      }
     }
   }
 }
@@ -227,15 +244,17 @@ function assertPseudoLocaleIsNotConfigured(config: VerbatraConfig, locale: strin
 function assertOutputIsAwayFromTheLocaleFiles(
   config: VerbatraConfig,
   resolver: LocalePathResolver,
-  outputPath: string,
+  outputPaths: readonly string[],
 ): void {
-  const outputDirectory = dirname(outputPath);
-  for (const locale of configuredLocales(config)) {
-    if (dirname(resolver.pathFor(locale)) === outputDirectory) {
-      throw new SdkError(
-        "PSEUDO_OUTPUT_CONFLICT",
-        `The pseudolocale would be written to ${outputPath}, beside the locale file for "${locale}", where it is not covered by the scaffolded ignore list. Choose an output directory that holds no real locale file.`,
-      );
+  for (const outputPath of outputPaths) {
+    const outputDirectory = dirname(outputPath);
+    for (const locale of configuredLocales(config)) {
+      if (resolver.pathsFor(locale).some((path) => dirname(path) === outputDirectory)) {
+        throw new SdkError(
+          "PSEUDO_OUTPUT_CONFLICT",
+          `The pseudolocale would be written to ${outputPath}, beside the locale file for "${locale}", where it is not covered by the scaffolded ignore list. Choose an output directory that holds no real locale file.`,
+        );
+      }
     }
   }
 }
@@ -393,6 +412,53 @@ function sameValues(
   return true;
 }
 
+function sum(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
+
+interface PatternRun {
+  readonly config: VerbatraConfig;
+  readonly cwd: string;
+  readonly fs: SdkFs;
+  readonly adapter: FormatAdapter;
+  readonly mode: PseudoMode;
+  readonly locale: string;
+  readonly source: LocaleResource;
+  readonly sourcePath: string;
+  readonly outputPath: string;
+}
+
+interface PatternOutcome {
+  readonly outputPath: string;
+  readonly entries: number;
+  readonly transformed: number;
+  readonly copied: readonly string[];
+  readonly written: boolean;
+}
+
+async function pseudolocalizePattern(run: PatternRun): Promise<PatternOutcome> {
+  const { config, cwd, fs, adapter, locale, source, sourcePath, outputPath } = run;
+  const { entries, copied, transformed } = pseudolocalizeEntries(
+    sourceEntriesFor(source, locale, run.mode),
+    adapter,
+    config.format,
+    PSEUDO_TRANSFORMS[run.mode],
+  );
+  const summary = { outputPath, entries: entries.size, transformed, copied };
+  if (sameValues(entries, await readWrittenValues(adapter, outputPath, locale, fs))) {
+    return { ...summary, written: false };
+  }
+  await seedFromSource({ config, locale, sourcePath, outputPath, cwd, fs });
+  const resource: LocaleResource = {
+    locale,
+    namespace: source.namespace,
+    format: config.format,
+    entries,
+  };
+  await writeTargetResource(adapter, resource, outputPath, cwd, { sourcePath });
+  return { ...summary, written: true };
+}
+
 /**
  * Generates a pseudolocale from the source strings alone. In the default `accented` mode every
  * value is accented, expanded by roughly a third of its translatable length, and wrapped in `[` and
@@ -471,11 +537,11 @@ export async function pseudolocalize(
   const adapter = selectAdapter(config.format, deps.adapterRegistry, deps.fs);
   const resolver = createLocalePathResolver(cwd, config);
   const root = resolveOutputRoot(cwd, input.out);
-  const outputPath = createLocalePathResolver(root, {
+  const outputPaths = createLocalePathResolver(root, {
     ...config,
     targetLocales: [locale],
-  }).pathFor(locale);
-  assertOutputIsAwayFromTheLocaleFiles(config, resolver, outputPath);
+  }).pathsFor(locale);
+  assertOutputIsAwayFromTheLocaleFiles(config, resolver, outputPaths);
   await assertOutputStaysInsideThroughLinks({
     fs,
     cwd,
@@ -483,44 +549,42 @@ export async function pseudolocalize(
     resolver,
     out: input.out,
     root,
-    outputPath,
+    outputPaths,
   });
 
-  const source = await readSourceResource(config, resolver, fs, adapter);
-  const { entries, copied, transformed } = pseudolocalizeEntries(
-    sourceEntriesFor(source.resource, locale, mode),
-    adapter,
-    config.format,
-    PSEUDO_TRANSFORMS[mode],
-  );
-  const summary = {
+  const layout = await readSourceLayout({ config, cwd, resolver, fs, adapter });
+  const outcomes: PatternOutcome[] = [];
+  for (const pattern of layout.patterns) {
+    outcomes.push(
+      await pseudolocalizePattern({
+        config,
+        cwd,
+        fs,
+        adapter,
+        mode,
+        locale,
+        source: pattern.read.resource,
+        sourcePath: pattern.path,
+        outputPath: requiredAt(outputPaths, pattern.index),
+      }),
+    );
+  }
+  const several = outcomes.length > 1;
+  return {
     locale,
     mode,
-    path: outputPath,
-    entries: entries.size,
-    transformed,
-    copied,
+    path: requiredAt(outcomes, 0).outputPath,
+    ...(several ? { paths: outcomes.map((outcome) => outcome.outputPath) } : {}),
+    ...(several
+      ? {
+          writtenPaths: outcomes
+            .filter((outcome) => outcome.written)
+            .map((outcome) => outcome.outputPath),
+        }
+      : {}),
+    entries: sum(outcomes.map((outcome) => outcome.entries)),
+    transformed: sum(outcomes.map((outcome) => outcome.transformed)),
+    copied: outcomes.flatMap((outcome) => outcome.copied),
+    written: outcomes.some((outcome) => outcome.written),
   };
-
-  if (sameValues(entries, await readWrittenValues(adapter, outputPath, locale, fs))) {
-    return { ...summary, written: false };
-  }
-  await seedFromSource({
-    config,
-    locale,
-    sourcePath: resolver.pathFor(config.sourceLocale),
-    outputPath,
-    cwd,
-    fs,
-  });
-  const resource: LocaleResource = {
-    locale,
-    namespace: source.resource.namespace,
-    format: config.format,
-    entries,
-  };
-  await writeTargetResource(adapter, resource, outputPath, cwd, {
-    sourcePath: resolver.pathFor(config.sourceLocale),
-  });
-  return { ...summary, written: true };
 }

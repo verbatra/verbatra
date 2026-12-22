@@ -1,3 +1,4 @@
+import { toPatternList } from "./pattern-list.js";
 /**
  * The shape an output surface reports for `files.pattern`: the first pattern as `pattern`, and
  * every pattern as `patterns` only when the config lists several.
@@ -22,7 +23,7 @@ export function projectFilePatterns(
   pattern: string | readonly string[],
   transform: (entry: string) => string = (entry) => entry,
 ): ProjectedFilePatterns {
-  const patterns = (typeof pattern === "string" ? [pattern] : pattern).map(transform);
+  const patterns = toPatternList(pattern).map(transform);
   const [first = ""] = patterns;
   return patterns.length > 1 ? { pattern: first, patterns } : { pattern: first };
 }

@@ -85,6 +85,7 @@ verbatra が報告するすべての失敗には、安定したコードが付�
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | なし |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -594,6 +595,13 @@ CLI 自身がこれらのコードを報告します。同じ一覧は、`@verba
 - **発生元**：SDK のみ
 - **次の手順**：Pass a file system that implements `readDirectory`, or use the default one.
 
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` が、複数の `files.pattern` エントリを持つ設定のソースカタログへ書き込もうとしました。コードで見つかった新しいキーには、所有するファイルがありません。ソースのルートを読む前に拒否されます。ドライランは受け付けられ、すべてのファイルを読みます。 <AvailableFrom version="0.15.0" />
+
+- **発生元**：`extract`
+- **次の手順**：Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
+
 ### TYPES_OUTPUT_CONFLICT
 
 `generateTypes` が出力パスを拒否しました。ファイルを指していない（またはパス区切り文字で終わる）、絶対パスである、`cwd` の外に出る、または `cwd` 自体を指している、あるいは `.ts`、`.mts`、`.cts` で終わらないパスです。さらに、設定済みのロケールファイル、ロックファイル、来歴ファイル、翻訳メモリのキャッシュ、verbatra が設定を探すファイル、実行が読み込んだ設定ファイル、設定が指す用語集ファイルを指すパスも、シンボリックリンクを解決した後を含めて拒否されます。生成する実行は、verbatra のヘッダー行で始まっていない既存のファイルの置き換えも拒否します。
@@ -1091,7 +1099,7 @@ XLIFF の受け渡しでキーが reviewed または final とされ、`verbatra
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` に、ソースファイルにもこのロケールのファイルにも存在しないキーのエントリがあり、実行がそれらを置き換えました。そのキーは、両方のファイルから削除されたか、同じディレクトリにある別の設定のものです（その設定はロックファイルと `verbatra.provenance.json` をこの設定と共有します）。ロックエントリは失われています。メッセージには件数が入ります。この実行で削除（prune）されたキーは数えません。ドライランでは通知されず、同じ設定をもう一度実行しても、そのファイルとロックファイルが変わらない限り、破棄するものは残っていません。`verbatra doctor` は、実行がそれらを消す前に Locale state（ロケールの状態）で警告します。<AvailableFrom version="0.14.1" />
+`verbatra.lock.json` に、ソースファイルにもこのロケールのファイルにも存在しないキーのエントリがあり、実行がそれらを置き換えました。そのキーは、両方のファイルから削除されたか、同じディレクトリにある別の設定のものです（その設定はロックファイルと `verbatra.provenance.json` をこの設定と共有します）。ロックエントリは失われています。メッセージには件数が入ります。この実行で削除（prune）されたキーは数えません。ドライランでは通知されず、この設定の次の実行では破棄するものが残っていません。`verbatra doctor` は、実行がそれらを消す前に Locale state（ロケールの状態）で警告します。<AvailableFrom version="0.14.1" />
 
 - **発生元**：`translate`、`watch`、`import`
 - **終了コード**：なし

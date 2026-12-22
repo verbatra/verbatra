@@ -470,6 +470,10 @@ async function existenceOnlyVerdict(sourcePath: string, fs: SdkFs): Promise<Doct
     : verdict("source-file", false, `The source locale file was not found at ${sourcePath}.`);
 }
 
+function readLine(path: string, count: number): string {
+  return `Read ${path} (${count} translatable ${count === 1 ? "key" : "keys"}).`;
+}
+
 async function parseSourceVerdict(
   config: VerbatraConfig,
   resolver: LocalePathResolver,
@@ -478,20 +482,12 @@ async function parseSourceVerdict(
   sourcePath: string,
 ): Promise<DoctorCheck> {
   const { resource } = await readSourceResource(config, resolver, fs, adapter);
-  const count = resource.entries.size;
-  return verdict(
-    "source-file",
-    true,
-    `Read ${sourcePath} (${count} translatable ${count === 1 ? "key" : "keys"}).`,
-  );
+  return verdict("source-file", true, readLine(sourcePath, resource.entries.size));
 }
 
 async function parseSourceFilesVerdict(context: LayoutContext): Promise<DoctorCheck> {
   const { patterns } = await readSourceLayout(context);
-  const lines = patterns.map((read) => {
-    const count = read.read.resource.entries.size;
-    return `Read ${read.path} (${count} translatable ${count === 1 ? "key" : "keys"}).`;
-  });
+  const lines = patterns.map((read) => readLine(read.path, read.read.resource.entries.size));
   return verdict("source-file", true, lines.join(" "));
 }
 

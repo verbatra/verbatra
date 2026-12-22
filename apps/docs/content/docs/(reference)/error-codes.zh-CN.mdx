@@ -84,6 +84,7 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | 无 |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -593,6 +594,13 @@ verbatra 报告的每个失败都带有稳定的错误码：出现在 stderr 的
 - **触发来源**：仅 SDK
 - **下一步**：Pass a file system that implements `readDirectory`, or use the default one.
 
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` 被要求写入列出多个 `files.pattern` 条目的配置的源目录，而在代码中找到的新 key 没有所属文件。它会在读取任何源码根目录之前被拒绝。试运行会被接受，并读取每个文件。 <AvailableFrom version="0.15.0" />
+
+- **触发来源**：`extract`
+- **下一步**：Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
+
 ### TYPES_OUTPUT_CONFLICT
 
 `generateTypes` 拒绝了它的输出路径：没有指向文件（或以路径分隔符结尾）、是绝对路径、越出 `cwd` 或指向 `cwd` 本身，或不以 `.ts`、`.mts` 或 `.cts` 结尾的路径；以及指向已配置的语言文件、锁文件、来源记录文件、翻译记忆库缓存、verbatra 查找配置的文件、本次运行加载的配置文件，或配置指定的术语表文件的路径，符号链接解析之后同样如此；生成的运行还会拒绝替换不以 verbatra 的头行开头的现有文件。
@@ -1090,7 +1098,7 @@ XLIFF 交接把一些键标记为已审校或最终，它们在 `verbatra.proven
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` 中有一些键的条目，这些键既不在源文件中，也不在该语言环境的文件中，而这次运行把它们替换掉了。这些键要么已从两个文件中删除，要么属于同一目录中的另一个配置（它与本配置共用锁文件和 `verbatra.provenance.json`）。它们的锁条目已经没有了。消息会给出数量。本次运行已清理（prune）的键不计入。试运行不会触发，只要文件和锁文件没有变化，同一配置再次运行也不会再有可丢弃的内容。`verbatra doctor` 会在运行删除它们之前，于 Locale state（语言环境状态）下发出警告。<AvailableFrom version="0.14.1" />
+`verbatra.lock.json` 中有一些键的条目，这些键既不在源文件中，也不在该语言环境的文件中，而这次运行把它们替换掉了。这些键要么已从两个文件中删除，要么属于同一目录中的另一个配置（它与本配置共用锁文件和 `verbatra.provenance.json`）。它们的锁条目已经没有了。消息会给出数量。本次运行已清理（prune）的键不计入。试运行不会触发，本配置的下一次运行也不会再有可丢弃的内容。`verbatra doctor` 会在运行删除它们之前，于 Locale state（语言环境状态）下发出警告。<AvailableFrom version="0.14.1" />
 
 - **触发来源**：`translate`、`watch`、`import`
 - **退出码**：无

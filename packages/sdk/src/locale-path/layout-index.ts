@@ -2,9 +2,11 @@ import type { LocaleResource, TranslationEntry } from "@verbatra/core";
 import { type FormatAdapter, pluralBaseKey, type ReadResult } from "@verbatra/format-adapters";
 import type { VerbatraConfig } from "../config/schema.js";
 import { readTargetFile } from "../flow/read-target.js";
+import { requiredAt } from "../flow/required-at.js";
 import { readSourceFile, readSourceResource } from "../flow/source.js";
 import { displayPath } from "../flow/write-target.js";
 import type { SdkFs } from "../fs.js";
+import { toPatternList } from "./pattern-list.js";
 import type { LocalePathResolver } from "./resolver.js";
 import { assertSourceFilesDisjoint } from "./source-conflicts.js";
 
@@ -83,17 +85,9 @@ interface ConfiguredFile {
 }
 
 function configuredFiles(context: LayoutContext, locale: string): ConfiguredFile[] {
-  const configured = context.config.files.pattern;
-  const patterns = typeof configured === "string" ? [configured] : configured;
+  const patterns = toPatternList(context.config.files.pattern);
   const paths = context.resolver.pathsFor(locale);
-  return patterns.flatMap((pattern, index) => {
-    const path = paths[index];
-    /* v8 ignore next 3 -- the resolver returns exactly one path per configured pattern. */
-    if (path === undefined) {
-      return [];
-    }
-    return [{ index, pattern, path }];
-  });
+  return patterns.map((pattern, index) => ({ index, pattern, path: requiredAt(paths, index) }));
 }
 
 function createSourceLayout(

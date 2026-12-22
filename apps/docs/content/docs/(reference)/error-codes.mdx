@@ -84,6 +84,7 @@ Every error code with its family and the exit codes it can end a CLI run with; i
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | none |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -592,6 +593,13 @@ The source locale file could not be written (`extract` only); `xliff` and `apple
 
 - **Raised by**: the SDK only
 - **Next step**: Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` was asked to write a config with several `files.pattern` entries, where a new key has no owning file. Refused before any source root is read; a dry run is accepted. <AvailableFrom version="0.15.0" />
+
+- **Raised by**: `extract`
+- **Next step**: Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 
@@ -1193,7 +1201,7 @@ Recording this locale would have grown `verbatra.provenance.json` past the size 
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` held entries for keys that appear in neither the source file nor this locale's file, and the run replaced them. The keys were either deleted from both files or belong to another config in the same directory, which shares the lock file and `verbatra.provenance.json` with this one. Their lock entries are gone. The message gives the number. Keys this run pruned do not count. A dry run raises nothing, and a repeat run of the same config finds nothing left to drop while its files and the lock stay unchanged. `verbatra doctor` warns under Locale state before a run erases them. <AvailableFrom version="0.14.1" />
+`verbatra.lock.json` held entries for keys that appear in neither the source file nor this locale's file, and the run replaced them. The keys were either deleted from both files or belong to another config in the same directory, which shares the lock file and `verbatra.provenance.json` with this one. Their lock entries are gone. The message gives the number. Keys this run pruned do not count. A dry run raises nothing, and the next run of this config finds nothing left to drop. `verbatra doctor` warns under Locale state before a run erases them. <AvailableFrom version="0.14.1" />
 
 - **Raised by**: `translate`, `watch`, `import`
 - **Exit code**: none

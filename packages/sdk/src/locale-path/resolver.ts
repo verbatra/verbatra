@@ -3,6 +3,7 @@ import { type FormatId, type ScriptConvention, scriptConventionOf } from "@verba
 import { SdkError } from "../errors.js";
 import { formatPatterns } from "./format-patterns.js";
 import { expandPattern, LOCALE_TOKEN, tokenOccupiesWholeSegments } from "./pattern.js";
+import { toPatternList } from "./pattern-list.js";
 import { isSharedCatalogueFormat } from "./shared-catalogue-format.js";
 import { isSafeSpelling, isSegmentStyle, type LocaleStyle, spellLocale } from "./style.js";
 
@@ -219,7 +220,7 @@ export function createLocalePathResolver(
 ): LocalePathResolver {
   const style = config.files.localeStyle ?? DEFAULT_LOCALE_STYLE;
   const configured = config.files.pattern;
-  const patterns = typeof configured === "string" ? [configured] : [...configured];
+  const patterns = toPatternList(configured);
   const [first] = patterns;
   if (first === undefined) {
     throw new SdkError("LOCALE_LAYOUT_INVALID", "The files pattern list must not be empty.");

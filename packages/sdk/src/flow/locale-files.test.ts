@@ -160,6 +160,18 @@ describe("aggregateSummaries", () => {
     expect(merged.notices).toEqual([cancelled]);
   });
 
+  it("lists a notice that several parts raised once, keeping first-seen order", () => {
+    const other: LocaleNotice = { code: "PLURAL_CATEGORIES_INCOMPLETE", message: "other" };
+    const sameCodeOtherText: LocaleNotice = { code: cancelled.code, message: "different text" };
+
+    const merged = aggregateSummaries("en", [
+      summary({ notices: [cancelled] }),
+      summary({ notices: [other, { ...cancelled }, sameCodeOtherText] }),
+    ]);
+
+    expect(merged.notices).toEqual([cancelled, other, sameCodeOtherText]);
+  });
+
   it("keeps a failed status when a cancelled locale landed nothing and withheld keys", () => {
     const merged = aggregateSummaries("en", [
       summary({ status: "failed", providerFailures: ["a"], notices: [cancelled] }),

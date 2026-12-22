@@ -1,9 +1,10 @@
 import { Badge, DetailList, MonoValue, SectionCard } from "@verbatra/ui";
 import type { ReactNode } from "react";
-import { Fragment, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { glossaryIndicatorLabel } from "../../client/glossary-editing.js";
 import type { ProjectSnapshotResult, StudioRateLimit } from "../../shared/rpc/snapshot.js";
 import { rpcClient } from "../api.js";
+import { breakAfterSlashes } from "../break-after-slashes.js";
 import { ErrorMessage } from "../ErrorMessage.js";
 import { MetricCard } from "../MetricCard.js";
 import { PageHeader } from "../PageHeader.js";
@@ -47,19 +48,6 @@ function ProjectMetrics({ snapshot }: { readonly snapshot: ProjectSnapshotResult
       />
     </div>
   );
-}
-
-function breakAfterSlashes(pattern: string): ReactNode {
-  return pattern.split("/").map((part, index, parts) => (
-    <Fragment key={index}>
-      {part}
-      {index < parts.length - 1 ? (
-        <>
-          /<wbr />
-        </>
-      ) : null}
-    </Fragment>
-  ));
 }
 
 function ProviderActions({ snapshot }: { readonly snapshot: ProjectSnapshotResult }): ReactNode {

@@ -1133,7 +1133,10 @@ export function renderPseudoHuman(result: PseudolocalizeResult, base?: string): 
   if (result.copied.length > 0) {
     lines.push(`    copied verbatim: ${result.copied.join(", ")}`);
   }
-  lines.push(`  ${result.written ? "wrote" : "unchanged"} ${displayPath(result.path, base)}`);
+  for (const path of result.paths ?? [result.path]) {
+    const written = result.writtenPaths?.includes(path) ?? result.written;
+    lines.push(`  ${written ? "wrote" : "unchanged"} ${displayPath(path, base)}`);
+  }
   return lines.join("\n");
 }
 
@@ -1154,6 +1157,12 @@ function renderExtractList(
 }
 
 function renderExtractOutcome(result: ExtractResult): string {
+  if (result.sourcePaths !== undefined) {
+    const files = result.sourcePaths.join(", ");
+    return result.added.length === 0
+      ? `  no new keys found in the merged source (${files})`
+      : `  ${plural(result.added.length, "key")} missing from the merged source (${files})`;
+  }
   if (result.added.length === 0) {
     return `  no new keys found in ${result.sourcePath}`;
   }
@@ -1222,7 +1231,7 @@ export function renderTypesHuman(result: GenerateTypesResult, base?: string): st
         ];
   return [
     "verbatra types",
-    `  ${plural(result.keys, "key")} declared, ${result.withArguments} of them taking arguments, from ${result.sourcePath}`,
+    `  ${plural(result.keys, "key")} declared, ${result.withArguments} of them taking arguments, from ${(result.sourcePaths ?? [result.sourcePath]).join(", ")}`,
     ...unresolved,
     ...renderTypesKeyList("excluded by the adapter", result.excluded),
     ...renderTypesKeyList("plural keys", result.plural),

@@ -320,6 +320,8 @@ export const ORDERED_LIST_FIELDS: ReadonlySet<string> = new Set([
   "copied",
   "unreviewed",
   "entries",
+  "paths",
+  "writtenPaths",
 ]);
 
 function sortKeyOf(item: unknown): string {
