@@ -17,13 +17,13 @@ A key belongs to the pattern whose source file holds it. The same key or plural 
 - **Misplaced key:** a translated key sits in a target file other than the one its source key belongs to. It is neither missing nor stale, but it counts as pending: the locale is out of sync, and `check` and `diff` exit `1`, until [`translate`](/docs/cli/translate#several-file-patterns) moves it.
 - **Stray copy:** the owning file and another file both hold the key. The owner's value wins and the other copy is an orphan of its own file.
 - **Orphan:** a key no source file holds, reported with each file that holds it.
-- **Lock entries:** `verbatra doctor` warns, under Locale state, about lock entries that no file holds and names a locale file it could not read to check them. A run removes them ([`LOCK_ENTRIES_DROPPED`](/docs/error-codes#lock_entries_dropped)).
+- **Lock entries:** `verbatra doctor` warns, under Locale state, about lock entries that no file holds and names a locale file it could not read to check them, both only for a locale that has lock entries. A run removes them ([`LOCK_ENTRIES_DROPPED`](/docs/error-codes#lock_entries_dropped)).
 
 ## How runs write
 
-`translate` writes each source file into its own target file, one file after another. A failure in a later file leaves the earlier ones written and names the failing file; [`applyValueReplace`](/docs/sdk/edit) lists, in the `files` of a `localeFailures` item, each file the run was about to write for that locale and whether it was written.
+`translate` writes each source file into its own target file, one file after another. A failure in a later file leaves the earlier ones written and names the failing file; [`applyValueReplace`](/docs/sdk/edit) lists, in the optional `files` of a `localeFailures` item (present once a file was written), each file the run was about to write for that locale and whether it was written.
 
-A misplaced key is moved into the file that owns it without a provider call and counted as `relocated`; the old copy goes only with `--prune`. A moved key whose source text also changed is translated instead.
+A misplaced key is moved into the file that owns it without a provider call and counted as `relocated`; the old copy goes only when pruning is on (`--prune` or `prune: true`). A moved key whose source text also changed is translated instead.
 
 `pseudo` writes one file per pattern. `watch` watches every source file, and a change to any starts one run over all patterns; the SDK `Watcher` listener receives the absolute path that changed when it is known. `extract` refuses to write, because a new key has no owning file ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/docs/error-codes#extract_multi_pattern_unsupported)); a dry run is accepted and reads every source file. To write, run `extract` once per location with its own config and `--cwd`.
 

@@ -88,8 +88,8 @@ Les clés inconnues sont rejetées à chaque niveau sauf `$schema` et les tables
 
 - **`files.pattern`** doit contenir `{locale}`, son seul jeton, et se résout par rapport à la racine du projet : `locales/{locale}.json` devient `locales/de.json`. C'est un chemin littéral, jamais un glob, ([Dispositions avec espaces de noms](/fr/docs/formats#dispositions-avec-espaces-de-noms)) ; `apple-xcstrings` résout chaque locale vers le même catalogue ([Xcode String Catalogs](/fr/docs/formats#xcode-string-catalogs-xcstrings)).
 - **Une liste de motifs** nomme un fichier par entrée, pour `i18next-json` uniquement ; tout autre format reçoit `CONFIG_INVALID`. Chaque clé appartient au motif dont le fichier source la contient :
-  - La même clé ou la même famille de pluriels dans deux fichiers source est refusée avec [`SOURCE_KEY_CONFLICT`](/fr/docs/error-codes#source_key_conflict), tout comme une liste vide et des entrées qui nomment le même chemin, même à la casse près.
-  - Une traduction dans un fichier auquel sa clé n'appartient pas est signalée `misplaced`, et `translate` la déplace. Une clé qu'aucune source ne contient est orpheline et signalée avec son fichier. [`extract`](/fr/docs/cli/extract) refuse d'écrire avec une liste ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/fr/docs/error-codes#extract_multi_pattern_unsupported)). Migration : [Migrer vers une seule configuration](/fr/docs/migrate-to-one-config).
+  - La même clé ou la même famille de pluriels dans deux fichiers source est refusée avec [`SOURCE_KEY_CONFLICT`](/fr/docs/error-codes#source_key_conflict). Une liste vide et des entrées qui nomment le même chemin, même à la casse près, donnent `CONFIG_INVALID`.
+  - Une traduction dans un fichier auquel sa clé n'appartient pas est signalée `misplaced`, et `translate` la déplace. Une clé qu'aucune source ne contient est orpheline et signalée avec son fichier. [`extract`](/fr/docs/cli/extract) refuse d'écrire avec plus d'un motif ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/fr/docs/error-codes#extract_multi_pattern_unsupported)). Migration : [Migrer vers une seule configuration](/fr/docs/migrate-to-one-config).
 
 ```json title=".verbatrarc.json"
 {

@@ -6,7 +6,7 @@ type: how-to
 ---
 <AvailableFrom version="0.15.0" />
 
-Utilise ceci quand tu lances une configuration verbatra par dossier ou par espace de noms (un `--cwd` ou `--config` par configuration) et que les fichiers source de ces configurations ne partagent jamais une clé. Une [configuration à liste](/fr/docs/config-file#locales-et-fichiers) les remplace par un lock et un `check`. Elle ne marche que pour `i18next-json`. Les fichiers qui partagent des clés restent dans des configurations séparées ([Plusieurs espaces de noms](/fr/docs/formats#several-namespaces)).
+Utilise ceci quand tu lances une configuration verbatra par dossier ou par espace de noms (un `--cwd` ou `--config` par configuration) et que les fichiers source de ces configurations ne partagent jamais une clé et que les locales source et cibles sont les mêmes. Une [configuration à liste](/fr/docs/config-file#locales-et-fichiers) les remplace par un lock et un `check`. Elle ne marche que pour `i18next-json`. Les fichiers qui partagent des clés restent dans des configurations séparées ([Plusieurs espaces de noms](/fr/docs/formats#several-namespaces)).
 
 ## Écris la configuration à liste
 
@@ -32,7 +32,7 @@ Lance `verbatra check`. Une clé que deux fichiers source partagent est refusée
 
 ## Enregistre la base une fois
 
-Les anciennes configurations écrivaient `verbatra.lock.json` à chaque exécution. Dans un même répertoire, le lock ne contient que les clés de la configuration lancée en dernier, et chaque racine d'un montage `--cwd` a un lock que la configuration à liste ne lit jamais. Elle n'a donc pas de base pour la plupart des clés, et une modification faite sous une configuration antérieure avant la migration ne peut pas être détectée.
+Les anciennes configurations écrivaient `verbatra.lock.json` à chaque exécution. Dans un même répertoire, le lock ne contient que les clés de la configuration lancée en dernier, et chaque racine d'un montage `--cwd` a un lock que la configuration à liste ne lit jamais. Elle n'a donc pas de base pour la plupart des clés, et une modification faite sous une configuration antérieure avant la migration ne peut pas être détectée. Une clé dont la source a changé depuis l'ancien lock est périmée, pas seulement sans base : un fournisseur automatique la traduit et, avec `provider: none`, elle reste périmée tant que tu ne la transmets pas. Consulte d'abord `verbatra diff` et inclus ses lignes `changed` dans le transfert.
 
 Enregistre chaque hash source une fois, sans appel au fournisseur pour une valeur qui existe :
 
@@ -47,7 +47,7 @@ verbatra import handoff --format csv
 
 Remplis la colonne `Translation` des lignes au statut `new` et laisse vides les lignes `unchanged` : c'est `--include-unchanged` qui fait enregistrer leur base par l'import. [Passer le relais à un traducteur](/fr/docs/manual-translation) décrit le classeur et les contrôles.
 
-Dès lors, une source modifiée est signalée périmée dans le fichier où elle se trouve. Les anciennes configurations et les fichiers lock des anciennes racines ne sont plus lus ; supprime-les quand `verbatra check` est d'accord.
+Dès lors, une source modifiée est signalée périmée dans le fichier où elle se trouve. Les anciennes configurations et les fichiers lock des anciennes racines ne sont plus lus ; supprime-les quand `verbatra check` est d'accord. Garde toutefois toute configuration avec laquelle tu lances encore `verbatra extract` (une configuration à liste refuse d'écrire) et le fichier lock de la nouvelle racine.
 
 ## Remplace les commandes par configuration
 

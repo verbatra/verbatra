@@ -6,7 +6,7 @@ type: how-to
 ---
 <AvailableFrom version="0.15.0" />
 
-Úsalo cuando ejecutas una configuración de verbatra por carpeta o namespace (un `--cwd` o `--config` por configuración) y los archivos fuente de esas configuraciones nunca comparten una clave. Una [configuración con lista](/es/docs/config-file#locales-y-archivos) las sustituye con un lock y un `check`. Funciona solo para `i18next-json`. Los archivos que comparten claves siguen en configuraciones separadas ([Varios namespaces](/es/docs/formats#several-namespaces)).
+Úsalo cuando ejecutas una configuración de verbatra por carpeta o namespace (un `--cwd` o `--config` por configuración) y los archivos fuente de esas configuraciones nunca comparten una clave y usan los mismos locales de origen y destino. Una [configuración con lista](/es/docs/config-file#locales-y-archivos) las sustituye con un lock y un `check`. Funciona solo para `i18next-json`. Los archivos que comparten claves siguen en configuraciones separadas ([Varios namespaces](/es/docs/formats#several-namespaces)).
 
 ## Escribe la configuración con lista
 
@@ -32,7 +32,7 @@ Ejecuta `verbatra check`. Una clave que comparten dos archivos fuente se rechaza
 
 ## Registra la línea base una vez
 
-Las configuraciones antiguas escribían `verbatra.lock.json` al ejecutarse. En un mismo directorio el lock solo contiene las claves de la configuración que se ejecutó en último lugar, y cada raíz de un montaje con `--cwd` tiene un lock que la configuración con lista nunca lee. Así que a la configuración con lista le falta la línea base de la mayoría de las claves, y una edición hecha bajo una configuración anterior antes de esta migración no se puede detectar.
+Las configuraciones antiguas escribían `verbatra.lock.json` al ejecutarse. En un mismo directorio el lock solo contiene las claves de la configuración que se ejecutó en último lugar, y cada raíz de un montaje con `--cwd` tiene un lock que la configuración con lista nunca lee. Así que a la configuración con lista le falta la línea base de la mayoría de las claves, y una edición hecha bajo una configuración anterior antes de esta migración no se puede detectar. Una clave cuya fuente cambió desde el lock antiguo está obsoleta, no solo sin línea base: un proveedor automático la traduce y, con `provider: none`, sigue obsoleta hasta que la entregas. Revisa antes `verbatra diff` e incluye sus filas `changed` en la entrega.
 
 Registra cada hash de la fuente una vez, sin llamada al proveedor para un valor que ya existe:
 
@@ -47,7 +47,7 @@ verbatra import handoff --format csv
 
 Rellena la columna `Translation` de las filas con estado `new` y deja vacías las filas `unchanged`: `--include-unchanged` es lo que hace que la importación registre su línea base. [Entrega a una persona traductora](/es/docs/manual-translation) explica el libro de Excel y las comprobaciones.
 
-A partir de aquí, una fuente cambiada figura como obsoleta en el archivo donde está. Las configuraciones antiguas y los archivos lock de las raíces antiguas ya no se leen; bórralos cuando `verbatra check` esté de acuerdo.
+A partir de aquí, una fuente cambiada figura como obsoleta en el archivo donde está. Las configuraciones antiguas y los archivos lock de las raíces antiguas ya no se leen; bórralos cuando `verbatra check` esté de acuerdo. Conserva, eso sí, toda configuración con la que sigas ejecutando `verbatra extract` (una configuración con lista se niega a escribir) y el archivo lock de la nueva raíz.
 
 ## Sustituye los comandos por configuración
 

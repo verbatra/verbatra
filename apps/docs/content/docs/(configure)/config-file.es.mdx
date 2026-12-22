@@ -88,8 +88,8 @@ Las claves desconocidas se rechazan en todos los niveles salvo `$schema` y los m
 
 - **`files.pattern`** debe contener `{locale}`, su único token, y se resuelve contra la raíz del proyecto: `locales/{locale}.json` pasa a `locales/de.json`. Es una ruta literal, nunca un glob, ([Diseños con namespaces](/es/docs/formats#diseños-con-namespaces)); `apple-xcstrings` resuelve todos los locales al mismo catálogo ([Xcode String Catalogs](/es/docs/formats#xcode-string-catalogs-xcstrings)).
 - **Una lista de patrones** nombra un archivo por entrada, solo para `i18next-json`; cualquier otro formato recibe `CONFIG_INVALID`. Cada clave pertenece al patrón cuyo archivo fuente la contiene:
-  - La misma clave o la misma familia de plurales en dos archivos fuente se rechaza con [`SOURCE_KEY_CONFLICT`](/es/docs/error-codes#source_key_conflict), igual que una lista vacía y las entradas que nombran la misma ruta, aunque cambie la capitalización.
-  - Una traducción en un archivo al que su clave no pertenece figura como `misplaced`, y `translate` la mueve. Una clave que ninguna fuente contiene es huérfana y se informa con su archivo. [`extract`](/es/docs/cli/extract) se niega a escribir con una lista ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/es/docs/error-codes#extract_multi_pattern_unsupported)). Migración: [Migrar a una sola configuración](/es/docs/migrate-to-one-config).
+  - La misma clave o la misma familia de plurales en dos archivos fuente se rechaza con [`SOURCE_KEY_CONFLICT`](/es/docs/error-codes#source_key_conflict). Una lista vacía y las entradas que nombran la misma ruta, aunque cambie la capitalización, dan `CONFIG_INVALID`.
+  - Una traducción en un archivo al que su clave no pertenece figura como `misplaced`, y `translate` la mueve. Una clave que ninguna fuente contiene es huérfana y se informa con su archivo. [`extract`](/es/docs/cli/extract) se niega a escribir con más de un patrón ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/es/docs/error-codes#extract_multi_pattern_unsupported)). Migración: [Migrar a una sola configuración](/es/docs/migrate-to-one-config).
 
 ```json title=".verbatrarc.json"
 {

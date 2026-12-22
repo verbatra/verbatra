@@ -6,7 +6,7 @@ type: how-to
 ---
 <AvailableFrom version="0.15.0" />
 
-Use this when you run one verbatra config per folder or namespace (a `--cwd` or `--config` per config) and the source files of those configs never share a key. One [list config](/docs/config-file#locales-and-files) replaces them with one lock and one `check`. It works for `i18next-json` only. Files that share keys stay in separate configs ([Several namespaces](/docs/formats#several-namespaces)).
+Use this when you run one verbatra config per folder or namespace (a `--cwd` or `--config` per config) and the source files of those configs never share a key and use the same source and target locales. One [list config](/docs/config-file#locales-and-files) replaces them with one lock and one `check`. It works for `i18next-json` only. Files that share keys stay in separate configs ([Several namespaces](/docs/formats#several-namespaces)).
 
 ## Write the list config
 
@@ -32,7 +32,7 @@ Run `verbatra check`. A key that two source files share is refused with [`SOURCE
 
 ## Record the baseline once
 
-The old configs wrote `verbatra.lock.json` as they ran. In one directory the lock holds only the keys of the config that ran last, and each root of a `--cwd` setup has a lock the list config never reads. So the list config has no baseline for most keys, and an edit made under an earlier config before this migration cannot be detected.
+The old configs wrote `verbatra.lock.json` as they ran. In one directory the lock holds only the keys of the config that ran last, and each root of a `--cwd` setup has a lock the list config never reads. So the list config has no baseline for most keys, and an edit made under an earlier config before this migration cannot be detected. A key whose source changed since the old lock was written is stale, not baseline-only: a machine provider translates it, and under `provider: none` it stays stale until you hand it over, so run `verbatra diff` first and include its `changed` rows in the handoff.
 
 Record every source hash once, with no provider call for a value that exists:
 
@@ -47,7 +47,7 @@ verbatra import handoff --format csv
 
 Fill the `Translation` column of the rows with status `new` and leave the `unchanged` rows blank: `--include-unchanged` is what makes the import record their baseline. [Hand off to a translator](/docs/manual-translation) covers the workbook and the checks.
 
-From here a changed source reads as stale in the file it lives in. The old configs and the lock files of the old roots are no longer read, so delete them once `verbatra check` agrees.
+From here a changed source reads as stale in the file it lives in. The old configs and the lock files of the old roots are no longer read, so delete them once `verbatra check` agrees, but keep any config you still run `verbatra extract` with (a list config refuses to write extractions) and the lock file at the new root.
 
 ## Replace the per-config commands
 

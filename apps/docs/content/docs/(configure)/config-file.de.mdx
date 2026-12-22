@@ -88,8 +88,8 @@ Unbekannte Keys werden auf jeder Ebene außer `$schema` und Maps, deren Keys du 
 
 - **`files.pattern`** muss `{locale}` enthalten, sein einziges Token, und wird gegen die Projektwurzel aufgelöst: `locales/{locale}.json` wird zu `locales/de.json`. Es ist ein wörtlicher Pfad, nie ein Glob ([Namespace-Layouts](/de/docs/formats#namespace-layouts)); `apple-xcstrings` löst jede Locale zum selben Katalog auf ([Xcode String Catalogs](/de/docs/formats#xcode-string-catalogs-xcstrings)).
 - **Eine Liste von Mustern** nennt pro Eintrag eine Datei, nur für `i18next-json`; jedes andere Format bekommt `CONFIG_INVALID`. Jeder Key gehört zu dem Muster, dessen Quelldatei ihn enthält:
-  - Derselbe Key oder dieselbe Plural-Familie in zwei Quelldateien wird mit [`SOURCE_KEY_CONFLICT`](/de/docs/error-codes#source_key_conflict) abgelehnt, ebenso eine leere Liste und Einträge, die denselben Pfad nennen, auch bei anderer Groß- und Kleinschreibung.
-  - Eine Übersetzung in einer Datei, der ihr Key nicht gehört, gilt als `misplaced`, und `translate` verschiebt sie. Ein Key, den keine Quelle enthält, ist verwaist und wird mit seiner Datei gemeldet. [`extract`](/de/docs/cli/extract) schreibt mit einer Liste nicht ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/de/docs/error-codes#extract_multi_pattern_unsupported)). Umstieg: [Zu einer Konfiguration migrieren](/de/docs/migrate-to-one-config).
+  - Derselbe Key oder dieselbe Plural-Familie in zwei Quelldateien wird mit [`SOURCE_KEY_CONFLICT`](/de/docs/error-codes#source_key_conflict) abgelehnt. Eine leere Liste und Einträge, die denselben Pfad nennen, auch bei anderer Groß- und Kleinschreibung, ergeben `CONFIG_INVALID`.
+  - Eine Übersetzung in einer Datei, der ihr Key nicht gehört, gilt als `misplaced`, und `translate` verschiebt sie. Ein Key, den keine Quelle enthält, ist verwaist und wird mit seiner Datei gemeldet. [`extract`](/de/docs/cli/extract) schreibt mit mehr als einem Muster nicht ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/de/docs/error-codes#extract_multi_pattern_unsupported)). Umstieg: [Zu einer Konfiguration migrieren](/de/docs/migrate-to-one-config).
 
 ```json title=".verbatrarc.json"
 {
