@@ -1,5 +1,12 @@
 # @verbatra/cli
 
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [[`6ababb0`](https://github.com/verbatra/verbatra/commit/6ababb0f4e2b2c756bbeacb780fb6986184eeafd), [`31cf84c`](https://github.com/verbatra/verbatra/commit/31cf84c2ea2f5b0648645290081c42ec186f798c)]:
+  - @verbatra/sdk@0.15.1
+
 ## 0.15.0
 
 ### Minor Changes
