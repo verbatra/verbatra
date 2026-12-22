@@ -9,7 +9,7 @@ type: reference
 ## Locale-file snapshots
 
 The building blocks of a live-refresh watcher such as Studio's: capture a locale file's state, then
-count what changed since.
+count changes.
 
 ### readLocaleFileSnapshot
 
@@ -62,7 +62,7 @@ Resolves the project's locale-to-path mapping in both directions, from `files.pa
 configured locales, and `files.localeStyle`. `createLocalePathResolver(cwd, config)` returns
 `{ pathFor, localeFor }`: `pathFor(locale)` is the absolute path of one locale's file, and
 `localeFor(path)` is the locale that owns a path, or `undefined` for a path this project does not
-own, and always `undefined` for a shared-catalogue format such as `apple-xcstrings`. Every SDK entry point resolves paths through it, so a watcher or dashboard built on the SDK
+own, and always `undefined` for a shared-catalogue format such as `apple-xcstrings`. Every SDK entry point resolves paths through it, so a watcher or dashboard
 sees exactly the paths a run writes.
 
 ```ts title="Signature"
@@ -81,6 +81,12 @@ function createLocalePathResolver(
 Every check runs when the resolver is created, before any file is read: a pattern and style that
 cannot be combined, or a locale the style has no correct spelling for, throws
 `LOCALE_LAYOUT_INVALID`, and two locales resolving to one path throws `LOCALE_PATH_COLLISION`.
+
+<AvailableFrom version="0.15.0" />
+
+[`pathsFor` and `ownerOf`](/docs/several-file-patterns#history-git-and-path-helpers) serve pattern lists.
+
+<SdkTypeTable name="LocalePathOwner" />
 
 With a list in `files.pattern`, `pathsFor(locale)` returns one absolute path per pattern in config order (one path for a single pattern, equal to `pathFor`), and `ownerOf(path)` returns `{ locale, pattern }` for a path the project owns, or `undefined`. `pathFor` then throws `LOCALE_LAYOUT_INVALID`, because a locale has no single path.
 

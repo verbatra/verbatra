@@ -9,7 +9,7 @@ type: reference
 ## Locale-Datei-Schnappschüsse
 
 Die Bausteine eines Live-Refresh-Watchers wie dem von Studio: den Zustand einer Locale-Datei
-erfassen und dann zählen, was sich seitdem geändert hat.
+erfassen und dann Änderungen zählen.
 
 ### readLocaleFileSnapshot
 
@@ -65,7 +65,7 @@ konfigurierten Locales und `files.localeStyle`. `createLocalePathResolver(cwd, c
 `{ pathFor, localeFor }`: `pathFor(locale)` ist der absolute Pfad der Datei einer Locale, und
 `localeFor(path)` ist die Locale, zu der ein Pfad gehört, oder `undefined` für einen Pfad, der
 nicht zu diesem Projekt gehört, und bei einem Format mit gemeinsamem Katalog wie `apple-xcstrings` immer `undefined`. Jeder SDK-Einstiegspunkt löst Pfade darüber auf, sodass ein
-Watcher oder ein Dashboard auf Basis des SDK genau die Pfade sieht, die ein Lauf schreibt.
+Watcher oder ein Dashboard genau die Pfade sieht, die ein Lauf schreibt.
 
 ```ts title="Signatur"
 function createLocalePathResolver(
@@ -84,6 +84,12 @@ Alle Prüfungen laufen beim Erzeugen des Resolvers, bevor eine Datei gelesen wir
 ein Style, die sich nicht kombinieren lassen, oder eine Locale, für die der Style keine korrekte
 Schreibweise hat, werfen `LOCALE_LAYOUT_INVALID`; zwei Locales, die auf denselben Pfad auflösen,
 werfen `LOCALE_PATH_COLLISION`.
+
+<AvailableFrom version="0.15.0" />
+
+[`pathsFor` und `ownerOf`](/de/docs/several-file-patterns#history-git-and-path-helpers) bedienen Pattern-Listen.
+
+<SdkTypeTable name="LocalePathOwner" />
 
 Bei einer Liste in `files.pattern` gibt `pathsFor(locale)` einen absoluten Pfad pro Muster in Konfigurationsreihenfolge zurück (bei einem einzigen Muster einen Pfad, gleich `pathFor`), und `ownerOf(path)` liefert `{ locale, pattern }` für einen Pfad, den das Projekt besitzt, sonst `undefined`. `pathFor` wirft dann `LOCALE_LAYOUT_INVALID`, weil eine Locale keinen einzelnen Pfad hat.
 

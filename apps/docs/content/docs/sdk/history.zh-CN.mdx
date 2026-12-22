@@ -35,6 +35,10 @@ function keyHistory(
 
 重命名不会被跟踪，所以重命名之前的历史不会列出；从未提交的编辑看不到，源文件中重命名的键看起来像新键。git 保护措施与 `localeGitStatus` 相同，结果为 `{ available: false, reason }`，其中 `reason` 来自 `LOCALE_GIT_UNAVAILABLE_REASONS`，`custom:` 格式的原因是 `custom-adapter`。
 
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` 有多个条目时，历史跟随当前拥有该键的文件：优先是源文件含有该键的那个，其次是第一个含有该键的目标文件，再其次是按配置顺序的每个模式的文件，取第一个有历史的。键在文件之间移动之前的提交不会列出。
+
 ## 运行历史记录
 
 ### runHistory

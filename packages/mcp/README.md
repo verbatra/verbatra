@@ -63,10 +63,10 @@ Every tool, listed in the order the server advertises them.
 
 | Tool | What it does |
 | --- | --- |
-| `project.snapshot` | Read the resolved project configuration: whether a usable config is loaded (`configured`), locales, format, path pattern, provider id, where the config came from, whether a glossary is configured |
+| `project.snapshot` | Read the resolved project configuration: whether a usable config is loaded (`configured`), locales, format, path pattern (`files.patterns` when the config lists several), provider id, where the config came from, whether a glossary is configured |
 | `project.doctor` | Check the project setup (config, format, provider, API key variable by name, network policy, source file) and get a `fix` for every failed check, with or without a usable config |
-| `status.check` | Per target locale, how many keys are missing, stale, or up to date, and whether the locale is in sync |
-| `status.diff` | Per target locale, the exact keys the next translate run would add, re-translate, or orphan |
+| `status.check` | Per target locale, how many keys are missing, stale, or up to date, and whether the locale is in sync; with several file patterns, also the misplaced keys |
+| `status.diff` | Per target locale, the exact keys the next translate run would add, re-translate, or orphan; with several file patterns, also misplaced keys, stray copies and orphan files |
 | `glossary.get` | Every glossary term with its translation for all locales, per-locale translations, forbidden renderings, case sensitivity, note and part of speech, the terms kept untranslated, the glossary version and where it comes from; with `locale`, also the terms that locale is held to |
 | `glossary.write` | Change one glossary term (a translation for all locales or one `locale`, `forbidden` renderings, `note`, `partOfSpeech`, `caseSensitive`, or `doNotTranslate`) and return the glossary afterward |
 | `lock.state` | The lock file's version and its per-locale key counts, or `exists: false` before the first run |

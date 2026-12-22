@@ -68,7 +68,7 @@ An unreadable glossary does not throw: `glossary` is empty and `glossaryNotice` 
 
 <AvailableFrom version="0.12.0" />
 
-Lists the recent git commits that touched the source or a target locale file, newest first. Read-only; it runs `git log` through the injectable `execFile`.
+Lists recent commits that touched the source or a target locale file, newest first. Read-only; it runs `git log` through the injectable `execFile`.
 
 ```ts title="Signature"
 function localeHistory(
@@ -110,7 +110,7 @@ Each changed file carries `path`, `locales` and a `state` from `LOCALE_GIT_FILE_
 
 <AvailableFrom version="0.13.0" />
 
-Compares one locale's file at `HEAD` with the file on disk, key by key. Read-only; it takes a locale, never a path, and runs no `git diff`, text conversion driver or external diff.
+Compares one locale's file at `HEAD` with the file on disk, key by key. Read-only; it takes a locale (and optionally a `path`) and runs no `git diff`, text conversion driver or external diff.
 
 ```ts title="Signature"
 function localeGitDiff(

@@ -69,7 +69,7 @@ Un glosario ilegible no lanza: `glossary` queda vacío y `glossaryNotice` lleva 
 
 <AvailableFrom version="0.12.0" />
 
-Lista los commits de git recientes que cambiaron el archivo de origen o uno de destino, del más nuevo al más antiguo. Solo lectura; ejecuta `git log` mediante el `execFile` inyectable.
+Lista commits recientes que cambiaron el archivo de origen o uno de destino, del más nuevo al más antiguo. Solo lectura; ejecuta `git log` mediante el `execFile` inyectable.
 
 ```ts title="Firma"
 function localeHistory(
@@ -111,7 +111,7 @@ Cada archivo cambiado lleva `path`, `locales` y un `state` de `LOCALE_GIT_FILE_S
 
 <AvailableFrom version="0.13.0" />
 
-Compara el archivo de un locale en `HEAD` con el archivo en disco, clave por clave. Solo lectura; toma un locale, nunca una ruta, y no ejecuta `git diff`, ningún controlador de conversión de texto ni diff externo.
+Compara el archivo de un locale en `HEAD` con el archivo en disco, clave por clave. Solo lectura; toma un locale (y opcionalmente un `path`) y no ejecuta `git diff`, ningún controlador de conversión de texto ni diff externo.
 
 ```ts title="Firma"
 function localeGitDiff(

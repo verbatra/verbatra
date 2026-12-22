@@ -74,7 +74,7 @@ The server answers the handshake with fixed `instructions`, which most clients p
 
 | Tool | What it does | Read-only | Calls a provider |
 | --- | --- | --- | --- |
-| `project.snapshot` | the resolved config: `configured`, `configSource`, locales, format, `files.pattern`, provider, glossary, `humanEdits`, `prune`, `valuesRedacted` | yes | no |
+| `project.snapshot` | the resolved config: `configured`, `configSource`, locales, format, `files.pattern`, `files.patterns`, provider, glossary, `humanEdits`, `prune`, `valuesRedacted` | yes | no |
 | `project.doctor` | every setup check with its `status`, `detail` and, when it failed, a `fix` | yes | no |
 | `status.check` | per-locale count of missing, stale, and up-to-date keys | yes | no |
 | `status.diff` | per-locale list of keys that would be added, re-translated, or orphaned | yes | no |
@@ -196,7 +196,7 @@ In a terminal, it also says a client should launch it. `--quiet` drops these lin
 Verbatra's MCP server requires @verbatra/mcp. Run it without the CLI with: npx -y @verbatra/mcp, or install it alongside the CLI with: npm install --save-dev @verbatra/mcp
 ```
 
-Each release is also in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.verbatra/verbatra`.
+Each release is in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.verbatra/verbatra`.
 
 ## Exit codes
 

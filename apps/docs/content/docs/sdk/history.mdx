@@ -35,6 +35,10 @@ Sizes come from git before anything is parsed, so the same repository gets the s
 
 Renames are not followed, so history before a rename is not listed; edits that were never committed are not seen, and a key renamed in the source looks new. The git safeguards are those of `localeGitStatus`, and the result is `{ available: false, reason }` with a reason from `LOCALE_GIT_UNAVAILABLE_REASONS`, `custom-adapter` for a `custom:` format included.
 
+<AvailableFrom version="0.15.0" />
+
+With several `files.pattern` entries, the history follows the file that owns the key now: the one whose source file holds it, else the first target file that holds it, else every pattern's file in config order, and the first with history wins. Commits from before the key moved between files are not listed.
+
 ## Run history
 
 ### runHistory

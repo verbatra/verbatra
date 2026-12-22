@@ -145,6 +145,10 @@ der sich nicht erzeugen lässt, etwa weil seine API-Key-Variable fehlt, einmal
 `PROVIDER_CONSTRUCTION_FAILED`, statt jeden Lauf scheitern zu lassen. Jeder Fehlschlag nach dem
 Start kommt über `onRun` an, und das Beobachten geht weiter.
 
+<AvailableFrom version="0.15.0" />
+
+Die Quelldatei jedes `files.pattern`-Eintrags wird beobachtet. Der `onChange`-Listener eines `Watcher` erhält den absoluten Pfad, der sich geändert hat, wenn der Watcher ihn kennt: `onChange(listener: (changedPath?: string) => void)`; ein `deps.createWatcher`, der ihn nicht kennt, darf den Listener ohne Argument aufrufen.
+
 ### releaseHeldLocks
 
 <AvailableFrom version="0.12.0" />
@@ -234,6 +238,10 @@ aus der Quelle kopiert, damit ein nach dem ersten Lauf hinzugefügter Key weiter
 Pseudo-Locale ankommt; bei einer kopierten XLIFF-Datei wird `target-language` auf die Pseudo-Locale
 umgeschrieben.
 
+<AvailableFrom version="0.15.0" />
+
+Bei mehreren `files.pattern`-Einträgen schreibt es je Muster eine Pseudolocale-Datei mit den Einträgen der Quelldatei dieses Musters: `paths` listet sie, `writtenPaths` die, deren Inhalt sich geändert hat.
+
 ## Typisierte Kataloge
 
 ### generateTypes
@@ -311,3 +319,7 @@ verbatra bestimmen konnte (`withArguments`, das einen Key aus `unresolved` nie m
 `unresolved` Keys sowie die `excluded` und `plural` Keys, ob etwas `written` wurde, ob die Datei auf
 der Platte beim Start `stale` war, ob sie ganz fehlte (`missing`, eine fehlende Datei ist auch
 `stale`) und ob dies ein `check`-Lauf war.
+
+<AvailableFrom version="0.15.0" />
+
+Bei mehreren `files.pattern`-Einträgen liest es stattdessen jede Quelldatei und deklariert eine Union über alle ihre Keys; `sourcePaths` listet die Dateien.
