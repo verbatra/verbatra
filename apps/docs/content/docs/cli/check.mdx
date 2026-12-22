@@ -69,7 +69,7 @@ out of sync (run verbatra translate to update)
 
 <AvailableFrom version="0.15.0" />
 
-With several `files.pattern` entries, `check` also lists each translated key that sits in a target file other than the one its source key belongs to. It is neither missing nor stale, but its locale is out of sync and the command exits `1` until [`verbatra translate`](/docs/cli/translate) moves it, without a provider call:
+With several `files.pattern` entries, `check` also lists each translated key that sits in a target file other than the one its source key belongs to. It is neither missing nor stale, but its locale is out of sync and the command exits `1` until [`verbatra translate`](/docs/cli/translate) moves it; the move itself needs no provider call, but a key whose source text also changed is translated:
 
 ```text output
   en: 0 missing, 0 stale, 4 up-to-date (out of sync)
@@ -79,7 +79,7 @@ misplaced keys (verbatra translate moves them without a provider call)
     foot is in a/en/mail.json, belongs in b/en/mail.json
 ```
 
-With `--json`, the locale carries `misplaced: { key, expectedIn, foundIn }[]`, with paths relative to the project root; a single pattern never has the field. `--file` reports the same for its locale. [`verbatra diff`](/docs/cli/diff#several-file-patterns) also lists stray copies and the files holding each orphaned key.
+With `--json`, the locale carries `misplaced: { key, expectedIn, foundIn }[]`, with paths relative to the project root; a single pattern never has the field. `--file` reports only the misplaced keys held in the file it checks, so a clean file result does not make the locale clean. [`verbatra diff`](/docs/cli/diff#several-file-patterns) also lists stray copies and the files holding each orphaned key.
 
 ### Consistency report
 
@@ -242,7 +242,7 @@ interface LocaleCheckSummary {
   missing: number;              // in source, absent from target
   stale: number;                // source changed since last translated
   upToDate: number;
-  inSync: boolean;              // missing === 0 && stale === 0
+  inSync: boolean;              // missing === 0 && stale === 0 && no misplaced key
   emptySource?: number;         // source value empty: never missing or stale
   misplaced?: MisplacedKey[];  // several patterns only
   provenance?: ProvenanceSummary; // counts by origin and review state

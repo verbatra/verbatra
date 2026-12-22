@@ -93,7 +93,7 @@ Catálogos `xliff` e `apple-xcstrings` nunca são criados do zero: crie primeiro
 
 <AvailableFrom version="0.15.0" />
 
-Com várias entradas em `files.pattern`, uma chave nova encontrada no código não tem arquivo dono, então o `extract` se recusa a gravar: termina com `2` e [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/pt-BR/docs/error-codes#extract_multi_pattern_unsupported) antes de ler qualquer raiz de código. O `--dry-run` é aceito e compara o código com todos os arquivos de origem juntos. Para gravar, execute o `extract` uma vez por local, com a configuração própria e `--cwd`.
+Com várias entradas em `files.pattern`, uma chave nova encontrada no código não tem arquivo dono, então o `extract` se recusa a gravar: termina com `2` e [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/pt-BR/docs/error-codes#extract_multi_pattern_unsupported) antes de ler qualquer raiz de código. O `--dry-run` é aceito e compara o código com todos os arquivos de origem juntos. Para gravar, execute o `extract` uma vez por local, com a configuração própria e `--cwd`, e garanta que cada varredura encontre só as chaves do seu próprio catálogo: uma chave que já está em outro catálogo faz a leitura seguinte falhar com [`SOURCE_KEY_CONFLICT`](/pt-BR/docs/error-codes#source_key_conflict). Caso contrário, adicione as chaves novas à mão.
 
 ### O que ele relata em vez de adivinhar
 

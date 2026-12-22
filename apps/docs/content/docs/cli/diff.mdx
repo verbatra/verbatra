@@ -103,7 +103,7 @@ With several `files.pattern` entries, a locale can also list three file-level fi
 
 | List | Meaning |
 | --- | --- |
-| `misplaced` | a translated key sits in a target file other than the one its source key belongs to; it counts as pending, because a [`verbatra translate`](/docs/cli/translate) run moves it without a provider call |
+| `misplaced` | a translated key sits in a target file other than the one its source key belongs to; it counts as pending, because a [`verbatra translate`](/docs/cli/translate) run moves it without a provider call, unless its source text also changed |
 | `strayCopies` (shown as `stray copy`) | the owning file and another file both hold the key; the owner's value wins and the other copy is an orphan of its own file |
 | `orphanedIn` (shown as `orphaned in`) | the target files that hold each orphaned key |
 

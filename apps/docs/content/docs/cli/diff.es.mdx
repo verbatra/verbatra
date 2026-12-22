@@ -103,7 +103,7 @@ Con varios patrones en `files.pattern`, un locale también puede listar tres hal
 
 | Lista | Significado |
 | --- | --- |
-| `misplaced` | una clave traducida está en un archivo de destino distinto de aquel al que pertenece su clave de origen; cuenta como pendiente, porque una ejecución de [`verbatra translate`](/es/docs/cli/translate) la mueve sin llamar al proveedor |
+| `misplaced` | una clave traducida está en un archivo de destino distinto de aquel al que pertenece su clave de origen; cuenta como pendiente, porque una ejecución de [`verbatra translate`](/es/docs/cli/translate) la mueve sin llamar al proveedor, salvo que su texto de origen también haya cambiado |
 | `strayCopies` (se muestra como `stray copy`) | el archivo propietario y otro archivo tienen la clave; vale el valor del propietario y la otra copia es una huérfana de su propio archivo |
 | `orphanedIn` (se muestra como `orphaned in`) | los archivos de destino que contienen cada clave huérfana |
 

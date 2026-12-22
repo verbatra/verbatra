@@ -93,7 +93,7 @@ t<string>("nav.next");                      // explicit type argument
 
 <AvailableFrom version="0.15.0" />
 
-`files.pattern` に複数のエントリがある場合、コードで見つかった新しいキーには所有するファイルがないため、`extract` は書き込みを拒否します。ソースルートを読む前に、終了コード `2` と [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/ja/docs/error-codes#extract_multi_pattern_unsupported) で終わります。`--dry-run` は受け付けられ、コードをすべてのソースファイルとまとめて比較します。書き込むには、場所ごとに専用の設定と `--cwd` を付けて `extract` を実行してください。
+`files.pattern` に複数のエントリがある場合、コードで見つかった新しいキーには所有するファイルがないため、`extract` は書き込みを拒否します。ソースルートを読む前に、終了コード `2` と [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/ja/docs/error-codes#extract_multi_pattern_unsupported) で終わります。`--dry-run` は受け付けられ、コードをすべてのソースファイルとまとめて比較します。書き込むには、場所ごとに専用の設定と `--cwd` を付けて `extract` を実行してください。各スキャンが自分のカタログのキーだけを見つけるようにしてください。別のカタログにすでにあるキーがあると、次の読み取りは [`SOURCE_KEY_CONFLICT`](/ja/docs/error-codes#source_key_conflict) で失敗します。そうでなければ、新しいキーは手で追加します。
 
 ### 推測せずに報告するもの
 

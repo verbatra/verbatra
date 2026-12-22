@@ -93,7 +93,7 @@ Los catálogos `xliff` y `apple-xcstrings` nunca se crean desde cero: crea prime
 
 <AvailableFrom version="0.15.0" />
 
-Con varios patrones en `files.pattern`, una clave nueva encontrada en el código no tiene archivo propietario, así que `extract` se niega a escribir: termina con `2` y [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/es/docs/error-codes#extract_multi_pattern_unsupported) antes de leer ninguna raíz de código. `--dry-run` se acepta y compara el código con todos los archivos de origen juntos. Para escribir, ejecuta `extract` una vez por ubicación con su propia configuración y `--cwd`.
+Con varios patrones en `files.pattern`, una clave nueva encontrada en el código no tiene archivo propietario, así que `extract` se niega a escribir: termina con `2` y [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/es/docs/error-codes#extract_multi_pattern_unsupported) antes de leer ninguna raíz de código. `--dry-run` se acepta y compara el código con todos los archivos de origen juntos. Para escribir, ejecuta `extract` una vez por ubicación con su propia configuración y `--cwd`, y asegúrate de que cada escaneo encuentre solo las claves de su propio catálogo: una clave que ya está en otro catálogo hace fallar la siguiente lectura con [`SOURCE_KEY_CONFLICT`](/es/docs/error-codes#source_key_conflict). Si no, añade las claves nuevas a mano.
 
 ### Qué informa en lugar de adivinar
 

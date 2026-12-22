@@ -69,7 +69,7 @@ out of sync (run verbatra translate to update)
 
 <AvailableFrom version="0.15.0" />
 
-Con varios patrones en `files.pattern`, `check` también lista cada clave traducida que está en un archivo de destino distinto de aquel al que pertenece su clave de origen. No falta ni está obsoleta, pero su locale queda desincronizado y el comando termina con `1` hasta que [`verbatra translate`](/es/docs/cli/translate) la mueva, sin llamar al proveedor:
+Con varios patrones en `files.pattern`, `check` también lista cada clave traducida que está en un archivo de destino distinto de aquel al que pertenece su clave de origen. No falta ni está obsoleta, pero su locale queda desincronizado y el comando termina con `1` hasta que [`verbatra translate`](/es/docs/cli/translate) la mueva; mover no requiere llamar al proveedor, pero una clave cuyo texto de origen también cambió se traduce:
 
 ```text output
   en: 0 missing, 0 stale, 4 up-to-date (out of sync)
@@ -79,7 +79,7 @@ misplaced keys (verbatra translate moves them without a provider call)
     foot is in a/en/mail.json, belongs in b/en/mail.json
 ```
 
-Con `--json`, el locale incluye `misplaced: { key, expectedIn, foundIn }[]`, con rutas relativas a la raíz del proyecto; con un solo patrón el campo no existe. `--file` informa lo mismo para su locale. [`verbatra diff`](/es/docs/cli/diff#several-file-patterns) también lista copias sueltas y los archivos de cada clave huérfana.
+Con `--json`, el locale incluye `misplaced: { key, expectedIn, foundIn }[]`, con rutas relativas a la raíz del proyecto; con un solo patrón el campo no existe. `--file` informa solo de las claves mal ubicadas que están en el archivo que comprueba, así que un archivo limpio no deja limpio el locale. [`verbatra diff`](/es/docs/cli/diff#several-file-patterns) también lista copias sueltas y los archivos de cada clave huérfana.
 
 ### Informe de consistencia
 
@@ -242,7 +242,7 @@ interface LocaleCheckSummary {
   missing: number;              // en el origen, ausente del destino
   stale: number;                // el origen cambió desde la última traducción
   upToDate: number;
-  inSync: boolean;              // missing === 0 && stale === 0
+  inSync: boolean;              // missing === 0 && stale === 0 && no misplaced key
   emptySource?: number;         // valor de origen vacío: nunca falta ni está obsoleto
   misplaced?: MisplacedKey[];  // solo con varios patrones
   provenance?: ProvenanceSummary; // recuentos por origen y estado de revisión

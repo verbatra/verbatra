@@ -69,7 +69,7 @@ out of sync (run verbatra translate to update)
 
 <AvailableFrom version="0.15.0" />
 
-当 `files.pattern` 有多个条目时，`check` 还会列出每个位于目标文件中、但不是其源键所属文件的已翻译键。它既不缺失也不过期，但其语言环境会不同步，命令以退出码 `1` 结束，直到 [`verbatra translate`](/zh-CN/docs/cli/translate) 在不调用提供商的情况下把它移走：
+当 `files.pattern` 有多个条目时，`check` 还会列出每个位于目标文件中、但不是其源键所属文件的已翻译键。它既不缺失也不过期，但其语言环境会不同步，命令以退出码 `1` 结束，直到 [`verbatra translate`](/zh-CN/docs/cli/translate) 把它移走；移动本身不需要调用提供商，但源文本也变了的键会被翻译：
 
 ```text output
   en: 0 missing, 0 stale, 4 up-to-date (out of sync)
@@ -79,7 +79,7 @@ misplaced keys (verbatra translate moves them without a provider call)
     foot is in a/en/mail.json, belongs in b/en/mail.json
 ```
 
-使用 `--json` 时，语言环境带有 `misplaced: { key, expectedIn, foundIn }[]`，路径相对于项目根目录；单个模式时没有该字段。`--file` 为其语言环境报告同样的内容。[`verbatra diff`](/zh-CN/docs/cli/diff#several-file-patterns) 还会列出多余副本和每个孤立键所在的文件。
+使用 `--json` 时，语言环境带有 `misplaced: { key, expectedIn, foundIn }[]`，路径相对于项目根目录；单个模式时没有该字段。`--file` 只报告所检查文件中的错放键，所以文件结果干净并不代表语言环境干净。[`verbatra diff`](/zh-CN/docs/cli/diff#several-file-patterns) 还会列出多余副本和每个孤立键所在的文件。
 
 ### 一致性报告
 
@@ -242,7 +242,7 @@ interface LocaleCheckSummary {
   missing: number;              // 源中有，目标中没有
   stale: number;                // 源在上次翻译之后已更改
   upToDate: number;
-  inSync: boolean;              // missing === 0 && stale === 0
+  inSync: boolean;              // missing === 0 && stale === 0 && no misplaced key
   emptySource?: number;         // 源值为空：从不算缺失或过期
   misplaced?: MisplacedKey[];  // 仅在有多个模式时
   provenance?: ProvenanceSummary; // 按来源和审校状态的计数
