@@ -295,6 +295,25 @@ describe("git flows over several patterns", () => {
     ]);
   });
 
+  it("keeps the truncation of a file scanned earlier when a later file holds the history", async () => {
+    const fx = await twoFileRepo();
+    const filler = "x".repeat(4_300_000);
+    await fx.write("a/de.json", json({ one: "Eins", gone: "Weg", filler }));
+    await fx.write("b/de.json", json({ two: "Zwei", gone: "Weg" }));
+    await fx.commitAll("add gone");
+    await fx.write("a/de.json", json({ one: "Eins" }));
+    await fx.write("b/de.json", json({ two: "Zwei" }));
+    await fx.commitAll("remove gone");
+
+    const history = await keyHistory({ config: CONFIG, cwd: fx.root, locale: "de", key: "gone" });
+
+    expect(history).toMatchObject({ available: true, truncated: true });
+    expect(history.available && history.revisions.map((revision) => revision.subject)).toEqual([
+      "add gone",
+    ]);
+    expect(history.available && history.unreadableRevisions).toBeGreaterThan(0);
+  });
+
   it("answers a key that never existed as a single pattern does", async () => {
     const fx = await twoFileRepo();
     const single = await makeGitFixture();

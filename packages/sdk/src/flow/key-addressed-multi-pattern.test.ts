@@ -521,12 +521,17 @@ describe("workbook exchange over several patterns", () => {
     await put(dir, B_DE, { delta: "[de] Delta" });
     const handoff = await filledHandoff(dir, ["alpha", "gamma"]);
     await chmod(join(dir, "b/de"), 0o500);
+    let summary: Awaited<ReturnType<typeof importWorkbook>>;
     try {
-      await importWorkbook({ config: arrayConfig(), cwd: dir, workbook: handoff });
+      summary = await importWorkbook({ config: arrayConfig(), cwd: dir, workbook: handoff });
     } finally {
       await chmod(join(dir, "b/de"), 0o700);
     }
 
+    expect(summary.failed).toEqual(["de"]);
+    expect(summary.locales[0]?.error?.message).toContain(B_DE);
+    expect(await tree(dir, A_DE)).toMatchObject({ alpha: "IMPORT Alpha" });
+    expect(await tree(dir, B_DE)).not.toHaveProperty("gamma");
     const lock = JSON.parse(await text(dir, LOCK)) as { locales: { de: Record<string, string> } };
     expect(Object.keys(lock.locales.de).sort()).toEqual(["alpha", "beta", "delta", "gamma"]);
   });
