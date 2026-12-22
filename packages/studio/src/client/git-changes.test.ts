@@ -475,6 +475,17 @@ describe("rows over several patterns", () => {
     expect(rows.map((row) => row.scope)).toEqual(["a", "b"]);
   });
 
+  it("tells the files of one locale apart even when another locale differs first", () => {
+    const rows = changeRows([
+      { ...file("locales/de/a.json", ["de"]), pattern: "p1" },
+      { ...file("locales/de/b.json", ["de"]), pattern: "p2" },
+      { ...file("locales/fr/a.json", ["fr"]), pattern: "p1" },
+      { ...file("locales/fr/b.json", ["fr"]), pattern: "p2" },
+    ]);
+
+    expect(rows.map((row) => row.scope)).toEqual(["a.json", "b.json", "a.json", "b.json"]);
+  });
+
   it("labels a lone pattern file by its top-level segment and a plain file by nothing", () => {
     const [lone] = changeRows([{ ...file("a/de.json", ["de"]), pattern: "p1" }]);
     const [plain] = changeRows([file("locales/de.json", ["de"])]);

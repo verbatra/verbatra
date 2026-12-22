@@ -640,7 +640,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
           }),
         ],
         protected: protectedEntries(protection.reasons, plannedSuggestions(protection.suggest)),
-        relocated: [...resolved.relocate.keys()].filter((key) => !translated.includes(key)).sort(),
+        relocated: [...resolved.relocate.keys()].filter((key) => !toTranslate.includes(key)).sort(),
       }),
       lockEntries: {},
       provenance: { records: new Map() },

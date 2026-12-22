@@ -1034,15 +1034,42 @@ export async function keyHistory(
   if (ownership.kind === "owned") {
     return historyOfFile(input, deps, environment, paths[ownership.index]);
   }
+  const shared = {
+    ...environment,
+    limits: { ...limits, budget: Math.floor(limits.budget / paths.length) },
+  };
   const results: KeyHistoryResult[] = [];
   for (const path of paths) {
-    results.push(await historyOfFile(input, deps, environment, path));
+    results.push(await historyOfFile(input, deps, shared, path));
   }
-  const found = results.find(
+  const position = results.findIndex(
     (result) =>
       result.available && (result.revisions.length > 0 || result.workingTree !== undefined),
   );
-  return found ?? (results[0] as KeyHistoryResult);
+  const found = results[position];
+  return found?.available === true
+    ? withEarlierIncompleteness(found, results.slice(0, position))
+    : (results[0] as KeyHistoryResult);
+}
+
+function withEarlierIncompleteness(
+  found: Extract<KeyHistoryResult, { readonly available: true }>,
+  earlier: readonly KeyHistoryResult[],
+): KeyHistoryResult {
+  const scanned = earlier.filter(
+    (result): result is Extract<KeyHistoryResult, { readonly available: true }> => result.available,
+  );
+  const reasons = new Set([...found.truncatedBy, ...scanned.flatMap((r) => r.truncatedBy)]);
+  const truncatedBy = KEY_HISTORY_TRUNCATION_REASONS.filter((reason) => reasons.has(reason));
+  return {
+    ...found,
+    truncated: truncatedBy.length > 0 || found.truncated,
+    truncatedBy,
+    unreadableRevisions: scanned.reduce(
+      (sum, r) => sum + r.unreadableRevisions,
+      found.unreadableRevisions,
+    ),
+  };
 }
 
 interface HistoryEnvironment {
