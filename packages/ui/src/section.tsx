@@ -9,11 +9,19 @@ export const microLabelClassName =
 export function MonoValue({
   children,
   breakAnywhere = false,
+  wrapAnywhere = false,
 }: {
   readonly children: ReactNode;
   readonly breakAnywhere?: boolean;
+  readonly wrapAnywhere?: boolean;
 }): ReactNode {
-  return <span className={cn("font-mono", breakAnywhere && "break-all")}>{children}</span>;
+  return (
+    <span
+      className={cn("font-mono", breakAnywhere && "break-all", wrapAnywhere && "wrap-anywhere")}
+    >
+      {children}
+    </span>
+  );
 }
 
 export function Container({ children }: { readonly children: ReactNode }): ReactNode {

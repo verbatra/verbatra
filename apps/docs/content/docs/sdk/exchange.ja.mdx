@@ -85,6 +85,22 @@ function formatPatterns(pattern: string | readonly string[]): string;
 
 **戻り値**： `string`
 
+### projectFilePatterns
+
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` を、出力が報告する形に変換します。`pattern` は先頭のパターンで、`patterns` は `files.pattern` が 2 件以上のリストの場合にのみ全パターンを列挙します。1 つの文字列や 1 件のリストでは `patterns` フィールドは付きません。任意の `transform` は各パターンに適用され、たとえば秘匿化に使えます。
+
+```ts title="シグネチャ"
+function projectFilePatterns(
+  pattern: string | readonly string[],
+  transform?: (entry: string) => string,
+): ProjectedFilePatterns;
+```
+
+**戻り値**： `ProjectedFilePatterns`
+
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

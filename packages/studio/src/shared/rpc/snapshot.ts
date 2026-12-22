@@ -33,7 +33,7 @@ export interface ProjectSnapshotResult {
   readonly sourceLocale: string;
   readonly targetLocales: readonly string[];
   readonly format: FormatId;
-  readonly files: { readonly pattern: string };
+  readonly files: { readonly pattern: string; readonly patterns?: readonly string[] };
   readonly provider: { readonly id: ProviderId };
   readonly configSource: string;
   readonly glossary: GlossaryIndicator;

@@ -40,6 +40,7 @@ Chaque code d'erreur avec sa famille et les codes de sortie avec lesquels il peu
 | [`INVALID_SEVERITY`](#invalid_severity) | CLI | `2` |
 | [`LAYOUT_AMBIGUOUS`](#layout_ambiguous) | CLI | `2` |
 | [`MISSING_OPTIONS`](#missing_options) | CLI | `2` |
+| [`PACKAGE_OUTDATED`](#package_outdated) | CLI | `2` |
 | [`REDACTION_UNSUPPORTED`](#redaction_unsupported) | CLI | `2` |
 | [`USAGE_ERROR`](#usage_error) | CLI | `2` |
 | [`CONFIG_NOT_FOUND`](#config_not_found) | SDK | `2` ou `1` |
@@ -275,6 +276,13 @@ Une option d'`init` ne correspond pas au fournisseur ou est mal formée : `--bas
 
 - **Levé par** : `init`
 - **Étape suivante** : Pass the flags the message names, or --yes where the message offers it.
+
+### PACKAGE_OUTDATED
+
+`studio` ou `mcp` a chargé un `@verbatra/studio` ou `@verbatra/mcp` plus ancien qui ne prend pas en charge une liste dans `files.pattern`, et la config en utilise une ; le serveur a été arrêté avant de servir quoi que ce soit. <AvailableFrom version="0.15.0" />
+
+- **Levé par** : `studio`, `mcp`
+- **Étape suivante** : Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 

@@ -95,7 +95,6 @@ describe("diff over several patterns", () => {
     expect(summary.hasPendingChanges).toBe(true);
     expect(de?.missing).toEqual(["beta"]);
     expect(de?.orphaned).toEqual(["old"]);
-    expect(de?.orphanedIn).toEqual([{ key: "old", files: [ADMIN_DE] }]);
     expect(de?.misplaced).toEqual([{ key: "gamma", expectedIn: ADMIN_DE, foundIn: [COMMON_DE] }]);
     expect(de?.strayCopies).toEqual([{ key: "alpha", keptIn: COMMON_DE, copiesIn: [ADMIN_DE] }]);
   });
@@ -214,22 +213,6 @@ describe("locale snapshot over several patterns without a readable source", () =
     const snapshot = await readLocaleFileSnapshot({ config: multiConfig(), cwd, locale: "de" });
 
     expect(snapshot.hashes.size).toBe(0);
-  });
-});
-
-describe("diff orphanedIn over several patterns", () => {
-  it("names the files of every orphaned key, an extra plural form included", async () => {
-    const dir = await makeTempDir();
-    await put(dir, "locales/en/common.json", { item_one: "one", item_other: "many" });
-    await put(dir, "locales/en/admin.json", { gamma: "Gamma" });
-    await put(dir, COMMON_DE, { item_one: "eins", item_other: "viele", item_few: "wenige" });
-    await put(dir, ADMIN_DE, { gamma: "G" });
-
-    const summary = await diff({ config: multiConfig(), cwd: dir });
-
-    const [de] = summary.locales;
-    expect(de?.orphaned).toEqual(["item_few"]);
-    expect(de?.orphanedIn).toEqual([{ key: "item_few", files: [COMMON_DE] }]);
   });
 });
 

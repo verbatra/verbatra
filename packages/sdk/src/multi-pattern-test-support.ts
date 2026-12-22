@@ -4,16 +4,24 @@ import { dirname, join, relative } from "node:path";
 import { expect } from "vitest";
 import type { VerbatraConfig } from "./config/schema.js";
 import { exportWorkbook } from "./flow/workbook/export-workbook.js";
+import { serializeLockFile } from "./lock/lock-file.js";
+import { type ProvenanceFile, serializeProvenanceFile } from "./lock/provenance-file.js";
+import type { LockFile } from "./lock/types.js";
+import { baseConfig } from "./test-support.js";
 
 export interface MailUnit {
   readonly id: string;
   readonly directory: string;
   readonly source: Readonly<Record<string, unknown>>;
   readonly seeded: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly lock?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly provenance?: ProvenanceFile["locales"];
 }
 
 export const MAIL_SOURCE_LOCALE = "de";
 export const MAIL_TARGET_LOCALES: readonly string[] = ["en", "fr"];
+
+const STALE_HASH = "0000000000000001";
 
 export const MAIL_UNITS: readonly MailUnit[] = [
   {
@@ -27,12 +35,28 @@ export const MAIL_UNITS: readonly MailUnit[] = [
       resetPassword: { subject: "Passwort zuruecksetzen" },
     },
     seeded: { en: { resetPassword: { subject: "Reset password" } } },
+    lock: { en: { "resetPassword.subject": STALE_HASH } },
+    provenance: {
+      en: {
+        "resetPassword.subject": {
+          origin: "human",
+          valueHash: "0000000000000002",
+          reviewState: "unreviewed",
+        },
+      },
+    },
   },
   {
     id: "shared",
     directory: "src/shared/infrastructure/templates/translations",
-    source: { footer: "Gesendet mit Verbatra", unsubscribe: "Abmelden" },
-    seeded: { en: { unsubscribe: "Unsubscribe" } },
+    source: {
+      footer: "Gesendet mit Verbatra",
+      unsubscribe: "Abmelden",
+      digest_one: "{{count}} neue Nachricht",
+      digest_other: "{{count}} neue Nachrichten",
+    },
+    seeded: { en: { unsubscribe: "Unsubscribe", footer: "Sent with Verbatra" } },
+    lock: { en: { footer: STALE_HASH } },
   },
   {
     id: "alerting",
@@ -43,7 +67,7 @@ export const MAIL_UNITS: readonly MailUnit[] = [
         body: "Der Dienst {{service}} ist gestoert.",
       },
     },
-    seeded: {},
+    seeded: { en: { legacy: "Old notice" } },
   },
 ];
 
@@ -54,13 +78,12 @@ export function unitPattern(unit: MailUnit): string {
 export function mailConfig(units: readonly MailUnit[]): VerbatraConfig {
   const patterns = units.map(unitPattern);
   const [only] = patterns;
-  return {
+  return baseConfig({
     sourceLocale: MAIL_SOURCE_LOCALE,
     targetLocales: [...MAIL_TARGET_LOCALES],
-    format: "i18next-json",
     files: { pattern: patterns.length === 1 && only !== undefined ? only : patterns },
-    provider: { id: "anthropic", options: { model: "test-model", maxTokens: 256 } },
-  } as VerbatraConfig;
+    generatePlurals: true,
+  });
 }
 
 function json(value: unknown): string {
@@ -79,6 +102,22 @@ export async function seedMailProject(root: string, units: readonly MailUnit[]):
       await put(root, `${unit.directory}/${locale}/mail.json`, json(entries));
     }
   }
+  const lock = units.map((unit) => unit.lock ?? {}).reduce(deepUnion, {});
+  const provenance = units.map((unit) => unit.provenance ?? {}).reduce(deepUnion, {});
+  if (Object.keys(lock).length > 0) {
+    await put(
+      root,
+      "verbatra.lock.json",
+      serializeLockFile({ version: 1, locales: lock as LockFile["locales"] }),
+    );
+  }
+  if (Object.keys(provenance).length > 0) {
+    await put(
+      root,
+      "verbatra.provenance.json",
+      serializeProvenanceFile({ version: 1, locales: provenance as ProvenanceFile["locales"] }),
+    );
+  }
   await put(root, ".verbatrarc.json", json(mailConfig(units)));
 }
 
@@ -95,7 +134,9 @@ export interface HarnessArtifacts {
   readonly result: unknown;
   readonly files: Readonly<Record<string, string>>;
   readonly lock: unknown;
+  readonly lockText: string | null;
   readonly provenance: unknown;
+  readonly provenanceText: string | null;
   readonly cache: unknown;
 }
 
@@ -111,6 +152,7 @@ export interface HarnessOutcome {
 }
 
 const TIMESTAMP = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g;
+const DURATION = /"durationMs":\s*\d+/g;
 const LOCK_FILE = "verbatra.lock.json";
 const PROVENANCE_FILE = "verbatra.provenance.json";
 const CACHE_FILE = "verbatra.cache.json";
@@ -132,44 +174,44 @@ function normalizeText(text: string, roots: readonly string[]): string {
   for (const root of roots) {
     out = out.split(root).join("<ROOT>");
   }
-  return out.replace(TIMESTAMP, "<TIMESTAMP>").replace(/"durationMs":\s*\d+/g, '"durationMs":0');
+  return out.replace(TIMESTAMP, "<TIMESTAMP>").replace(DURATION, '"durationMs":0');
 }
 
-function normalizeDelimited(text: string): string {
+function sortedDelimited(text: string): string {
   const [header, ...rows] = text.split("\n").filter((line) => line !== "");
-  return [header, ...rows.sort()].join("\n");
+  return `${[header, ...rows.sort()].join("\n")}\n`;
 }
 
-function parseOrAbsent(text: string | undefined, roots: readonly string[]): unknown {
-  return text === undefined ? null : JSON.parse(normalizeText(text, roots));
+function parseOrAbsent(text: string | null): unknown {
+  return text === null ? null : JSON.parse(text);
 }
 
-async function collect(root: string, result: unknown): Promise<HarnessArtifacts> {
+export async function collectArtifacts(root: string, result: unknown): Promise<HarnessArtifacts> {
   const roots = [root];
   const files: Record<string, string> = {};
-  let lock: string | undefined;
-  let provenance: string | undefined;
-  let cache: string | undefined;
+  let lockText: string | null = null;
+  let provenanceText: string | null = null;
+  let cacheText: string | null = null;
   for (const file of await listFiles(root)) {
-    const text = await readFile(join(root, file), "utf8");
+    const text = normalizeText(await readFile(join(root, file), "utf8"), roots);
     if (file === LOCK_FILE) {
-      lock = text;
+      lockText = text;
     } else if (file === PROVENANCE_FILE) {
-      provenance = text;
+      provenanceText = text;
     } else if (file === CACHE_FILE) {
-      cache = text;
+      cacheText = text;
     } else {
-      files[file] = file.endsWith(".csv")
-        ? normalizeDelimited(normalizeText(text, roots))
-        : normalizeText(text, roots);
+      files[file] = text;
     }
   }
   return {
     result: JSON.parse(normalizeText(JSON.stringify(result ?? null), roots)),
     files,
-    lock: parseOrAbsent(lock, roots),
-    provenance: parseOrAbsent(provenance, roots),
-    cache: parseOrAbsent(cache, roots),
+    lock: parseOrAbsent(lockText),
+    lockText,
+    provenance: parseOrAbsent(provenanceText),
+    provenanceText,
+    cache: parseOrAbsent(cacheText),
   };
 }
 
@@ -181,136 +223,296 @@ function hasLocale(value: unknown): value is Record<string, unknown> & { locale:
   return isRecord(value) && typeof value.locale === "string";
 }
 
-function sortedByJson(values: readonly unknown[]): unknown[] {
-  return [...values].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+const LOCALE_ID_LISTS = new Set(["succeeded", "partial", "failed"]);
+const STATUS_ORDER = ["succeeded", "partial", "failed"];
+const IDENTICAL_FIELDS = new Set(["dryRun", "mode", "locale", "path", "format", "version"]);
+
+function fail(field: string, why: string): never {
+  throw new Error(`I2 harness: no merge rule for field "${field}" (${why}); add one`);
 }
 
-function mergeArrays(values: readonly (readonly unknown[])[]): unknown {
-  const all = values.flat();
-  if (all.length > 0 && all.every(hasLocale)) {
-    const byLocale = new Map<string, unknown[]>();
-    for (const item of all) {
-      byLocale.set(item.locale, [...(byLocale.get(item.locale) ?? []), item]);
+function allOf<T>(
+  values: readonly unknown[],
+  guard: (value: unknown) => value is T,
+): values is T[] {
+  return values.length > 0 && values.every(guard);
+}
+
+const isNumber = (value: unknown): value is number => typeof value === "number";
+const isString = (value: unknown): value is string => typeof value === "string";
+const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
+const isArray = (value: unknown): value is unknown[] => Array.isArray(value);
+
+function uniqueInOrder(values: readonly unknown[]): unknown[] {
+  const seen = new Set<string>();
+  return values.filter((value) => {
+    const id = JSON.stringify(value);
+    if (seen.has(id)) {
+      return false;
     }
-    return [...byLocale.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, group]) => mergeSummaries(group));
-  }
-  return sortedByJson(all);
+    seen.add(id);
+    return true;
+  });
 }
 
-function mergeRecords(values: readonly Record<string, unknown>[]): unknown {
-  const keys = [...new Set(values.flatMap((value) => Object.keys(value)))].sort();
+function noticeId(notice: unknown): string {
+  const record = isRecord(notice) ? notice : {};
+  return JSON.stringify([record.code, record.locale, record.message]);
+}
+
+function mergeNotices(lists: readonly unknown[][]): unknown[] {
+  const seen = new Set<string>();
+  return lists.flat().filter((notice) => {
+    const id = noticeId(notice);
+    if (seen.has(id)) {
+      return false;
+    }
+    seen.add(id);
+    return true;
+  });
+}
+
+function mergeStatus(values: readonly string[]): string {
+  const ranks = values.map((value) => STATUS_ORDER.indexOf(value));
+  if (ranks.includes(-1)) {
+    fail("status", `unknown status in ${JSON.stringify(values)}`);
+  }
+  return STATUS_ORDER[Math.max(...ranks)] ?? fail("status", "empty");
+}
+
+function mergeLocaleEntries(
+  items: readonly (Record<string, unknown> & { locale: string })[],
+): unknown[] {
+  const byLocale = new Map<string, Record<string, unknown>[]>();
+  for (const item of items) {
+    byLocale.set(item.locale, [...(byLocale.get(item.locale) ?? []), item]);
+  }
+  return [...byLocale.values()].map((group) => mergeRecords(group));
+}
+
+export const SORTED_LIST_FIELDS: ReadonlySet<string> = new Set([
+  "missing",
+  "changed",
+  "orphaned",
+  "unchanged",
+  "emptySource",
+  "pruned",
+  "cacheHits",
+  "fuzzyHits",
+  "generated",
+  "integrityMismatches",
+  "integrityRefusals",
+  "providerFailures",
+  "budgetWithheld",
+  "sensitiveWithheld",
+  "unfilled",
+  "protected",
+  "needsReview",
+  "incompletePlurals",
+]);
+
+export const ORDERED_LIST_FIELDS: ReadonlySet<string> = new Set([
+  "translated",
+  "invalidIcuSource",
+  "malformedRows",
+  "duplicateKeys",
+  "copied",
+  "unreviewed",
+]);
+
+function sortKeyOf(item: unknown): string {
+  if (isString(item)) {
+    return item;
+  }
+  if (isRecord(item) && isString(item.key)) {
+    return item.key;
+  }
+  return fail("<sorted list>", `item has no sort key: ${JSON.stringify(item)}`);
+}
+
+function sortedUnion(lists: readonly unknown[][]): unknown[] {
+  return uniqueInOrder(lists.flat())
+    .map((item) => ({ item, key: sortKeyOf(item) }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map(({ item }) => item);
+}
+
+function mergeArrayField(field: string, lists: readonly unknown[][]): unknown {
+  if (field === "locales") {
+    const entries = lists.flat();
+    return entries.every(hasLocale)
+      ? mergeLocaleEntries(entries)
+      : fail(field, "entries without a locale");
+  }
+  if (LOCALE_ID_LISTS.has(field)) {
+    return uniqueInOrder(lists.flat());
+  }
+  if (field === "notices") {
+    return mergeNotices(lists);
+  }
+  if (SORTED_LIST_FIELDS.has(field)) {
+    return sortedUnion(lists);
+  }
+  if (ORDERED_LIST_FIELDS.has(field)) {
+    return lists.flat();
+  }
+  return fail(field, "unknown list field");
+}
+
+export function mergeField(field: string, values: readonly unknown[]): unknown {
+  if (field === "inSync" && allOf(values, isBoolean)) {
+    return values.every(Boolean);
+  }
+  if (field === "hasPendingChanges" && allOf(values, isBoolean)) {
+    return values.some(Boolean);
+  }
+  if (field === "status" && allOf(values, isString)) {
+    return mergeStatus(values);
+  }
+  if (IDENTICAL_FIELDS.has(field)) {
+    return requireIdentical(field, values);
+  }
+  if (allOf(values, isArray)) {
+    return mergeArrayField(field, values);
+  }
+  if (allOf(values, isNumber)) {
+    return values.reduce((sum, value) => sum + value, 0);
+  }
+  if (allOf(values, isRecord)) {
+    return mergeRecords(values);
+  }
+  return requireIdentical(field, values);
+}
+
+function requireIdentical(field: string, values: readonly unknown[]): unknown {
+  const distinct = uniqueInOrder(values);
+  return distinct.length === 1
+    ? distinct[0]
+    : fail(field, `values differ: ${JSON.stringify(distinct)}`);
+}
+
+function mergeRecords(values: readonly Record<string, unknown>[]): Record<string, unknown> {
+  const keys = [...new Set(values.flatMap((value) => Object.keys(value)))];
   return Object.fromEntries(
     keys.map((key) => [
       key,
-      mergeSummaries(values.flatMap((value) => (key in value ? [value[key]] : []))),
+      mergeField(
+        key,
+        values.flatMap((value) => (key in value ? [value[key]] : [])),
+      ),
     ]),
   );
 }
 
-export function mergeSummaries(values: readonly unknown[]): unknown {
-  const [first] = values;
-  if (values.every((value) => typeof value === "number")) {
-    return (values as readonly number[]).reduce((sum, value) => sum + value, 0);
+export function mergeSingleResults(results: readonly unknown[]): unknown {
+  if (allOf(results, isRecord)) {
+    return mergeRecords(results);
   }
-  if (values.every(Array.isArray)) {
-    return mergeArrays(values as readonly (readonly unknown[])[]);
-  }
-  if (values.every(isRecord)) {
-    return mergeRecords(values);
-  }
-  const distinct = [...new Set(values.map((value) => JSON.stringify(value)))];
-  return distinct.length === 1 ? first : { mixed: distinct };
+  return fail("<result>", "results are not records");
 }
 
-function deepUnion(left: unknown, right: unknown): unknown {
-  if (isRecord(left) && isRecord(right)) {
-    const out: Record<string, unknown> = { ...left };
-    for (const [key, value] of Object.entries(right)) {
-      out[key] = key in left ? deepUnion(left[key], value) : value;
+export function deepUnion(left: unknown, right: unknown): Record<string, unknown> {
+  if (!isRecord(left) || !isRecord(right)) {
+    throw new Error("I2 harness: deepUnion needs two records");
+  }
+  const out: Record<string, unknown> = { ...left };
+  for (const [key, value] of Object.entries(right)) {
+    if (!(key in left)) {
+      out[key] = value;
+    } else if (isRecord(left[key]) && isRecord(value)) {
+      out[key] = deepUnion(left[key], value);
+    } else if (JSON.stringify(left[key]) !== JSON.stringify(value)) {
+      throw new Error(
+        `I2 harness: conflicting values ${JSON.stringify(left[key])} and ${JSON.stringify(value)} at "${key}"`,
+      );
     }
-    return out;
   }
-  if (JSON.stringify(left) !== JSON.stringify(right)) {
-    throw new Error(
-      `I2 harness: conflicting values ${JSON.stringify(left)} and ${JSON.stringify(right)}`,
-    );
-  }
-  return left;
+  return out;
 }
 
-export function unionArtifacts(parts: readonly HarnessArtifacts[]): HarnessArtifacts {
+function unionState(values: readonly unknown[]): unknown {
+  const present = values.filter(isRecord);
+  return present.length === 0 ? null : present.reduce(deepUnion);
+}
+
+function unionFiles(parts: readonly HarnessArtifacts[]): Record<string, string> {
   const files: Record<string, string> = {};
   for (const part of parts) {
     for (const [file, text] of Object.entries(part.files)) {
       const held = files[file];
-      files[file] =
-        held === undefined || held === text
-          ? text
-          : file.endsWith(".csv")
-            ? normalizeDelimited(`${held}\n${text.split("\n").slice(1).join("\n")}`)
-            : `${held}\n<COLLISION>\n${text}`;
+      if (held === undefined || held === text) {
+        files[file] = text;
+      } else if (file.endsWith(".csv")) {
+        files[file] = sortedDelimited(`${held}${text.split("\n").slice(1).join("\n")}`);
+      } else {
+        files[file] = `${held}\n<COLLISION>\n${text}`;
+      }
     }
   }
-  const present = (pick: (part: HarnessArtifacts) => unknown): unknown[] =>
-    parts.map(pick).filter((value) => value !== null);
-  const merged = (pick: (part: HarnessArtifacts) => unknown): unknown => {
-    const values = present(pick);
-    return values.length === 0 ? null : values.reduce(deepUnion);
-  };
-  return {
-    result: mergeSummaries(parts.map((part) => part.result)),
-    files,
-    lock: merged((part) => part.lock),
-    provenance: merged((part) => part.provenance),
-    cache: merged((part) => part.cache),
-  };
+  return files;
 }
 
-async function buildHandoffs(
-  units: readonly MailUnit[],
-  singleRoots: readonly string[],
-  arrayRoot: string,
-): Promise<readonly string[]> {
-  const scratch = await mkdtemp(join(tmpdir(), "verbatra-i2-handoff-"));
-  const perUnit: string[] = [];
-  const merged = new Map<string, string[]>();
-  for (const [index, unit] of units.entries()) {
-    const root = join(scratch, unit.id);
-    await seedMailProject(root, [unit]);
-    const out = join(root, "export");
-    await exportWorkbook({ config: mailConfig([unit]), cwd: root, format: "csv", out });
-    for (const file of (await readdir(out)).sort()) {
-      const lines = (await readFile(join(out, file), "utf8")).split("\n").filter((l) => l !== "");
-      const [header, ...rows] = lines;
-      const filled = rows.map((row) => fillTranslation(row, file.replace(/\.csv$/, "")));
-      const target = join(singleRoots[index] ?? root, "handoff");
-      await mkdir(target, { recursive: true });
-      await writeFile(join(target, file), `${[header, ...filled].join("\n")}\n`, "utf8");
-      merged.set(file, [
-        ...(merged.get(file) ?? []),
-        ...(header === undefined ? [] : [header]),
-        ...filled,
-      ]);
-    }
-    perUnit.push(join(singleRoots[index] ?? root, "handoff"));
-  }
-  const arrayTarget = join(arrayRoot, "handoff");
-  await mkdir(arrayTarget, { recursive: true });
-  for (const [file, lines] of merged) {
-    const [header] = lines;
-    const rows = lines.filter((line) => line !== header);
-    await writeFile(join(arrayTarget, file), `${[header, ...rows].join("\n")}\n`, "utf8");
-  }
-  await rm(scratch, { recursive: true, force: true });
-  return perUnit;
+export function unionArtifacts(parts: readonly HarnessArtifacts[]): HarnessArtifacts {
+  const lock = unionState(parts.map((part) => part.lock)) as Record<string, unknown> | null;
+  const provenance = unionState(parts.map((part) => part.provenance)) as Record<
+    string,
+    unknown
+  > | null;
+  return {
+    result: mergeSingleResults(parts.map((part) => part.result)),
+    files: unionFiles(parts),
+    lock,
+    lockText: lock === null ? null : serializeLockFile(lock as unknown as LockFile),
+    provenance,
+    provenanceText:
+      provenance === null ? null : serializeProvenanceFile(provenance as unknown as ProvenanceFile),
+    cache: unionState(parts.map((part) => part.cache)),
+  };
 }
 
 function fillTranslation(row: string, locale: string): string {
   const cells = row.split(",");
   cells[4] = `${locale.toUpperCase()}: ${cells[1] ?? ""}`;
   return cells.join(",");
+}
+
+async function buildHandoffs(
+  units: readonly MailUnit[],
+  singleRoots: readonly string[],
+  arrayRoot: string,
+): Promise<void> {
+  const scratch = await mkdtemp(join(tmpdir(), "verbatra-i2-handoff-"));
+  try {
+    const merged = new Map<string, { header: string; rows: string[] }>();
+    for (const [index, unit] of units.entries()) {
+      const singleRoot = singleRoots[index];
+      if (singleRoot === undefined) {
+        throw new Error(`I2 harness: no single-pattern root for unit "${unit.id}"`);
+      }
+      const root = join(scratch, unit.id);
+      await seedMailProject(root, [unit]);
+      const out = join(root, "export");
+      await exportWorkbook({ config: mailConfig([unit]), cwd: root, format: "csv", out });
+      const target = join(singleRoot, "handoff");
+      await mkdir(target, { recursive: true });
+      for (const file of (await readdir(out)).filter((name) => name.endsWith(".csv")).sort()) {
+        const [header = "", ...rows] = (await readFile(join(out, file), "utf8"))
+          .split("\n")
+          .filter((line) => line !== "");
+        const filled = rows.map((row) => fillTranslation(row, file.replace(/\.csv$/, "")));
+        await writeFile(join(target, file), `${[header, ...filled].join("\n")}\n`, "utf8");
+        const held = merged.get(file) ?? { header, rows: [] };
+        merged.set(file, { header, rows: [...held.rows, ...filled] });
+      }
+    }
+    const arrayTarget = join(arrayRoot, "handoff");
+    await mkdir(arrayTarget, { recursive: true });
+    for (const [file, { header, rows }] of merged) {
+      await writeFile(join(arrayTarget, file), `${[header, ...rows].join("\n")}\n`, "utf8");
+    }
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
 }
 
 interface Project {
@@ -320,11 +522,26 @@ interface Project {
   readonly withHandoff: boolean;
 }
 
+function expectI2Conditions(units: readonly MailUnit[]): void {
+  for (const config of [mailConfig(units), ...units.map((unit) => mailConfig([unit]))]) {
+    expect(config.maxTokens).toBeUndefined();
+    expect(config.budgetBehavior).toBeUndefined();
+    expect(config.fuzzyCache).toBeUndefined();
+  }
+}
+
+async function expectNoCacheFile(roots: readonly string[]): Promise<void> {
+  for (const root of roots) {
+    expect(await listFiles(root)).not.toContain(CACHE_FILE);
+  }
+}
+
 async function withProject<T>(
   options: HarnessOptions,
   body: (project: Project) => Promise<T>,
 ): Promise<T> {
   const units = options.units ?? MAIL_UNITS;
+  expectI2Conditions(units);
   const base = await mkdtemp(join(tmpdir(), "verbatra-i2-"));
   try {
     const arrayRoot = join(base, "array");
@@ -337,6 +554,7 @@ async function withProject<T>(
     if (withHandoff) {
       await buildHandoffs(units, singleRoots, arrayRoot);
     }
+    await expectNoCacheFile([arrayRoot, ...singleRoots]);
     return await body({ units, arrayRoot, singleRoots, withHandoff });
   } finally {
     await rm(base, { recursive: true, force: true });
@@ -361,7 +579,7 @@ async function runSinglesIn(project: Project, flow: HarnessFlow): Promise<Harnes
   const singles: HarnessArtifacts[] = [];
   for (const [index, unit] of project.units.entries()) {
     const cwd = project.singleRoots[index] ?? "";
-    singles.push(await collect(cwd, await flow(contextOf(project, unit.id, cwd, [unit]))));
+    singles.push(await collectArtifacts(cwd, await flow(contextOf(project, unit.id, cwd, [unit]))));
   }
   return singles;
 }
@@ -380,18 +598,49 @@ export async function runI2(
   return withProject(options, async (project) => {
     const singles = await runSinglesIn(project, flow);
     const arrayResult = await flow(contextOf(project, "array", project.arrayRoot, project.units));
+    const array = await collectArtifacts(project.arrayRoot, arrayResult);
     return {
-      array: await collect(project.arrayRoot, arrayResult),
+      array,
       singles,
       union: unionArtifacts(singles),
     };
   });
 }
 
+function collectCouplingFields(value: unknown, into: unknown[]): void {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectCouplingFields(item, into);
+    }
+  } else if (isRecord(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "cacheHits" || key === "fuzzyHits") {
+        into.push(child);
+      }
+      collectCouplingFields(child, into);
+    }
+  }
+}
+
+function expectLocaleEntriesUnique(result: unknown): void {
+  const locales = isRecord(result) && Array.isArray(result.locales) ? result.locales : [];
+  const ids = locales.filter(hasLocale).map((entry) => entry.locale);
+  expect(new Set(ids).size).toBe(ids.length);
+}
+
 export function expectArrayEqualsSingles(outcome: HarnessOutcome): void {
+  const coupling: unknown[] = [];
+  collectCouplingFields(outcome.array.result, coupling);
+  collectCouplingFields(outcome.union.result, coupling);
+  for (const field of coupling) {
+    expect(field).toEqual([]);
+  }
+  expectLocaleEntriesUnique(outcome.array.result);
   expect(outcome.array.files).toEqual(outcome.union.files);
   expect(outcome.array.lock).toEqual(outcome.union.lock);
+  expect(outcome.array.lockText).toBe(outcome.union.lockText);
   expect(outcome.array.provenance).toEqual(outcome.union.provenance);
+  expect(outcome.array.provenanceText).toBe(outcome.union.provenanceText);
   expect(outcome.array.cache).toEqual(outcome.union.cache);
-  expect(mergeSummaries([outcome.array.result])).toEqual(outcome.union.result);
+  expect(outcome.array.result).toEqual(outcome.union.result);
 }

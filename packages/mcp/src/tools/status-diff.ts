@@ -2,10 +2,15 @@ import { diff, keyOriginSchema } from "@verbatra/sdk";
 import { z } from "zod";
 import type { McpToolContext } from "../types.js";
 import { defineTool } from "./define-tool.js";
-import { misplacedKeysSchema, orphanedInSchema, strayCopiesSchema } from "./layout-schema.js";
 
 const paramsSchema = z.strictObject({
   locales: z.array(z.string().min(1)).min(1).optional(),
+});
+
+const misplacedKeySchema = z.object({
+  key: z.string(),
+  expectedIn: z.string(),
+  foundIn: z.array(z.string()).readonly(),
 });
 
 const localeDiffSchema = z.object({
@@ -17,9 +22,13 @@ const localeDiffSchema = z.object({
   emptySource: z.array(z.string()).readonly().optional(),
   changedOrigins: z.record(z.string(), keyOriginSchema).optional(),
   protected: z.array(z.string()).readonly().optional(),
-  misplaced: misplacedKeysSchema.optional(),
-  strayCopies: strayCopiesSchema.optional(),
-  orphanedIn: orphanedInSchema.optional(),
+  misplaced: z.array(misplacedKeySchema).readonly().optional(),
+  strayCopies: z
+    .array(
+      z.object({ key: z.string(), keptIn: z.string(), copiesIn: z.array(z.string()).readonly() }),
+    )
+    .readonly()
+    .optional(),
 });
 
 const statusDiffResultSchema = z.object({
@@ -66,12 +75,7 @@ export const statusDiffTool = defineTool({
     "under the config's humanEdits and pinnedKeys; when that file is unreadable it lists " +
     "only the pinned keys. emptySource lists the source keys whose value is empty or " +
     "whitespace only: they are not pending, a translate run sends nothing for them, and they " +
-    "need a person to write the source text. For a config with several files.pattern entries, " +
-    "misplaced lists each translated key that sits in a target file other than the one its " +
-    "source key belongs to (key, expectedIn, foundIn) and counts as pending work, since a " +
-    "translate run moves it; strayCopies lists keys the owning file and another file both " +
-    "hold, and orphanedIn names the files holding each orphaned key; all three are absent " +
-    "otherwise. Read-only: it calls no provider and writes " +
+    "need a person to write the source text. Read-only: it calls no provider and writes " +
     "nothing.",
   paramsSchema,
   outputSchema: statusDiffResultSchema,

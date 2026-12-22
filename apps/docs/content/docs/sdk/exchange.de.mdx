@@ -99,6 +99,22 @@ function formatPatterns(pattern: string | readonly string[]): string;
 
 **Rückgabe:** `string`
 
+### projectFilePatterns
+
+<AvailableFrom version="0.15.0" />
+
+Bildet `files.pattern` auf die Form ab, die eine Ausgabe meldet: `pattern` ist das erste Muster, und `patterns` listet alle Muster nur auf, wenn `files.pattern` eine Liste mit zwei oder mehr Einträgen ist. Eine einzelne Zeichenkette oder eine Liste mit einem Eintrag liefert kein Feld `patterns`. Ein optionales `transform` läuft auf jedem Muster, zum Beispiel zum Schwärzen.
+
+```ts title="Signatur"
+function projectFilePatterns(
+  pattern: string | readonly string[],
+  transform?: (entry: string) => string,
+): ProjectedFilePatterns;
+```
+
+**Rückgabe:** `ProjectedFilePatterns`
+
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

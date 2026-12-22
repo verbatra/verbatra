@@ -79,6 +79,31 @@ describe("run check --file: SDK delegation", () => {
   });
 });
 
+describe("run check --file: misplaced keys", () => {
+  it("exits 1 for a key in the wrong file even when the quality check is clean", async () => {
+    const clean: FileQaReport = { checked: 1, errors: 0, warnings: 0, findings: [] };
+    const { deps } = recordingDeps({
+      checkFile: async () =>
+        makeCheckFileSummary({
+          locales: [
+            {
+              locale: "de",
+              incompletePlurals: [],
+              qa: clean,
+              misplaced: [{ key: "gamma", expectedIn: "b.json", foundIn: ["a.json"] }],
+            },
+          ],
+        }),
+    });
+    const cap = captureStreams();
+
+    const code = await run(["check", "--file", "a.json"], deps, cap.streams);
+
+    expect(code).toBe(1);
+    expect(cap.out()).toContain("gamma is in a.json, belongs in b.json");
+  });
+});
+
 describe("run check --file: usage errors", () => {
   it.each([
     [["--locales", "de"], "--locales"],

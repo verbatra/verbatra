@@ -96,7 +96,7 @@ function updateLockLocale(lock: LockFile, locale: string, entries: LockEntries):
   };
 }
 
-function serializeLockFile(lock: LockFile): string {
+export function serializeLockFile(lock: LockFile): string {
   const locales: Record<string, Record<string, string>> = {};
   for (const [locale, entries] of Object.entries(sortRecordKeys(lock.locales))) {
     locales[locale] = sortRecordKeys(entries);

@@ -98,6 +98,22 @@ function formatPatterns(pattern: string | readonly string[]): string;
 
 **Devuelve:** `string`
 
+### projectFilePatterns
+
+<AvailableFrom version="0.15.0" />
+
+Proyecta `files.pattern` a la forma que informa una salida: `pattern` es el primer patrón, y `patterns` lista todos los patrones solo cuando `files.pattern` es una lista de dos o más. Una sola cadena o una lista de un elemento no produce el campo `patterns`. Un `transform` opcional se aplica a cada patrón, por ejemplo para ocultarlo.
+
+```ts title="Firma"
+function projectFilePatterns(
+  pattern: string | readonly string[],
+  transform?: (entry: string) => string,
+): ProjectedFilePatterns;
+```
+
+**Devuelve:** `ProjectedFilePatterns`
+
+
 ### localeWatchPaths
 
 <AvailableFrom version="0.13.0" />

@@ -52,7 +52,7 @@ const DE = `${JSON.stringify({ farewell: "Tschuess", legacy: "Alt" }, null, 2)}\
 
 const TIMESTAMP = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g;
 const ICU_VERSIONS = /ICU \d+(?:\.\d+)* \(CLDR \d+(?:\.\d+)*\)/g;
-const DURATION = /"durationMs": \d+/g;
+const DURATION = /"durationMs":\s*\d+/g;
 
 const deps: CliDeps = {
   translate,
@@ -96,7 +96,7 @@ function normalize(text: string): string {
   return out
     .replace(TIMESTAMP, "<TIMESTAMP>")
     .replace(ICU_VERSIONS, "ICU <VERSION> (CLDR <VERSION>)")
-    .replace(DURATION, '"durationMs": 0');
+    .replace(DURATION, '"durationMs":0');
 }
 
 function collectKeys(value: unknown, into: Set<string>): void {

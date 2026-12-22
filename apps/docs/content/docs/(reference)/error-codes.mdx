@@ -40,6 +40,7 @@ Every error code with its family and the exit codes it can end a CLI run with; i
 | [`INVALID_SEVERITY`](#invalid_severity) | CLI | `2` |
 | [`LAYOUT_AMBIGUOUS`](#layout_ambiguous) | CLI | `2` |
 | [`MISSING_OPTIONS`](#missing_options) | CLI | `2` |
+| [`PACKAGE_OUTDATED`](#package_outdated) | CLI | `2` |
 | [`REDACTION_UNSUPPORTED`](#redaction_unsupported) | CLI | `2` |
 | [`USAGE_ERROR`](#usage_error) | CLI | `2` |
 | [`CONFIG_NOT_FOUND`](#config_not_found) | SDK | `2` or `1` |
@@ -275,6 +276,13 @@ An `init` flag does not fit the provider or is malformed: `--base-url` without `
 
 - **Raised by**: `init`
 - **Next step**: Pass the flags the message names, or --yes where the message offers it.
+
+### PACKAGE_OUTDATED
+
+`studio` or `mcp` loaded an older `@verbatra/studio` or `@verbatra/mcp` that does not support a list in `files.pattern`, and the config uses one; the server was stopped before serving anything. <AvailableFrom version="0.15.0" />
+
+- **Raised by**: `studio`, `mcp`
+- **Next step**: Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 

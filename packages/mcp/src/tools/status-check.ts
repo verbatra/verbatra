@@ -7,7 +7,6 @@ import {
 import { z } from "zod";
 import type { McpToolContext } from "../types.js";
 import { defineTool } from "./define-tool.js";
-import { misplacedKeysSchema } from "./layout-schema.js";
 
 const paramsSchema = z.strictObject({
   locales: z.array(z.string().min(1)).min(1).optional(),
@@ -42,7 +41,16 @@ const localeCheckSchema = z.object({
   provenance: provenanceSummarySchema.optional(),
   protected: z.number().optional(),
   incompletePlurals: z.array(incompletePluralSchema).readonly().optional(),
-  misplaced: misplacedKeysSchema.optional(),
+  misplaced: z
+    .array(
+      z.object({
+        key: z.string(),
+        expectedIn: z.string(),
+        foundIn: z.array(z.string()).readonly(),
+      }),
+    )
+    .readonly()
+    .optional(),
 });
 
 const statusCheckResultSchema = z.object({
@@ -95,9 +103,8 @@ export const statusCheckTool = defineTool({
     "sync, because there is nothing to translate until a person writes the source text. " +
     "For a config with several files.pattern entries, misplaced lists each translated key " +
     "that sits in a target file other than the one its source key belongs to (key, " +
-    "expectedIn, foundIn); any of them makes the locale out of sync and is counted in " +
-    "none of missing, stale or up to date, and a translate run moves it; the field is " +
-    "absent otherwise. " +
+    "expectedIn, foundIn); any of them makes the locale out of sync even when the counts " +
+    "are zero, and a translate run moves it; the field is absent otherwise. " +
     "Read-only: it calls no provider and writes nothing.",
   paramsSchema,
   outputSchema: statusCheckResultSchema,

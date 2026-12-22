@@ -2,12 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type McpServerHandle, resolveServerCwd } from "@verbatra/mcp";
-import { SdkError } from "@verbatra/sdk";
+import { type LoadedConfig, SdkError } from "@verbatra/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "./run.js";
 import {
   captureStreams,
   flush,
+  makeConfig,
+  makeLoadedConfig,
   makeMcpHandle,
   makeMcpModule,
   recordingDeps,
@@ -701,6 +703,82 @@ describe("run mcp: an @verbatra/mcp that cannot redact", () => {
     captured.session()?.requestStop();
 
     expect(await done).toBe(0);
+  });
+});
+
+describe("run mcp: an @verbatra/mcp that predates a list in files.pattern", () => {
+  const SEVERAL = makeLoadedConfig({
+    config: makeConfig({ files: { pattern: ["a/{locale}.json", "b/{locale}.json"] } }),
+  });
+
+  function withoutMultiPattern(startMcpServer: McpModule["startMcpServer"]): McpModule {
+    return makeMcpModule({ startMcpServer, MCP_CAPABILITIES: { valuesRedaction: true } });
+  }
+
+  it("refuses a pattern list before starting, naming the package", async () => {
+    const startMcpServer = vi.fn(async () => makeMcpHandle());
+    const { deps } = recordingDeps({
+      loadConfigWithMeta: async () => SEVERAL,
+      importMcp: async () => withoutMultiPattern(startMcpServer),
+    });
+    const cap = captureStreams();
+
+    const code = await run(["mcp"], deps, cap.streams);
+
+    expect(code).toBe(2);
+    expect(startMcpServer).not.toHaveBeenCalled();
+    expect(cap.err()).toContain("PACKAGE_OUTDATED");
+    expect(cap.err()).toContain("the installed @verbatra/mcp does not support");
+  });
+
+  it("refuses a one-item list too", async () => {
+    const startMcpServer = vi.fn(async () => makeMcpHandle());
+    const { deps } = recordingDeps({
+      loadConfigWithMeta: async () =>
+        makeLoadedConfig({ config: makeConfig({ files: { pattern: ["a/{locale}.json"] } }) }),
+      importMcp: async () => withoutMultiPattern(startMcpServer),
+    });
+    const cap = captureStreams();
+
+    expect(await run(["mcp"], deps, cap.streams)).toBe(2);
+    expect(startMcpServer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a single pattern", async () => makeLoadedConfig()],
+    [
+      "a config that cannot load",
+      async (): Promise<LoadedConfig> => {
+        throw new SdkError("CONFIG_INVALID", "bad");
+      },
+    ],
+  ])("still starts an older module for %s", async (_name, loadConfigWithMeta) => {
+    const startMcpServer = vi.fn(async () => makeMcpHandle({ closed: Promise.resolve() }));
+    const { deps } = recordingDeps({
+      loadConfigWithMeta,
+      importMcp: async () => withoutMultiPattern(startMcpServer),
+    });
+    const cap = captureStreams();
+
+    const code = await run(["mcp"], deps, cap.streams);
+
+    expect(code).toBe(0);
+    expect(startMcpServer).toHaveBeenCalledOnce();
+  });
+
+  it("loads no config for a module that announces support", async () => {
+    const { deps, calls } = recordingDeps({
+      importMcp: async () => makeMcpModule(),
+    });
+    const cap = captureStreams();
+    const captured = captureMcpSession();
+
+    const done = run(["mcp"], deps, cap.streams, captured.hooks);
+    await flush();
+    captured.session()?.requestStop();
+    await done;
+
+    expect(calls.loadConfigWithMeta).toHaveLength(0);
   });
 });
 
