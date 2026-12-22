@@ -41,13 +41,11 @@ export default defineConfig({
 });
 ```
 
-各項目の説明は、[ロケールとファイル](#ロケールとファイル)、[provider](#provider)、[glossary](#glossary)、[network](#network)、[機密情報ガード](/ja/docs/data-handling#機密情報ガード)、[maxTokens と budgetBehavior](#maxtokens-と-budgetbehavior)、[rates](#rates)、[extract](#extract) を参照してください。
-
 `defineConfig` は引数に型を付けるだけです。`options.model` はプロバイダーのモデル ID に補完されますが、実行時には空でない文字列ならどれでも受け付けられます。
 
 ## すべての設定キー
 
-不明なキーは、`$schema` と、`maxLength`、`rates.table`、`localeMap`、インラインの `glossary` のようにキー名を自分で付けるマップを除き、どの階層でも拒否されます。そのため、API キーを設定に置くことはできません。
+不明なキーは、`$schema` と、`maxLength`、`rates.table`、`localeMap`、インラインの `glossary` のようにキー名を自分で付けるマップを除き、どの階層でも拒否されます。
 
 | 設定キー | 型 | デフォルト | 追加バージョン | 説明 |
 | --- | --- | --- | --- | --- |
@@ -55,7 +53,7 @@ export default defineConfig({
 | `sourceLocale` | ロケールコード | 必須 | 0.1.0 | ソース文字列を書いているロケール |
 | `targetLocales` | ロケールコードの配列 | 必須 | 0.1.0 | 1 つ以上。`sourceLocale` は含められず、大文字と小文字を無視して同じになる 2 つも含められない |
 | `format` | フォーマット ID | 必須 | 0.1.0 | ロケールファイルの[フォーマット](/ja/docs/formats)、または外部のアダプター用の `custom:` ID（[カスタムフォーマットアダプターを書く](/ja/docs/custom-format-adapters)を参照） |
-| `files.pattern` | 文字列 | 必須 | 0.1.0 | 各ロケールファイルへのパス。`{locale}` プレースホルダーを含める |
+| `files.pattern` | 文字列、または文字列の配列 | 必須 | 0.1.0 | 各ロケールファイルへのパス。`{locale}` プレースホルダーを含める。複数ファイルにはリストを使えます <AvailableFrom version="0.15.0" /> |
 | `files.localeStyle` | `"literal"`、`"posix"`、`"android"` | `"literal"` | 0.7.0 | パスの中で `{locale}` をどう表記するか |
 | `provider.id` | プロバイダー ID | 必須 | 0.1.0 | 翻訳プロバイダー。機械翻訳を使わない場合は `none` |
 | `provider.options` | オブジェクト | 必須（`none` を除く） | 0.1.0 | 各[プロバイダー](/ja/docs/providers)に固有のオプション |
@@ -88,7 +86,26 @@ export default defineConfig({
 
 ### ロケールとファイル
 
-- **`files.pattern`** は、唯一のプレースホルダーである `{locale}` を含む必要があります。パスはプロジェクトルートを基準に解決され、`locales/{locale}.json` は `locales/de.json` になります。リテラルなパスでありグロブではないため、1 つの設定で扱えるのはロケールごとに 1 ファイルです（[名前空間のレイアウト](/ja/docs/formats#名前空間のレイアウト)）。`apple-xcstrings` は、すべてのロケールを 1 つのカタログに解決します（[Xcode String Catalogs (.xcstrings)](/ja/docs/formats#xcode-string-catalogs-xcstrings)）。
+- **`files.pattern`** は、唯一のプレースホルダーである `{locale}` を含む必要があります。パスはプロジェクトルートを基準に解決され、`locales/{locale}.json` は `locales/de.json` になります。リテラルなパスでありグロブではありません（[名前空間のレイアウト](/ja/docs/formats#名前空間のレイアウト)）。`apple-xcstrings` は、すべてのロケールを 1 つのカタログに解決します（[Xcode String Catalogs (.xcstrings)](/ja/docs/formats#xcode-string-catalogs-xcstrings)）。
+- **パターンのリスト**は、エントリごとに 1 ファイルを指定します。使えるのは `i18next-json` だけで、ほかのフォーマットは `CONFIG_INVALID` になります。各キーは、ソースファイルにそのキーがあるパターンに属します。
+  - 同じキー、または 1 つの複数形ファミリーが 2 つのソースファイルにある場合は、[`SOURCE_KEY_CONFLICT`](/ja/docs/error-codes#source_key_conflict) で拒否されます。空のリストや、大文字小文字だけが違う同じパスのエントリは `CONFIG_INVALID` になります。
+  - キーが属さないファイルにある翻訳は `misplaced` として報告され、`translate` が移動します。どのソースにもないキーは孤立キーで、ファイルとともに報告されます。複数のパターンがあるとき [`extract`](/ja/docs/cli/extract) は書き込みを拒否します（[`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/ja/docs/error-codes#extract_multi_pattern_unsupported)）。移行は[設定を 1 つにまとめる](/ja/docs/migrate-to-one-config)を参照してください。
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/translations/{locale}/mail.json",
+      "src/billing/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
 - **`files.localeStyle`** は、プレースホルダーの展開結果を決めます。
   - `literal` は、ほとんどのレイアウトが必要とするとおり、設定したタグをそのまま書きます。
   - `posix` は、gettext と Java の `messages_{locale}.properties` で `-` を `_` に置き換えます（`pt-BR` は `pt_BR` になります）。`de-1996` のようなバリアントには posix 表記がありません。`gettext-po` は、文字体系を gettext 方式で表記します（次のセクション）。
@@ -214,10 +231,9 @@ maxLength: {
 }
 ```
 
-- **設定ファイルまたは `verbatra.limits.json`**：<AvailableFrom version="0.13.0" /> キーはリテラルに一致し、グロブとしては扱いません。どちらにも設定されていないキーは測定されません。`setKeyLengthLimit` が受け付けるのはソースのキーだけなので、Studio は生成された複数形の上限を設定できません。そのキー自身に手で書いたエントリは適用されます。ロックファイルの隣のファイルは `{ "version": 1, "maxLength": { ... } }` を受け付け、キーごとに設定ファイルが優先され、[`setKeyLengthLimit`](/ja/docs/sdk/config#setkeylengthlimit) がそのファイルに書き込みます。
-- **書記素クラスター**：長さは、空白を含む知覚上の文字数で数えます。絵文字、アクセント付きの文字、CJK の文字はそれぞれ 1 です。上限の値そのものは超過に含みません。
+- **設定ファイルまたは `verbatra.limits.json`**：<AvailableFrom version="0.13.0" /> キーはリテラルに一致し、グロブとしては扱いません。`setKeyLengthLimit` が受け付けるのはソースのキーだけなので、生成された複数形には手で書いたエントリが必要です。ロックファイルの隣のファイルは `{ "version": 1, "maxLength": { ... } }` を受け付け、キーごとに設定ファイルが優先され、[`setKeyLengthLimit`](/ja/docs/sdk/config#setkeylengthlimit) がそのファイルに書き込みます。
 - **対象となる値**：`translate` がそのキーに対して生成するすべての値（キャッシュの再利用を含む）です。最新の状態のキーは、`check --qa`、`check --file`、[`export --include-unchanged`](/ja/docs/cli/export) が読み込むときだけ対象になります。
-- **警告のみ**：超過した値も書き込まれてロックファイルに記録され、レビュー用に [`MAX_LENGTH_EXCEEDED`](/ja/docs/error-codes#max_length_exceeded) のフラグが付きます。
+- **警告のみ**：超過した値も書き込まれてロックファイルに記録され、[`MAX_LENGTH_EXCEEDED`](/ja/docs/error-codes#max_length_exceeded) のフラグが付きます。
 
 ### maxTokens と budgetBehavior
 
@@ -275,8 +291,6 @@ extract: {
 
 - **`framework`** は、抽出器があるものを指定する必要があります（[検出するもの](/ja/docs/cli/extract#検出するもの)）。それ以外は拒否されます。
 - **`roots`** はプロジェクトルートを基準に解決されます。**`exclude`** は、ルートの下のどこでも一致するディレクトリ名（パスではありません）を、常にスキップされるディレクトリの集合に追加します（[スキャンの範囲](/ja/docs/cli/extract#スキャンの範囲)を参照）。
-- **`literals.ignore`** は、空白を詰め、参照を展開したあとのリテラルのテキスト全体に一致します（[未翻訳のリテラル](/ja/docs/cli/doctor#未翻訳のリテラル)）。
-- **`unused.ignore`** は、デコード後のキーに一致します（[`diff --unused`](/ja/docs/cli/diff#使われていないソースキー)）。
 
 ## 探索順序
 
@@ -354,7 +368,7 @@ provider:
 
 ### スキーマで検証できないこと
 
-設定の読み込みだけが、次のルールをチェックします。`targetLocales` のルールと[ロケールコード](#ロケールコード)、[`localeMap`](/ja/docs/providers#プロバイダーに送られるロケールコード) と `tone` マップのキー、`openai-compatible` の `baseUrl` と [`apiKeyEnvVar`](/ja/docs/providers#openai-compatible) のルール、有効な [`network.allowedHosts`](/ja/docs/network-policy) のアドレスと範囲、[機密情報ガード](/ja/docs/data-handling#機密情報ガード)の安全ルール内の `sensitiveData.patterns`、インラインの[ロケールごとの用語集（バージョン 2）](#ロケールごとの用語集バージョン-2)の用語のルールです。
+設定の読み込みだけが、次のルールをチェックします。`targetLocales` のルールと[ロケールコード](#ロケールコード)、[`localeMap`](/ja/docs/providers#プロバイダーに送られるロケールコード) と `tone` マップのキー、`openai-compatible` の `baseUrl` と [`apiKeyEnvVar`](/ja/docs/providers#openai-compatible) のルール、有効な [`network.allowedHosts`](/ja/docs/network-policy) のアドレスと範囲、[機密情報ガード](/ja/docs/data-handling#機密情報ガード)の安全ルール内の `sensitiveData.patterns`、インラインの[ロケールごとの用語集（バージョン 2）](#ロケールごとの用語集バージョン-2)の用語のルールです。`files.pattern` のリストのルールも、読み込み時にだけチェックされます。
 
 ## 作業ディレクトリと .env
 
@@ -364,5 +378,3 @@ provider:
 
 - [`CONFIG_NOT_FOUND`](/ja/docs/error-codes#config_not_found)：探索したどの場所にも設定ファイルがないか、`--config` のパスが存在しません。
 - [`CONFIG_INVALID`](/ja/docs/error-codes#config_invalid)：設定ファイルは見つかりましたが、使えません。メッセージには、すべての問題がキーのパスとともに一覧されます。不明なキーの場合は、API キーが環境変数から読み込まれるというヒントが加わります。解析の失敗ではファイル名が示されます（YAML では行と列も）が、内容は引用されません。また、すべてのメッセージは API キーの秘匿化を通ります。
-
-CLI はどちらも `2` で終了します。

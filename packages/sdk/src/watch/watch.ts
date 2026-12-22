@@ -145,7 +145,7 @@ export interface WatchDeps {
   readonly createProvider?: CreateProvider;
   /** File-system port. Defaults to the real file system. */
   readonly fs?: SdkFs;
-  /** Watcher factory. Defaults to a chokidar-backed watcher over the source file. */
+  /** Watcher factory. Defaults to a chokidar-backed watcher over the source file of every configured pattern and its sibling files. */
   readonly createWatcher?: CreateWatcher;
   /** Translation runner. Defaults to {@link translate} wired with the other dependencies. */
   readonly runTranslate?: RunTranslate;
@@ -158,7 +158,8 @@ export interface WatchController {
 }
 
 /**
- * Watches the source locale file and re-runs {@link translate} on each debounced change. It is the
+ * Watches the source locale file of every configured pattern, and the files next to each that hold
+ * part of its data, and re-runs {@link translate} on each debounced change. It is the
  * development-loop counterpart to a one-shot run: edit a string, and the target locales catch up
  * without a manual command.
  *
@@ -194,8 +195,8 @@ export interface WatchController {
  * @throws {@link SdkError} `LOCALE_LAYOUT_INVALID`: the `files.pattern` and `files.localeStyle`
  * cannot be combined, or a configured locale has no valid path spelling under that style.
  * @throws {@link SdkError} `LOCALE_PATH_COLLISION`: two configured locales resolve to the same path.
- * @throws {@link SdkError} `SOURCE_UNREADABLE`: the source locale file does not exist when watching
- * starts.
+ * @throws {@link SdkError} `SOURCE_UNREADABLE`: the source locale file of a configured pattern does
+ * not exist when watching starts. The error names the missing file.
  * @throws {@link SdkError} `NETWORK_POLICY_VIOLATION`: the effective network policy does not permit
  * the configured provider's endpoint or its proxy. Thrown once at startup, before any watching
  * begins or any API key is read.
@@ -207,7 +208,7 @@ export interface WatchController {
  * `VERBATRA_NETWORK_ALLOWED_HOSTS` holds a value that is not valid. Not checked under the provider
  * `none`.
  * @throws Whatever the watcher factory raised, unwrapped, when it could not build a watcher over
- * the source file. It is not wrapped as an {@link SdkError}. No run has started at that point, so
+ * the source file of every configured pattern and its sibling files. It is not wrapped as an {@link SdkError}. No run has started at that point, so
  * nothing is watched and `onRun` is never called.
  * @throws Whatever `onReady` threw, unwrapped, after the watcher has been closed. No run has started
  * at that point, so nothing is watched and `onRun` is never called.
@@ -243,12 +244,11 @@ export async function watch(input: WatchInput, deps: WatchDeps = {}): Promise<Wa
   assertProviderConstructs(input.config, deps.createProvider);
 
   const resolver = createLocalePathResolver(cwd, input.config);
-  const sourcePath = resolver.pathFor(input.config.sourceLocale);
-  if (!(await fs.fileExists(sourcePath))) {
-    throw new SdkError(
-      "SOURCE_UNREADABLE",
-      `The source locale file was not found at ${sourcePath}.`,
-    );
+  const sourcePaths = resolver.pathsFor(input.config.sourceLocale);
+  for (const path of sourcePaths) {
+    if (!(await fs.fileExists(path))) {
+      throw new SdkError("SOURCE_UNREADABLE", `The source locale file was not found at ${path}.`);
+    }
   }
 
   const runTranslate = deps.runTranslate ?? defaultRunTranslate(deps);
@@ -315,7 +315,7 @@ export async function watch(input: WatchInput, deps: WatchDeps = {}): Promise<Wa
 
   function onSettledChange(): void {
     debounceTimer = undefined;
-    const paths = changedPaths.size > 0 ? [...changedPaths] : [sourcePath];
+    const paths = changedPaths.size > 0 ? [...changedPaths] : sourcePaths.slice(0, 1);
     changedPaths.clear();
     input.onProgress?.({ type: "change-detected", paths });
     if (state === "idle") {
@@ -338,10 +338,9 @@ export async function watch(input: WatchInput, deps: WatchDeps = {}): Promise<Wa
     debounceTimer = setTimeout(onSettledChange, debounceMs);
   }
 
-  const watcher = (deps.createWatcher ?? defaultCreateWatcher)([
-    sourcePath,
-    ...siblingPaths(input.config.format, sourcePath),
-  ]);
+  const watcher = (deps.createWatcher ?? defaultCreateWatcher)(
+    sourcePaths.flatMap((path) => [path, ...siblingPaths(input.config.format, path)]),
+  );
   watcher.onChange(onRawEvent);
 
   try {

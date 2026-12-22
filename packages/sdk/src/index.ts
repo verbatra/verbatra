@@ -289,6 +289,7 @@ export {
   type LocaleGitDiffChange,
   type LocaleGitDiffDeps,
   type LocaleGitDiffEntry,
+  type LocaleGitDiffFile,
   type LocaleGitDiffInput,
   type LocaleGitDiffResult,
   type LocaleGitDiffState,
@@ -370,6 +371,11 @@ export {
   type KeyValueResult,
   keyValue,
 } from "./flow/key-value.js";
+export type {
+  MisplacedKeyReport,
+  OrphanFilesReport,
+  StrayCopyReport,
+} from "./flow/layout-report.js";
 export type { LimitsFileNotice } from "./flow/limits-notice.js";
 export type {
   LanguageTableRefresh,
@@ -602,6 +608,7 @@ export {
   previewValueReplace,
   type ValueReplaceDeps,
   type ValueReplaceEntryRef,
+  type ValueReplaceFileStatus,
   type ValueReplaceLocaleFailure,
   type ValueReplaceOutcome,
   type ValueReplacePreview,
@@ -640,6 +647,10 @@ export {
   SDK_JSON_SCHEMAS,
 } from "./json-schema/documents.js";
 export { formatPatterns } from "./locale-path/format-patterns.js";
+export {
+  type ProjectedFilePatterns,
+  projectFilePatterns,
+} from "./locale-path/project-file-patterns.js";
 export {
   createLocalePathResolver,
   type LocalePathOwner,

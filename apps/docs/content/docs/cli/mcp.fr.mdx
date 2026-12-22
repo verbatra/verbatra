@@ -74,7 +74,7 @@ Le serveur répond à la poignée de main avec des `instructions` fixes, que la 
 
 | Outil | Ce qu'il fait | Lecture seule | Appelle un fournisseur |
 | --- | --- | --- | --- |
-| `project.snapshot` | la config résolue : `configured`, `configSource`, locales, format, `files.pattern`, fournisseur, glossaire, `humanEdits`, `prune`, `valuesRedacted` | oui | non |
+| `project.snapshot` | la config résolue : `configured`, `configSource`, locales, format, `files.pattern`, `files.patterns`, fournisseur, glossaire, `humanEdits`, `prune`, `valuesRedacted` | oui | non |
 | `project.doctor` | chaque vérification de configuration avec son `status`, son `detail` et, en cas d'échec, un `fix` | oui | non |
 | `status.check` | par locale, le nombre de clés manquantes, obsolètes et à jour | oui | non |
 | `status.diff` | par locale, la liste des clés qui seraient ajoutées, retraduites ou orphelines | oui | non |
@@ -196,7 +196,7 @@ Lancé à la main dans un terminal, il indique aussi qu'un client doit le lancer
 Verbatra's MCP server requires @verbatra/mcp. Run it without the CLI with: npx -y @verbatra/mcp, or install it alongside the CLI with: npm install --save-dev @verbatra/mcp
 ```
 
-Chaque version est aussi dans le [registre MCP officiel](https://registry.modelcontextprotocol.io) sous `io.github.verbatra/verbatra`.
+Chaque version est dans le [registre MCP officiel](https://registry.modelcontextprotocol.io) sous `io.github.verbatra/verbatra`.
 
 ## Codes de sortie
 

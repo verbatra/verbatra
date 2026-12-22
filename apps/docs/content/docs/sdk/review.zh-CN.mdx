@@ -62,7 +62,7 @@ function keyContext(
 
 <AvailableFrom version="0.12.0" />
 
-按从新到旧的顺序，列出最近涉及源语言文件或某个目标语言文件的 git 提交。只读；它通过可注入的 `execFile` 运行 `git log`。
+按从新到旧的顺序，列出近期提交，涉及源语言文件或某个目标语言文件的 git 提交。只读；它通过可注入的 `execFile` 运行 `git log`。
 
 ```ts title="签名"
 function localeHistory(
@@ -104,7 +104,7 @@ function localeGitStatus(
 
 <AvailableFrom version="0.13.0" />
 
-逐键比较某个语言环境的文件在 `HEAD` 处的版本与磁盘上的文件。只读；它接受语言环境，从不接受路径，也不运行 `git diff`、文本转换驱动或外部差异工具。
+逐键比较某个语言环境的文件在 `HEAD` 处的版本与磁盘上的文件。只读；它接受语言环境和可选的 `path`（该语言环境的某个文件），也不运行 `git diff`、文本转换驱动或外部差异工具。
 
 ```ts title="签名"
 function localeGitDiff(

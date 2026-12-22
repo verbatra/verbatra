@@ -3,14 +3,14 @@ import type { AdapterRegistry } from "@verbatra/format-adapters";
 import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { readSourceLayout } from "../locale-path/layout-index.js";
+import { readMergedTarget } from "../locale-path/merged-view.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { type KeyProvenance, keyProvenance } from "../lock/key-provenance.js";
 import type { ProvenanceRecord } from "../lock/provenance-file.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import { readCarriedOverBaselines, readCarriedOverProvenance } from "./locale-carry-over.js";
-import { readTargetResource } from "./read-target.js";
 import { selectLocales } from "./select-locales.js";
-import { readSourceResource } from "./source.js";
 
 /** One key's current source and target text within a {@link LocaleValues} map. */
 export interface KeyValuePair {
@@ -158,7 +158,9 @@ export async function localeValues(
   const adapter = selectAdapter(config.format, deps.adapterRegistry, deps.fs);
   const resolver = createLocalePathResolver(cwd, config);
 
-  const source = await readSourceResource(config, resolver, fs, adapter);
+  const context = { config, cwd, resolver, fs, adapter };
+  const sourceLayout = await readSourceLayout(context);
+  const source = sourceLayout.merged;
   const locales = selectLocales(config, input.locales);
   const provenanceFor = await readCarriedOverProvenance(cwd, fs, locales);
   const baselineFor =
@@ -166,13 +168,7 @@ export async function localeValues(
 
   return Promise.all(
     locales.map(async (locale) => {
-      const target = await readTargetResource({
-        resolver,
-        format: config.format,
-        locale,
-        adapter,
-        fs,
-      });
+      const target = await readMergedTarget(context, sourceLayout, locale);
       const keys = [...new Set([...source.resource.entries.keys(), ...target.entries.keys()])];
       return {
         locale,

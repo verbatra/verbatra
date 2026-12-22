@@ -13,126 +13,126 @@ export interface SourceFileView {
 
 interface Claim {
   readonly file: number;
+  readonly label: string;
   readonly key: string;
+  readonly excluded: boolean;
 }
 
 interface ClaimIndex {
   readonly leaves: Map<string, Claim>;
   readonly branches: Map<string, Claim>;
+  readonly effective: Map<string, Claim>;
 }
 
 const CONFLICT_TAIL = "Each source key must live in exactly one source file.";
-
-function keysOf(read: ReadResult): string[] {
-  return [...read.resource.entries.keys(), ...read.excludedLeafPaths];
-}
 
 function conflict(message: string): SdkError {
   return new SdkError("SOURCE_KEY_CONFLICT", `${message} ${CONFLICT_TAIL}`);
 }
 
-function sameKeyMessage(claim: Claim, file: number, files: readonly SourceFileView[]): string {
-  const first = files[claim.file]?.label ?? "";
-  const second = files[file]?.label ?? "";
-  return `The source key "${decodePathKey(claim.key)}" is defined in both ${first} and ${second}.`;
+function sameKeyMessage(first: Claim, second: Claim): string {
+  return `The source key "${decodePathKey(first.key)}" is defined in both ${first.label} and ${second.label}.`;
 }
 
-function nestedKeyMessage(leaf: Claim, branch: Claim, files: readonly SourceFileView[]): string {
-  const leafLabel = files[leaf.file]?.label ?? "";
-  const branchLabel = files[branch.file]?.label ?? "";
-  return `The source key "${decodePathKey(leaf.key)}" in ${leafLabel} is a value, but the key "${decodePathKey(branch.key)}" in ${branchLabel} is nested under it.`;
+function nestedKeyMessage(leaf: Claim, branch: Claim): string {
+  return `The source key "${decodePathKey(leaf.key)}" in ${leaf.label} is a value, but the key "${decodePathKey(branch.key)}" in ${branch.label} is nested under it.`;
 }
 
-function clash(
-  index: ClaimIndex,
-  path: string,
-  prefixes: readonly string[],
-  claim: Claim,
-  files: readonly SourceFileView[],
-): string | undefined {
-  const same = index.leaves.get(path);
-  if (same !== undefined && same.file !== claim.file) {
-    return sameKeyMessage(same, claim.file, files);
+function elsewhere(found: Claim | undefined, claim: Claim): found is Claim {
+  return found !== undefined && found.file !== claim.file;
+}
+
+function segmentKey(segments: readonly string[]): string {
+  return JSON.stringify(segments);
+}
+
+function clash(index: ClaimIndex, segments: readonly string[], claim: Claim): string | undefined {
+  const same = index.leaves.get(segmentKey(segments));
+  if (elsewhere(same, claim) && !(same.excluded && claim.excluded)) {
+    return sameKeyMessage(same, claim);
   }
-  const below = index.branches.get(path);
-  if (below !== undefined && below.file !== claim.file) {
-    return nestedKeyMessage(claim, below, files);
+  const alias = index.effective.get(segments.join("."));
+  if (elsewhere(alias, claim) && alias.key !== claim.key) {
+    return sameKeyMessage(alias, claim);
   }
-  for (const prefix of prefixes) {
-    const above = index.leaves.get(prefix);
-    if (above !== undefined && above.file !== claim.file) {
-      return nestedKeyMessage(above, claim, files);
+  const below = index.branches.get(segmentKey(segments));
+  if (elsewhere(below, claim)) {
+    return nestedKeyMessage(claim, below);
+  }
+  for (let end = 1; end < segments.length; end += 1) {
+    const above = index.leaves.get(segmentKey(segments.slice(0, end)));
+    if (elsewhere(above, claim)) {
+      return nestedKeyMessage(above, claim);
     }
   }
   return undefined;
 }
 
-function properPrefixes(segments: readonly string[]): string[] {
-  const prefixes: string[] = [];
+function register(index: ClaimIndex, segments: readonly string[], claim: Claim): void {
+  const leaf = segmentKey(segments);
+  if (!index.leaves.has(leaf)) {
+    index.leaves.set(leaf, claim);
+  }
+  const path = segments.join(".");
+  if (!index.effective.has(path)) {
+    index.effective.set(path, claim);
+  }
   for (let end = 1; end < segments.length; end += 1) {
-    prefixes.push(segments.slice(0, end).join("."));
-  }
-  return prefixes;
-}
-
-function register(
-  index: ClaimIndex,
-  path: string,
-  prefixes: readonly string[],
-  claim: Claim,
-): void {
-  if (!index.leaves.has(path)) {
-    index.leaves.set(path, claim);
-  }
-  for (const prefix of prefixes) {
-    if (!index.branches.has(prefix)) {
-      index.branches.set(prefix, claim);
+    const branch = segmentKey(segments.slice(0, end));
+    if (!index.branches.has(branch)) {
+      index.branches.set(branch, claim);
     }
   }
 }
 
+function claimsOf(file: SourceFileView, fileIndex: number): Claim[] {
+  const claim = (key: string, excluded: boolean): Claim => ({
+    file: fileIndex,
+    label: file.label,
+    key,
+    excluded,
+  });
+  return [
+    ...[...file.read.resource.entries.keys()].map((key) => claim(key, false)),
+    ...file.read.excludedLeafPaths.map((key) => claim(key, true)),
+  ];
+}
+
 function assertKeysDisjoint(files: readonly SourceFileView[]): void {
-  const index: ClaimIndex = { leaves: new Map(), branches: new Map() };
+  const index: ClaimIndex = { leaves: new Map(), branches: new Map(), effective: new Map() };
   files.forEach((file, fileIndex) => {
-    for (const key of keysOf(file.read)) {
-      const segments = decodeKeyToSegments(key);
-      const path = segments.join(".");
-      const prefixes = properPrefixes(segments);
-      const claim = { file: fileIndex, key };
-      const message = clash(index, path, prefixes, claim, files);
+    for (const claim of claimsOf(file, fileIndex)) {
+      const segments = decodeKeyToSegments(claim.key);
+      const message = clash(index, segments, claim);
       if (message !== undefined) {
         throw conflict(message);
       }
-      register(index, path, prefixes, claim);
+      register(index, segments, claim);
     }
   });
 }
 
 function assertPluralFamiliesWhole(files: readonly SourceFileView[]): void {
-  const families = new Map<string, number>();
-  files.forEach((file, fileIndex) => {
-    const seen = new Set<string>();
+  const families = new Map<string, string>();
+  for (const file of files) {
+    const bases = new Set<string>();
     for (const key of file.read.resource.entries.keys()) {
-      const rawBase = pluralBaseKey(key);
-      if (rawBase === undefined) {
-        continue;
+      const base = pluralBaseKey(key);
+      if (base !== undefined) {
+        bases.add(decodeKeyToSegments(base).join("."));
       }
-      const base = decodeKeyToSegments(rawBase).join(".");
-      if (seen.has(base)) {
-        continue;
-      }
-      seen.add(base);
+    }
+    for (const base of bases) {
       const holder = families.get(base);
       if (holder !== undefined) {
-        const first = files[holder]?.label ?? "";
         throw new SdkError(
           "SOURCE_KEY_CONFLICT",
-          `The plural family "${base}" has forms in both ${first} and ${file.label}. A plural family must live in one source file.`,
+          `The plural family "${base}" has forms in both ${holder} and ${file.label}. A plural family must live in one source file.`,
         );
       }
-      families.set(base, fileIndex);
+      families.set(base, file.label);
     }
-  });
+  }
 }
 
 export function assertSourceFilesDisjoint(files: readonly SourceFileView[]): void {

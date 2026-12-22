@@ -59,6 +59,18 @@ verbatra watch --locales de
 
 `--json` を付けると、stdout は NDJSON になります。実行ごとに 1 つの[エンベロープ](/ja/docs/cli/output#json-出力)が出力され、`command: "watch"` が付きます。成功した実行は、その回の [`RunSummary`](/ja/docs/cli/translate#json-出力) を含む `ok: true` のレコードです。失敗した実行は `ok: false` のレコードで、失敗自身のコードが付きます（コードがない場合は `WATCH_RUN_FAILED`）。`hint` がある場合は、それも含まれます。失敗した実行はレコードにすぎません。監視プロセスを止めることも、終了コードを変えることもありません。起動の行、停止の通知、進捗は stderr に出力されます。`--json` を付けない場合、実行のサマリーは stdout に、失敗した実行の `verbatra: error [CODE] message` の行は stderr に出力されます。
 
+### 複数のファイルパターン [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` に複数のエントリがある場合、`watch` はすべてのパターンのソースファイルを監視し、そのどれかが変わると、全パターンを対象に 1 回の実行を始めます。起動行にはパターンがカンマ区切りで並び、`change detected:` は変更されたすべてのファイルを示します。
+
+```text output
+verbatra: watching de (a/{locale}/mail.json, b/{locale}/mail.json); running initial translation
+...
+verbatra: change detected: a/de/mail.json
+```
+
 ### ターミナルへの表示
 
 <AvailableFrom version="0.12.0" />

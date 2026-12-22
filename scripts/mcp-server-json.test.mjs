@@ -184,7 +184,7 @@ describe("syncServerJson: the Changesets version step", () => {
 
   it("runs as part of the version script the release workflow hands to Changesets", () => {
     expect(ROOT_MANIFEST.scripts["version-packages"]).toBe(
-      "changeset version && node scripts/mcp-server-json.mjs sync",
+      "changeset version && biome format --write --no-errors-on-unmatched packages/*/package.json apps/*/package.json && node scripts/mcp-server-json.mjs sync",
     );
     expect(RELEASE_WORKFLOW).toContain("version-script: pnpm version-packages");
   });

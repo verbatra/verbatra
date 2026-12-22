@@ -1,5 +1,30 @@
 # @verbatra/mcp
 
+## 0.5.0
+
+### Minor Changes
+
+- [#442](https://github.com/verbatra/verbatra/pull/442) [`6f624f7`](https://github.com/verbatra/verbatra/commit/6f624f711be95ec6fb7a409387417a67f4391ea2) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Several file patterns per locale in one config
+  
+  - **Config:** `files.pattern` takes a list for the `i18next-json` format, so one locale can live in several files. A single string works as before. An empty list, two entries naming one path (also by letter case or a leading `./`) and a list for another format are refused with `CONFIG_INVALID`. A key in two source files fails with `SOURCE_KEY_CONFLICT`, and an unreadable source file is named in `SOURCE_UNREADABLE`.
+  - **Read-only commands:** `check`, `diff`, `doctor` and the reports read every file as one merged view. A translated key that sits only in a file other than the one its source key belongs to is listed as `misplaced`, makes the locale out of sync and fails `check` with exit 1. `check` and the MCP tool `status.check` report only `misplaced`; `diff` and `status.diff` also report `strayCopies` (keys the owning file and another file both hold, which do not fail `check`) and `orphanedIn`. `doctor` checks every source file.
+  - **Translate:** `translate` works file by file and names the failing file; earlier files stay written. A key moved to another pattern's source is carried into its new file without a provider call and listed under `relocated`.
+  - **Edits and handoffs:** edits, retranslation, value replace, review decisions, workbook and TMX handoffs and key length limits work on the merged keys and write only the file that owns the key. A failed replace lists each file and whether it was written in `files`.
+  - **Generators:** `pseudo` writes one pseudolocale file per pattern, `types` declares one union over all source files, and `extract` refuses a write run with `EXTRACT_MULTI_PATTERN_UNSUPPORTED` while dry runs read every file.
+  - **Watch, Studio and MCP:** `watch` follows every pattern and reports the changed path. Studio lists every pattern, shows each file in the Changes panel and follows a list config. `project.snapshot` adds `files.patterns` when several are set. The `studio` and `mcp` commands refuse a list config with `PACKAGE_OUTDATED` when the installed package predates lists.
+  - **SDK:** the path resolver gains `pathsFor` and `ownerOf`, and `pathFor` throws for several patterns. `formatPatterns` and `projectFilePatterns` render and report them, and `Watcher.onChange` listeners receive the changed path.
+  - **Upgrade:** the published type `VerbatraConfig["files"]["pattern"]` widens from `string` to `string | string[]`. Code that reads it as a string must narrow it first, or render it with `formatPatterns`.
+
+### Patch Changes
+
+- [#426](https://github.com/verbatra/verbatra/pull/426) [`feff31f`](https://github.com/verbatra/verbatra/commit/feff31fdb03b5d7987ede799008f4bc02903d2d0) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Update bundled runtime dependencies.
+  
+  - **@verbatra/sdk:** @anthropic-ai/sdk 1.8.0 -> 1.23.0, @google/genai 3.1.0 -> 3.12.0, chokidar 6.0.0 -> 6.0.1, openai 7.55.0 -> 7.80.0.
+  - **@verbatra/studio:** chokidar 6.0.0 -> 6.0.1, tailwind-merge 3.7.0 -> 3.7.3, bundled into the dashboard.
+  - **@verbatra/mcp:** @modelcontextprotocol/server 2.4.0 -> 2.6.0.
+- Updated dependencies [[`feff31f`](https://github.com/verbatra/verbatra/commit/feff31fdb03b5d7987ede799008f4bc02903d2d0), [`6121762`](https://github.com/verbatra/verbatra/commit/6121762cb8b4e570b4199a04e8ddd0c100e565ef), [`4d64a1b`](https://github.com/verbatra/verbatra/commit/4d64a1bcefddb28874c7c77371934979d4e62794), [`6f624f7`](https://github.com/verbatra/verbatra/commit/6f624f711be95ec6fb7a409387417a67f4391ea2), [`730d4f8`](https://github.com/verbatra/verbatra/commit/730d4f884d53bdd6963d7c948af33458e3af9334), [`6a747e1`](https://github.com/verbatra/verbatra/commit/6a747e151defcb693d6e6b07f577e241cb90da32)]:
+  - @verbatra/sdk@0.15.0
+
 ## 0.4.8
 
 ### Patch Changes

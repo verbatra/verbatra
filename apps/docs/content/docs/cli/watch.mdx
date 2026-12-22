@@ -59,6 +59,18 @@ Schema: [`watch-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/watc
 
 With `--json`, stdout is NDJSON: one [envelope](/docs/cli/output#json-output) per run, with `command: "watch"`. A succeeded run is an `ok: true` record carrying that run's [`RunSummary`](/docs/cli/translate#json-output); a failed run is an `ok: false` record with the failure's own code, or `WATCH_RUN_FAILED` when it had none, plus its `hint` when it has one. A failed run is only a record: it neither stops the watcher nor changes the exit code. The startup line, the stopping notice and progress go to stderr. Without `--json`, a run's summary goes to stdout and a failed run's `verbatra: error [CODE] message` line to stderr.
 
+### Several file patterns
+
+<AvailableFrom version="0.15.0" />
+
+With several `files.pattern` entries, `watch` watches the source file of every pattern, and a change to any of them starts one run over all patterns. The startup line lists the patterns separated by commas, and `change detected:` names every file that changed:
+
+```text output
+verbatra: watching de (a/{locale}/mail.json, b/{locale}/mail.json); running initial translation
+...
+verbatra: change detected: a/de/mail.json
+```
+
 ### Terminal feedback
 
 <AvailableFrom version="0.12.0" />

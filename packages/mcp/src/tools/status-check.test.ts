@@ -1,6 +1,15 @@
 import { createValueMarker } from "@verbatra/sdk";
 import { describe, expect, it } from "vitest";
-import { defaultAdapterRegistry, makeContext, makeProject, nodeFs } from "../test-support.js";
+import {
+  baseLoadedConfig,
+  baseVerbatraConfig,
+  defaultAdapterRegistry,
+  makeContext,
+  makeProject,
+  makeTempDir,
+  nodeFs,
+  writeJsonFileIn,
+} from "../test-support.js";
 import { statusCheckTool } from "./status-check.js";
 
 describe("status.check", () => {
@@ -98,6 +107,54 @@ describe("status.check", () => {
     expect(outcome).toMatchObject({
       kind: "error",
       message: expect.stringContaining("UNKNOWN_LOCALE"),
+    });
+  });
+});
+
+describe("status.check over several file patterns", () => {
+  it("lists a misplaced key with both files and reports the locale out of sync", async () => {
+    const dir = await makeTempDir();
+    await writeJsonFileIn(dir, "locales/en/common.json", { alpha: "Alpha" });
+    await writeJsonFileIn(dir, "locales/en/admin.json", { gamma: "Gamma" });
+    await writeJsonFileIn(dir, "locales/de/common.json", { alpha: "A", gamma: "G" });
+    await writeJsonFileIn(dir, "locales/de/admin.json", {});
+    const loaded = baseLoadedConfig({
+      config: baseVerbatraConfig({
+        files: { pattern: ["locales/{locale}/common.json", "locales/{locale}/admin.json"] },
+      }),
+    });
+
+    const outcome = await statusCheckTool.execute(
+      {},
+      makeContext({
+        cwd: dir,
+        config: loaded,
+        fs: nodeFs,
+        adapterRegistry: defaultAdapterRegistry,
+      }),
+    );
+
+    expect(outcome).toMatchObject({
+      kind: "ok",
+      result: {
+        inSync: false,
+        locales: [
+          {
+            locale: "de",
+            missing: 0,
+            stale: 0,
+            upToDate: 1,
+            inSync: false,
+            misplaced: [
+              {
+                key: "gamma",
+                expectedIn: "locales/de/admin.json",
+                foundIn: ["locales/de/common.json"],
+              },
+            ],
+          },
+        ],
+      },
     });
   });
 });

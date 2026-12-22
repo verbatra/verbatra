@@ -120,6 +120,12 @@ Eine fehlgeschlagene Locale ist nicht fatal: Der Lauf wird fertig und endet mit 
 
 Eine Locale, die der konfigurierte DeepL- oder Google-Cloud-Translation-Provider nicht unterstützt, lehnt den ganzen Lauf mit `LOCALE_UNSUPPORTED_BY_PROVIDER` und Exit `2` ab, auch bei einem Dry Run und mit `--estimate`, bevor irgendetwas kostet. Lass sie mit `--locales` weg oder lies [Sprachunterstützung](/de/docs/language-support#unterstützung-vor-einem-lauf-prüfen). Ein Glossar oder Tonfall, den der Provider nicht anwenden kann, ergibt nur einen Hinweis (`GLOSSARY_UNSUPPORTED_BY_PROVIDER`, `FORMALITY_UNSUPPORTED_BY_PROVIDER`), ebenso `LOCALE_UNVERIFIED_BY_PROVIDER` und bei einem LLM `LOCALE_NOT_WELL_TESTED`.
 
+### Mehrere Datei-Pattern [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Bei mehreren `files.pattern`-Einträgen wird jede Quelldatei in ihre eigene Ziel-Datei übersetzt, eine Datei nach der anderen; ein Fehler in einer späteren Datei lässt die früheren geschrieben und nennt die fehlgeschlagene Datei. Ein übersetzter Key in der falschen Ziel-Datei wird ohne Provider-Aufruf in die zuständige Datei verschoben und als `relocated` gezählt; die alte Kopie verschwindet nur mit `--prune`. Ein verschobener Key, dessen Quelltext sich auch geändert hat, wird stattdessen übersetzt. Derselbe Quell-Key in zwei Quelldateien wird mit [`SOURCE_KEY_CONFLICT`](/de/docs/error-codes#source_key_conflict) abgelehnt.
+
 ### JSON-Ausgabe
 
 Schema: [`translate-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/translate-envelope.json) validiert den ganzen Envelope; [Schemas](/de/docs/cli/output#schemas) listet die übrigen auf.

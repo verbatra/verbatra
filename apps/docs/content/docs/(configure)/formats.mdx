@@ -61,17 +61,25 @@ files: {
 },
 ```
 
-### One config per namespace
+### Several namespaces
 
-For several namespaces, write one config each and run them in turn:
+<AvailableFrom version="0.15.0" />
 
-```bash
-verbatra translate --config verbatra.common.config.ts
-verbatra translate --config verbatra.auth.config.ts
+Namespaces that share no key go in one `i18next-json` config, one pattern per file:
+
+```ts title="verbatra.config.ts"
+files: {
+  pattern: [
+    "public/locales/{locale}/common.json",
+    "public/locales/{locale}/auth.json",
+  ],
+},
 ```
 
-<Callout type="warn" title="Only the namespace that ran last keeps change detection">
-All configs in one directory share `verbatra.lock.json` and `verbatra.provenance.json`, and each run replaces the locale's entries with the keys of its own files. An edited string of an earlier namespace then reads as in sync and is not retranslated. verbatra now warns about it: `translate`, `import` and `watch` raise [`LOCK_ENTRIES_DROPPED`](/docs/error-codes#lock_entries_dropped) with the number of entries removed, and `verbatra doctor` warns before a run does. The notice covers keys that appear in neither of the config's current files; a key both configs use, such as a shared `title`, is not detected. To keep every namespace's state, give each config its own project root with a `verbatra.config.ts` in it and pass it with `--cwd` (patterns may start with `../`; git views treat such files as outside the project). To retranslate a string that was lost, delete the key (or the target file) so it counts as missing.
+One lock covers them all, and a key belongs to the file whose source holds it ([rules](/docs/config-file#locales-and-files)). A shared key fails with [`SOURCE_KEY_CONFLICT`](/docs/error-codes#source_key_conflict).
+
+<Callout type="warn" title="Overlapping namespaces keep their own root">
+Namespaces that share keys, and every format but `i18next-json`, need one config each. Configs in one directory share `verbatra.lock.json` and `verbatra.provenance.json`, and each run replaces the locale's entries with the keys of its own files, so an earlier config's edits read as in sync. `translate`, `import` and `watch` raise [`LOCK_ENTRIES_DROPPED`](/docs/error-codes#lock_entries_dropped), and `verbatra doctor` warns beforehand. The notice covers keys in neither of a config's files; a key both configs use, such as a shared `title`, is not detected. Give each its own project root with a `verbatra.config.ts` in it and pass it with `--cwd` (patterns may start with `../`; git views treat such files as outside it). Delete a lost key (or its target file) to retranslate.
 </Callout>
 
 ```bash

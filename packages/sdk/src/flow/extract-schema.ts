@@ -21,6 +21,7 @@ export const scanDiagnosticSchema = z.object({
  */
 export const extractResultSchema = z.object({
   sourcePath: z.string(),
+  sourcePaths: z.array(z.string()).readonly().exactOptional(),
   scannedFiles: z.number(),
   added: z
     .array(z.object({ key: z.string(), value: z.string(), file: z.string(), line: z.number() }))

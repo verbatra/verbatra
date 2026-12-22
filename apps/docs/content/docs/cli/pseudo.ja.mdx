@@ -93,6 +93,12 @@ Unicode のフォーマット文字を取り除くサニタイザーは、オー
 
 `xliff` と `apple-xcstrings` のライターは、出力先のドキュメントにすでにある翻訳単位にパッチを当てます。疑似ロケールのファイルは、書き込みのたびにソースファイルから再びコピーします。そのため、あとからソースに追加されたキーも反映されます。コピーされた XLIFF は、`target-language` が疑似ロケールに書き換えられます。
 
+### 複数のファイルパターン [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` に複数のエントリがある場合、各パターンが出力ディレクトリの中に展開され、パターンごとに 1 つの疑似ロケールファイルが書き出されます。各ファイルは `wrote` か `unchanged` として個別に報告されます。`--json` では、`path` が最初のファイル、`paths` がすべてのファイル、`writtenPaths` がこの実行で変わったファイルです。
+
 ### JSON 出力
 
 スキーマ：[`pseudo-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/pseudo-envelope.json) がエンベロープ（envelope）全体を検証します。ほかのスキーマは[スキーマ](/ja/docs/cli/output#スキーマ)に一覧があります。

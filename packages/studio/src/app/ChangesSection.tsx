@@ -21,6 +21,7 @@ import {
   type GitUnavailableStatus,
   INITIAL_FILE_ROWS,
   isCutText,
+  isOpenRow,
   NO_KEY_DIFFERS_NOTICE,
   type OpenDiff,
   TRUNCATED_NOTICE,
@@ -30,6 +31,7 @@ import {
   withOpenRow,
 } from "../client/git-changes.js";
 import type { StructuredError } from "../client/state.js";
+import { breakAfterSlashes } from "./break-after-slashes.js";
 import { ErrorMessage } from "./ErrorMessage.js";
 import { Loading } from "./Loading.js";
 import { cn } from "./lib/cn.js";
@@ -363,7 +365,9 @@ function FileRow({
   readonly onToggle: ToggleHandler;
 }): ReactNode {
   const baseId = useId();
-  const openLocale = row.diffLocales.find((locale) => open?.locale === locale);
+  const openLocale = isOpenRow(row, open)
+    ? row.diffLocales.find((locale) => open?.locale === locale)
+    : undefined;
   const panelShown = openLocale !== undefined && diff !== undefined;
   return (
     <li data-git-file={row.path} tabIndex={-1} className={FILE_ROW_CLASSES}>
@@ -378,7 +382,7 @@ function FileRow({
           data-git-path=""
           className="min-w-0 flex-1 basis-48 font-mono text-sm wrap-anywhere"
         >
-          {row.path}
+          {breakAfterSlashes(row.path)}
         </span>
       </div>
       {row.diffLocales.length > 0 ? (
@@ -393,8 +397,17 @@ function FileRow({
                 aria-expanded={expanded}
                 {...(expanded && panelShown ? { "aria-controls": `${baseId}-${locale}` } : {})}
                 data-git-toggle={locale}
+                {...(row.perFile === true ? { "data-git-scope": row.path } : {})}
                 onClick={(event) =>
-                  onToggle({ locale, path: row.path, position: index }, event.currentTarget)
+                  onToggle(
+                    {
+                      locale,
+                      path: row.path,
+                      position: index,
+                      ...(row.perFile === true ? { perFile: true as const } : {}),
+                    },
+                    event.currentTarget,
+                  )
                 }
               >
                 <span>
@@ -402,6 +415,14 @@ function FileRow({
                   <span dir="ltr" className="font-mono normal-case">
                     {locale}
                   </span>
+                  {row.scope === undefined ? null : (
+                    <>
+                      ,{" "}
+                      <span dir="ltr" className="font-mono normal-case">
+                        {row.scope}
+                      </span>
+                    </>
+                  )}
                   )
                 </span>
                 <span className="sr-only"> in {row.path}</span>
@@ -414,6 +435,7 @@ function FileRow({
         <div
           id={`${baseId}-${openLocale}`}
           data-git-diff={openLocale}
+          {...(row.perFile === true ? { "data-git-scope": row.path } : {})}
           className="mt-3 min-w-0 rounded-lg border border-border bg-card p-3 md:p-4"
         >
           <DiffBody view={diff} locale={openLocale} hideCode={hideCode} orphaned={orphaned} />
@@ -447,9 +469,7 @@ function FileList({
 }): ReactNode {
   const rows = withOpenRow(changeRows(status.files), open, diffStateOf(diff));
   const { visible, listRef, more } = useReveal(rows.length, INITIAL_FILE_ROWS, rows.length);
-  const openAt = rows.findIndex(
-    (row) => open !== undefined && row.diffLocales.includes(open.locale),
-  );
+  const openAt = rows.findIndex((row) => isOpenRow(row, open));
   const shownCount = Math.max(visible, openAt + 1);
   return (
     <>
@@ -574,15 +594,22 @@ function UnavailableNote({
   );
 }
 
-function toggleLocales(root: HTMLElement): string[] {
-  return [...root.querySelectorAll<HTMLElement>("[data-git-toggle]")].map(
-    (element) => element.getAttribute("data-git-toggle") as string,
-  );
+function scopedId(locale: string, scope: string | null): string {
+  return scope === null ? locale : `${locale}\n${scope}`;
 }
 
-function toggleFor(root: HTMLElement, locale: string): HTMLElement | undefined {
+function idOf(element: Element): string {
+  const locale = element.getAttribute("data-git-toggle") ?? element.getAttribute("data-git-diff");
+  return scopedId(locale as string, element.getAttribute("data-git-scope"));
+}
+
+function toggleIds(root: HTMLElement): string[] {
+  return [...root.querySelectorAll<HTMLElement>("[data-git-toggle]")].map(idOf);
+}
+
+function toggleFor(root: HTMLElement, id: string): HTMLElement | undefined {
   return [...root.querySelectorAll<HTMLElement>("[data-git-toggle]")].find(
-    (element) => element.getAttribute("data-git-toggle") === locale,
+    (element) => idOf(element) === id,
   );
 }
 
@@ -597,51 +624,58 @@ function focusHeading(root: HTMLElement): void {
 }
 
 const TOGGLE_KEEPER: FocusKeeperAdapter = {
-  items: toggleLocales,
-  itemOf: (active) =>
-    active.closest("[data-git-toggle]")?.getAttribute("data-git-toggle") ??
-    active.closest("[data-git-diff]")?.getAttribute("data-git-diff") ??
-    undefined,
+  items: toggleIds,
+  itemOf: (active) => {
+    const owner = active.closest("[data-git-toggle], [data-git-diff]");
+    return owner === null ? undefined : idOf(owner);
+  },
   find: toggleFor,
   fallback: focusHeading,
 };
 
 function useToggleAnchor(
   rootRef: RefObject<HTMLDivElement | null>,
-  openLocale: string | undefined,
-): (locale: string, element: HTMLElement) => void {
-  const anchor = useRef<{ readonly locale: string; readonly top: number } | null>(null);
+  openId: string | undefined,
+): (id: string, element: HTMLElement) => void {
+  const anchor = useRef<{ readonly id: string; readonly top: number } | null>(null);
 
   useLayoutEffect(() => {
     const held = anchor.current;
     const root = rootRef.current;
     anchor.current = null;
-    if (held === null || root === null || openLocale === undefined) {
+    if (held === null || root === null || openId === undefined) {
       return;
     }
-    const element = toggleFor(root, held.locale);
+    const element = toggleFor(root, held.id);
     const shift = element === undefined ? 0 : element.getBoundingClientRect().top - held.top;
     if (Math.abs(shift) > 1) {
       window.scrollBy(0, shift);
     }
-  }, [openLocale, rootRef]);
+  }, [openId, rootRef]);
 
-  return (locale, element) => {
-    anchor.current = { locale, top: element.getBoundingClientRect().top };
+  return (id, element) => {
+    anchor.current = { id, top: element.getBoundingClientRect().top };
   };
+}
+
+function openId(target: OpenDiff): string {
+  return scopedId(target.locale, target.perFile === true ? target.path : null);
 }
 
 export function ChangesSection(props: ChangesSectionProps): ReactNode {
   const rootRef = useRef<HTMLDivElement>(null);
   useFocusKeeper(rootRef, TOGGLE_KEEPER);
-  const remember = useToggleAnchor(rootRef, props.open?.locale);
+  const remember = useToggleAnchor(
+    rootRef,
+    props.open === undefined ? undefined : openId(props.open),
+  );
   return (
     <PageSection title="Changes">
       <div ref={rootRef}>
         <ChangesBody
           {...props}
           onToggle={(target, element) => {
-            remember(target.locale, element);
+            remember(openId(target), element);
             props.onToggle(target);
           }}
         />

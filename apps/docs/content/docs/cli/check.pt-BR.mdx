@@ -65,6 +65,22 @@ verbatra check
 out of sync (run verbatra translate to update)
 ```
 
+### Vários padrões de arquivo [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Com várias entradas em `files.pattern`, o `check` também lista cada chave traduzida que está em um arquivo de destino diferente daquele a que sua chave de origem pertence. Ela não está ausente nem desatualizada, mas seu locale fica fora de sincronia e o comando termina com `1` até que o [`verbatra translate`](/pt-BR/docs/cli/translate) a mova; mover não exige chamar o provedor, mas uma chave cujo texto de origem também mudou é traduzida:
+
+```text output
+  en: 0 missing, 0 stale, 4 up-to-date (out of sync)
+out of sync (run verbatra translate to update)
+misplaced keys (verbatra translate moves them without a provider call)
+  en: 1 key in the wrong file
+    foot is in a/en/mail.json, belongs in b/en/mail.json
+```
+
+Com `--json`, o locale traz `misplaced: { key, expectedIn, foundIn }[]`, com caminhos relativos à raiz do projeto; com um único padrão o campo não existe. `--file` informa só as chaves fora do lugar que estão no arquivo verificado, então um arquivo limpo não torna o locale limpo. O [`verbatra diff`](/pt-BR/docs/cli/diff#several-file-patterns) também lista cópias soltas e os arquivos de cada chave órfã.
+
 ### Relatório de consistência
 
 <AvailableFrom version="0.11.0" />
@@ -226,8 +242,9 @@ interface LocaleCheckSummary {
   missing: number;              // na origem, ausente do destino
   stale: number;                // origem alterada desde a última tradução
   upToDate: number;
-  inSync: boolean;              // missing === 0 && stale === 0
+  inSync: boolean;              // missing === 0 && stale === 0 && no misplaced key
   emptySource?: number;         // valor de origem vazio: nunca ausente nem obsoleto
+  misplaced?: MisplacedKey[];  // só com vários padrões
   provenance?: ProvenanceSummary; // contagens por procedência e estado de revisão
   protected?: number;
   incompletePlurals?: IncompletePlural[];
@@ -250,7 +267,7 @@ O `check` mostra `verbatra: checking the locales... done (0.1s)` no stderr, ou `
 | Código | Significado |
 | --- | --- |
 | `0` | sincronizado, e nenhuma ocorrência que as flags usadas transformem em falha |
-| `1` | um locale tem uma chave ausente ou obsoleta, `--qa` ou `--file` encontrou um erro (ou um alerta ou plural incompleto com `--strict`), `--require-reviewed` encontrou uma tradução não aprovada, ou `--sensitive` encontrou conteúdo sensível |
+| `1` | um locale tem uma chave ausente ou obsoleta, `--qa` ou `--file` encontrou um erro (ou um alerta ou plural incompleto com `--strict`), `--require-reviewed` encontrou uma tradução não aprovada, ou `--sensitive` encontrou conteúdo sensível; com várias entradas em `files.pattern`, também uma chave fora do seu arquivo |
 | `2` | não foi possível executar: um erro que afeta a execução inteira, como `SOURCE_UNREADABLE` ou `NOT_A_LOCALE_FILE`, ou um erro de uso, como `INVALID_QA_OPTION`, `INVALID_SEVERITY` ou `INVALID_OPTION` para um `--file` vazio ou combinado com `--locales`, `--consistency`, `--require-reviewed` ou `--sensitive` |
 
 O código de saída `1` significa que o resultado não está limpo, não que a execução falhou; o relatório ainda é impresso. Em um projeto cujo arquivo de origem ainda não está no lugar, o [`verbatra doctor`](/pt-BR/docs/cli/doctor) ainda relata. Veja [Códigos de saída](/pt-BR/docs/cli/output#códigos-de-saída) para o contrato.

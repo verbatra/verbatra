@@ -280,7 +280,8 @@ function fileHasIncompletePlurals(summary: CheckFileSummary): boolean {
 
 function checkFileExitCode(summary: CheckFileSummary, strict: boolean): number {
   const warns = summary.qa.warnings > 0 || fileHasIncompletePlurals(summary);
-  return summary.qa.errors > 0 || (strict && warns) ? 1 : 0;
+  const misplaced = summary.locales.some((locale) => (locale.misplaced?.length ?? 0) > 0);
+  return summary.qa.errors > 0 || misplaced || (strict && warns) ? 1 : 0;
 }
 
 const diffOptsSchema = sharedCommandOptsSchema.extend({
@@ -1666,7 +1667,7 @@ async function runPseudo(
               : `${renderPseudoHuman(result, process.cwd())}\n`,
           );
           context.ui.hint(
-            `load ${displayPath(result.path, process.cwd())} as the ${result.locale} locale in your dev server`,
+            `load ${(result.paths ?? [result.path]).map((path) => displayPath(path, process.cwd())).join(", ")} as the ${result.locale} locale in your dev server`,
           );
           return 0;
         },
@@ -2475,7 +2476,12 @@ async function runExtract(
               : `${renderExtractHuman(result)}\n`,
           );
           if (result.added.length > 0) {
-            if (result.dryRun) {
+            if (result.sourcePaths !== undefined) {
+              context.ui.hint(
+                "verbatra extract --cwd <location>",
+                "once per location, with its own config, to write the new keys",
+              );
+            } else if (result.dryRun) {
               context.ui.hint(
                 verbatraCommand(["extract"], opts),
                 "without --dry-run to write the new keys",

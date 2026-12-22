@@ -35,6 +35,10 @@ Os tamanhos vêm do git antes de qualquer análise, então o mesmo repositório 
 
 Renomeações não são acompanhadas, então o histórico anterior a uma renomeação não é listado; edições que nunca foram versionadas não são vistas, e uma chave renomeada na origem parece nova. As salvaguardas do git são as de `localeGitStatus`, e o resultado é `{ available: false, reason }` com um motivo de `LOCALE_GIT_UNAVAILABLE_REASONS`, inclusive `custom-adapter` para um formato `custom:`.
 
+<AvailableFrom version="0.15.0" />
+
+Com várias entradas em `files.pattern`, o histórico segue o arquivo a que a chave pertence agora: aquele cujo arquivo de origem a contém, senão o primeiro arquivo de destino que a contém, senão o arquivo de cada padrão na ordem da configuração, e vence o primeiro com histórico. Commits anteriores a uma mudança da chave entre arquivos não são listados.
+
 ## Histórico de execuções
 
 ### runHistory

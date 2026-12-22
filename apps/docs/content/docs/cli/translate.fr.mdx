@@ -120,6 +120,12 @@ L'échec d'une locale n'est pas fatal : l'exécution se termine et sort avec `1`
 
 Une locale que le fournisseur DeepL ou Google Cloud Translation configuré ne prend pas en charge refuse toute l'exécution avec `LOCALE_UNSUPPORTED_BY_PROVIDER` et la sortie `2`, y compris en exécution à blanc et avec `--estimate`, avant toute dépense. Laisse-la de côté avec `--locales`, ou consulte [Prise en charge des langues](/fr/docs/language-support#vérifier-la-prise-en-charge-avant-une-exécution). Un glossaire ou un ton que le fournisseur ne sait pas appliquer ne fait qu'ajouter un avis (`GLOSSARY_UNSUPPORTED_BY_PROVIDER`, `FORMALITY_UNSUPPORTED_BY_PROVIDER`), tout comme `LOCALE_UNVERIFIED_BY_PROVIDER` et, pour un LLM, `LOCALE_NOT_WELL_TESTED`.
 
+### Plusieurs motifs de fichier [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Avec plusieurs entrées `files.pattern`, chaque fichier source est traduit dans son propre fichier cible, l'un après l'autre : un échec dans un fichier ultérieur laisse les précédents écrits et nomme le fichier en échec. Une clé traduite trouvée dans le mauvais fichier cible est déplacée vers le fichier qui la possède, sans appel au fournisseur, et comptée comme `relocated` ; l'ancienne copie ne disparaît qu'avec `--prune`. Une clé déplacée dont le texte source a aussi changé est traduite à la place. La même clé source dans deux fichiers source est refusée avec [`SOURCE_KEY_CONFLICT`](/fr/docs/error-codes#source_key_conflict).
+
 ### Sortie JSON
 
 Schéma : [`translate-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/translate-envelope.json) valide l'enveloppe entière ; [Schémas](/fr/docs/cli/output#schémas) liste les autres.

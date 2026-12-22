@@ -54,7 +54,7 @@ retrouve en `status: "failed"` sur l'entrée de cette locale pendant que l'exéc
 | `repair` | un fournisseur LLM redemande les clés que sa première réponse a omises | `locale`, `keys` |
 | `split-retry` | un lot dont la sortie a été coupée est réessayé en deux moitiés | `locale`, `keys` |
 | `batch-finished` | un lot est terminé, qu'il ait réussi ou non | `locale`, `batchIndex`, `totalBatches`, `durationMs`, `usage?` |
-| `writing` | juste avant l'écriture du fichier d'une locale | `locale` |
+| `writing` | juste avant l'écriture du fichier d'une locale | `locale`, `path?` |
 | `locale-finished` | le travail sur une locale se termine | `locale`, `status`, `translated`, `localeIndex`, `totalLocales` |
 | `run-finished` | toutes les locales sont terminées | `localesCompleted`, `localesFailed` |
 | `change-detected` | `watch` uniquement : une modification du fichier source s'est stabilisée | `paths` |
@@ -120,6 +120,10 @@ function watch(
 `debounceMs` vaut 300 par défaut. `onRun` est appelé une fois par exécution avec un `WatchRunResult` : `{ status: "succeeded", summary }` ou `{ status: "failed", error: { code, message, causeCode?, hint? } }`, où `causeCode` nomme l'erreur codée que l'échec enveloppe et `hint` est l'étape suivante que donne `errorHint`. `onReady` est appelé une fois, quand les vérifications de démarrage passent et juste avant l'exécution initiale, pour que tu puisses annoncer la session avant la sortie de cette exécution. Si `onReady` lève une erreur, la surveillance est fermée et `watch` rejette avec cette erreur avant le début de toute exécution. Le SDK n'écrit aucun log ; `onRun` est la seule sortie. `concurrency`, `cache`, `onProgress`, `onLockWait` et `lockAcquireTimeoutMs` sont transmis à chaque exécution et se comportent exactement comme sur `translate`. `locales` restreint chaque exécution de la session à ce sous-ensemble et est validé une seule fois au démarrage, pas à chaque cycle.
 
 Renvoie un `WatchController` avec une seule méthode, `stop()`, qui ferme la surveillance et attend l'exécution en cours. Chaque code de la ligne **Lève** est refusé au démarrage, avant que la surveillance n'existe, donc `watch` lui-même rejette au lieu de renvoyer un contrôleur. Deux d'entre eux pèsent plus sur une session que sur une seule exécution : un `concurrency` supérieur à 1 face à une config qui fixe `maxTokens` lève toujours `CONCURRENCY_BUDGET_CONFLICT`, car il n'existe pas de watch en exécution à blanc, et, depuis 0.12.0, un fournisseur impossible à construire, par exemple parce que sa variable de clé d'API manque, lève `PROVIDER_CONSTRUCTION_FAILED` une seule fois au lieu de faire échouer chaque exécution. Tout échec après le démarrage remonte via `onRun` et la surveillance continue.
+
+<AvailableFrom version="0.15.0" />
+
+Le fichier source de chaque entrée de `files.pattern` est surveillé. L'écouteur `onChange` d'un `Watcher` reçoit le chemin absolu modifié quand l'observateur le connaît : `onChange(listener: (changedPath?: string) => void)` ; un `deps.createWatcher` qui ne peut pas le savoir peut l'appeler sans argument.
 
 ### releaseHeldLocks
 
@@ -206,6 +210,10 @@ chaque écriture, si bien qu'une clé ajoutée à la source après la première 
 même à la pseudo-locale, et un XLIFF copié voit son `target-language` réécrit vers la
 pseudo-locale.
 
+<AvailableFrom version="0.15.0" />
+
+Avec plusieurs entrées dans `files.pattern`, il écrit un fichier de pseudo-locale par motif, avec les entrées du fichier source de ce motif : `paths` les liste et `writtenPaths` ceux dont le contenu a changé.
+
 ## Catalogues typés
 
 ### generateTypes
@@ -282,3 +290,7 @@ verbatra a pu déterminer (`withArguments`, qui ne compte jamais une clé de `un
 `unresolved` ainsi que les `excluded` et `plural`, si quelque chose a été `written`, si le fichier
 sur disque était `stale` au démarrage de l'exécution, s'il manquait tout à fait (`missing`, un fichier
 manquant est aussi `stale`), et s'il s'agissait d'une exécution `check`.
+
+<AvailableFrom version="0.15.0" />
+
+Avec plusieurs entrées dans `files.pattern`, il lit à la place chaque fichier source et déclare une seule union de toutes leurs clés ; `sourcePaths` liste les fichiers.

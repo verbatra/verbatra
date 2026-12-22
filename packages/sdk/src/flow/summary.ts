@@ -43,8 +43,8 @@ import type { IntegrityGateReason } from "./integrity-gate.js";
  *   shares the lock file and the provenance file with this one.
  *   The message gives the number and the fix for the second case: a project root of its own per
  *   config (`--cwd`). Keys this run pruned do not count. Raised by {@link translate},
- *   {@link watch} and {@link importWorkbook}, never on a dry run, and a repeat run of the same config finds
- *   nothing left to drop while its files and the lock stay unchanged.
+ *   {@link watch} and {@link importWorkbook}, never on a dry run, and the next run of this config finds
+ *   nothing left to drop.
  * - `LOCALE_STATE_CARRIED_OVER`: the lock file, translation memory, or provenance file held no state
  *   for this locale but held state under exactly one underscore spelling of it, such as `pt_BR` for
  *   `pt-BR`, left behind when the configured code was respelled. {@link translate} and
@@ -701,6 +701,13 @@ export interface LocaleSummary {
    * run under `humanEdits: "overwrite"` with no `pinnedKeys`.
    */
   readonly protected: readonly ProtectedKey[];
+  /**
+   * Keys moved into the file that owns them without a provider call, because another target file
+   * of a multi-pattern config held their translation. Only present when at least one key moved, so a
+   * single-pattern config never carries it. A moved key whose source also changed is translated
+   * instead and appears in {@link LocaleSummary.translated}.
+   */
+  readonly relocated?: readonly string[];
   /** Unreadable rows from an imported handoff. Always empty for a {@link translate} run. */
   readonly malformedRows: readonly MalformedRowReport[];
   /** Repeated keys from an imported handoff. Always empty for a {@link translate} run. */

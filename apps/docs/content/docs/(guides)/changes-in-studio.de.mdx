@@ -33,6 +33,12 @@ Aufgelistet werden deine Quell- und Ziel-Locale-Dateien sowie `verbatra.lock.jso
 - **Konflikte:** Eine Datei mit ungelösten Merge-Konflikten zeigt ihren Status und keine Key-Änderungen. Löse die Konflikte zuerst in Git.
 - **Sicherer Text:** Keys und Werte erscheinen als reiner Text, in Sprache und Richtung der Locale, nie als Markup.
 
+## Mehrere Datei-Pattern [#several-file-patterns]
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+Ist `files.pattern` eine Liste, hat eine Locale, die in mehreren Dateien liegt, pro Datei einen Button **Key changes**, benannt mit dem Pfad der Datei, und jeder vergleicht nur diese Datei.
+
 ## Wenn es nichts zu zeigen gibt
 
 Studio erklärt, statt einen Fehler zu melden, wenn es nicht vergleichen kann, zum Beispiel wenn:

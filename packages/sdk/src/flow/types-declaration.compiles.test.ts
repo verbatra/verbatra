@@ -125,7 +125,7 @@ async function compile(declaration: string): Promise<Compilation> {
 }
 
 const DECLARATION = renderTypesDeclaration({
-  sourcePath: "locales/en.json",
+  sourceLabel: "locales/en.json",
   format: "i18next-json",
   messages: MESSAGES,
 });

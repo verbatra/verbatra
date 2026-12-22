@@ -38,7 +38,9 @@ export function reservedProjectPaths(input: ReservedPathsInput): Map<string, Res
     reserved.set(path.toLowerCase(), { path, kind, what });
   };
   for (const locale of [config.sourceLocale, ...config.targetLocales]) {
-    claim(resolver.pathFor(locale), "locale-file", `the locale file for "${locale}"`);
+    for (const path of resolver.pathsFor(locale)) {
+      claim(path, "locale-file", `the locale file for "${locale}"`);
+    }
   }
   claim(
     resolve(cwd, LOCK_FILE_NAME),

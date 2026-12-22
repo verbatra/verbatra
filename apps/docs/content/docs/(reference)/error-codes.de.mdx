@@ -40,6 +40,7 @@ Jeder Fehlercode mit seiner Familie und den Exit-Codes, mit denen er einen CLI-L
 | [`INVALID_SEVERITY`](#invalid_severity) | CLI | `2` |
 | [`LAYOUT_AMBIGUOUS`](#layout_ambiguous) | CLI | `2` |
 | [`MISSING_OPTIONS`](#missing_options) | CLI | `2` |
+| [`PACKAGE_OUTDATED`](#package_outdated) | CLI | `2` |
 | [`REDACTION_UNSUPPORTED`](#redaction_unsupported) | CLI | `2` |
 | [`USAGE_ERROR`](#usage_error) | CLI | `2` |
 | [`CONFIG_NOT_FOUND`](#config_not_found) | SDK | `2` oder `1` |
@@ -83,6 +84,7 @@ Jeder Fehlercode mit seiner Familie und den Exit-Codes, mit denen er einen CLI-L
 | [`SOURCE_UNWRITABLE`](#source_unwritable) | SDK | `2` |
 | [`EXTRACT_NOT_CONFIGURED`](#extract_not_configured) | SDK | `2` |
 | [`EXTRACT_FS_UNSUPPORTED`](#extract_fs_unsupported) | SDK | keiner |
+| [`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](#extract_multi_pattern_unsupported) | SDK | `2` |
 | [`TYPES_OUTPUT_CONFLICT`](#types_output_conflict) | SDK | `2` |
 | [`TYPES_UNWRITABLE`](#types_unwritable) | SDK | `2` |
 | [`TMX_OUTPUT_CONFLICT`](#tmx_output_conflict) | SDK | `2` |
@@ -275,6 +277,13 @@ Ein `init`-Flag passt nicht zum Provider oder ist fehlerhaft: `--base-url` ohne 
 
 - **Ausgelöst von**: `init`
 - **Nächster Schritt**: Pass the flags the message names, or --yes where the message offers it.
+
+### PACKAGE_OUTDATED
+
+`studio` oder `mcp` hat ein älteres `@verbatra/studio` oder `@verbatra/mcp` geladen, das keine Liste in `files.pattern` unterstützt, und die Config verwendet eine; der Server wurde gestoppt, bevor er etwas ausgeliefert hat. <AvailableFrom version="0.15.0" />
+
+- **Ausgelöst von**: `studio`, `mcp`
+- **Nächster Schritt**: Use a single pattern string in files.pattern, or upgrade the package the message names to the version that ships with this CLI, then run the command again.
 
 ### REDACTION_UNSUPPORTED
 
@@ -482,14 +491,14 @@ Die Limits-Datei existiert, ließ sich aber nicht lesen (ein Rechteproblem), ode
 
 ### LOCALE_LAYOUT_INVALID
 
-`files.pattern` und `files.localeStyle` lassen sich nicht kombinieren, oder der Style hat keine gültige Pfadschreibweise für eine konfigurierte Locale.
+`files.pattern` und `files.localeStyle` lassen sich nicht kombinieren, der Style hat keine gültige Pfadschreibweise für eine konfigurierte Locale, oder `files.pattern` ist eine leere Liste oder eine Liste für ein Einzelkatalog-Format (beim direkten Aufruf des Resolvers; in einer Konfigurationsdatei scheitern die beiden Listenfälle vorher mit `CONFIG_INVALID`).
 
 - **Ausgelöst von**: jeder Befehl, der Locale-Dateien liest; Studio und der MCP-Server
 - **Nächster Schritt**: Fix `files.pattern` and `files.localeStyle` in the config so every locale maps to a valid path.
 
 ### LOCALE_PATH_COLLISION
 
-Zwei konfigurierte Locales lösen auf denselben absoluten Dateipfad auf.
+Zwei Locales oder zwei `files.pattern`-Einträge einer Locale lösen auf einen absoluten Dateipfad auf.
 
 - **Ausgelöst von**: jeder Befehl, der Locale-Dateien liest; Studio und der MCP-Server
 - **Nächster Schritt**: Change `files.pattern` or `files.localeStyle` in the config so each locale resolves to its own file.
@@ -584,6 +593,13 @@ Die Quell-Locale-Datei konnte nicht geschrieben werden (nur `extract`); `xliff` 
 
 - **Ausgelöst von**: nur das SDK
 - **Nächster Schritt**: Pass a file system that implements `readDirectory`, or use the default one.
+
+### EXTRACT_MULTI_PATTERN_UNSUPPORTED
+
+`extract` sollte den Quellkatalog einer Konfiguration schreiben, die mehrere `files.pattern`-Einträge auflistet, wo ein neuer Key aus dem Code keine zuständige Datei hat. Es wird abgelehnt, bevor ein Quellverzeichnis gelesen wird. Ein Dry-Run wird akzeptiert und liest jede Datei. <AvailableFrom version="0.15.0" />
+
+- **Ausgelöst von**: `extract`
+- **Nächster Schritt**: Run extract with a separate config per location (CLI: `--cwd`), or preview over every file with a dry run.
 
 ### TYPES_OUTPUT_CONFLICT
 
@@ -1199,7 +1215,7 @@ Das Festhalten dieser Locale hätte `verbatra.provenance.json` über die Größe
 
 ### LOCK_ENTRIES_DROPPED
 
-`verbatra.lock.json` hielt Einträge für Keys, die weder in der Quelldatei noch in der Datei dieser Locale vorkommen, und der Lauf hat sie ersetzt. Die Keys wurden entweder aus beiden Dateien gelöscht oder gehören zu einer anderen Konfiguration im selben Verzeichnis, die sich die Lock-Datei und `verbatra.provenance.json` mit dieser teilt. Ihre Lock-Einträge sind weg. Die Meldung nennt die Anzahl. Keys, die dieser Lauf bereinigt hat, zählen nicht. Ein Probelauf löst nichts aus, und ein erneuter Lauf derselben Konfiguration findet nichts mehr zu verwerfen, solange sich ihre Dateien und die Lock-Datei nicht ändern. `verbatra doctor` warnt unter Locale state, bevor ein Lauf sie löscht. <AvailableFrom version="0.14.1" />
+`verbatra.lock.json` hielt Einträge für Keys, die in keiner der konfigurierten Quelldateien und keiner Datei dieser Locale vorkommen, und der Lauf hat ihre Lock-Einträge entfernt. Die Keys wurden aus allen Dateien gelöscht, gehörten zu einem entfernten Pattern oder gehören zu einer anderen Konfiguration im selben Verzeichnis. Die Meldung nennt die Anzahl. Keys, die dieser Lauf bereinigt hat, zählen nicht. Ein Probelauf löst nichts aus. `verbatra doctor` warnt unter Locale state, bevor ein Lauf sie löscht. <AvailableFrom version="0.15.0" />
 
 - **Ausgelöst von**: `translate`, `watch`, `import`
 - **Exit-Code**: keiner

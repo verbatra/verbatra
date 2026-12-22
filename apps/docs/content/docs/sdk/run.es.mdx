@@ -56,7 +56,7 @@ queda como `status: "failed"` en la entrada de ese locale mientras la ejecución
 | `repair` | un proveedor LLM vuelve a pedir las claves que su primera respuesta omitió | `locale`, `keys` |
 | `split-retry` | un lote cuya salida se cortó se reintenta en dos mitades | `locale`, `keys` |
 | `batch-finished` | un lote ha terminado, con éxito o no | `locale`, `batchIndex`, `totalBatches`, `durationMs`, `usage?` |
-| `writing` | justo antes de escribir el archivo de un locale | `locale` |
+| `writing` | justo antes de escribir el archivo de un locale | `locale`, `path?` |
 | `locale-finished` | termina el trabajo de un locale | `locale`, `status`, `translated`, `localeIndex`, `totalLocales` |
 | `run-finished` | todos los locales han terminado | `localesCompleted`, `localesFailed` |
 | `change-detected` | solo `watch`: un cambio en el archivo de origen se ha asentado | `paths` |
@@ -143,6 +143,10 @@ desde 0.12.0, un proveedor que no se puede construir, por ejemplo porque falta s
 lanza `PROVIDER_CONSTRUCTION_FAILED` una sola vez en lugar de hacer fallar cada ejecución.
 Todo fallo posterior al arranque se comunica a través de `onRun` y la vigilancia continúa.
 
+<AvailableFrom version="0.15.0" />
+
+Se vigila el archivo de origen de cada entrada de `files.pattern`. El oyente `onChange` de un `Watcher` recibe la ruta absoluta que cambió cuando el vigilante la conoce: `onChange(listener: (changedPath?: string) => void)`; un `deps.createWatcher` que no puede saberlo puede llamarlo sin argumento.
+
 ### releaseHeldLocks
 
 <AvailableFrom version="0.12.0" />
@@ -228,6 +232,10 @@ solo parchean un documento que ya existe, la salida se vuelve a copiar desde el 
 escritura, así que una clave añadida al origen después de la primera ejecución sigue llegando al
 pseudolocale, y a un XLIFF copiado se le reescribe su `target-language` al pseudolocale.
 
+<AvailableFrom version="0.15.0" />
+
+Con varias entradas en `files.pattern` escribe un archivo de pseudolocale por patrón, con las entradas del archivo de origen de ese patrón: `paths` los lista y `writtenPaths` los que cambiaron de contenido.
+
 ## Catálogos tipados
 
 ### generateTypes
@@ -304,3 +312,7 @@ Devuelve un `GenerateTypesResult`: el `path` absoluto, el `sourcePath` del que s
 `excluded` y `plural`, si se escribió algo (`written`), si el archivo en disco estaba `stale` al
 arrancar la ejecución, si faltaba del todo (`missing`, un archivo que falta también está `stale`), y
 si esta fue una ejecución de `check`.
+
+<AvailableFrom version="0.15.0" />
+
+Con varias entradas en `files.pattern` lee en cambio todos los archivos de origen y declara una unión de todas sus claves; `sourcePaths` lista los archivos.

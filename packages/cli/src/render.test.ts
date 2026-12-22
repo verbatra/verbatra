@@ -12,10 +12,12 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   displayPath,
+  renderCheckFileHuman,
   renderCheckHuman,
   renderDiffHuman,
   renderError,
   renderExportHuman,
+  renderExtractHuman,
   renderHuman,
   renderLockWait,
   renderLockWaitHuman,
@@ -30,9 +32,12 @@ import {
 } from "./render.js";
 import {
   makeExportTmxResult,
+  makeExtractResult,
   makeImportTmxResult,
   makeLocale,
+  makePseudoResult,
   makeSummary,
+  makeTypesResult,
 } from "./test-support.js";
 
 describe("displayPath: paths relative to the working directory", () => {
@@ -599,6 +604,21 @@ describe("render: human run summary", () => {
     );
     expect(text).toContain("2 orphaned");
     expect(text).toContain("2 pruned");
+  });
+
+  it("shows the relocated count only when keys moved between files", () => {
+    const moved = renderHuman(makeSummary({ locales: [makeLocale({ relocated: ["k", "j"] })] }));
+    const plain = renderHuman(makeSummary({ locales: [makeLocale({ translated: ["a"] })] }));
+    expect(moved).toContain("2 relocated");
+    expect(plain).not.toContain("relocated");
+  });
+
+  it("labels a relocation in a dry run as planned", () => {
+    const text = renderHuman(
+      makeSummary({ dryRun: true, locales: [makeLocale({ relocated: ["k"] })] }),
+    );
+    expect(text).toContain("1 would relocate");
+    expect(text).not.toContain("1 relocated");
   });
 
   it("shows an unfilled count and the key list for changed rows left blank on import", () => {
@@ -1464,5 +1484,101 @@ describe("renderHuman: pre-run estimate", () => {
       "estimate excludes: cache hits, duplicate source strings, provider-side retries, " +
         "translation length, tokenizer differences, repair requests",
     );
+  });
+});
+
+describe("render: misplaced keys of a multi-pattern config", () => {
+  const misplaced = [
+    { key: "gamma", expectedIn: "locales/de/admin.json", foundIn: ["locales/de/common.json"] },
+  ];
+
+  it("check names the key and both files and stays out of sync", () => {
+    const text = renderCheckHuman({
+      inSync: false,
+      locales: [{ locale: "de", missing: 0, stale: 0, upToDate: 2, inSync: false, misplaced }],
+    });
+    expect(text).toContain("de: 1 key in the wrong file");
+    expect(text).toContain("gamma is in locales/de/common.json, belongs in locales/de/admin.json");
+    expect(text).toContain("out of sync");
+  });
+
+  it("check without misplaced keys prints no such section", () => {
+    const text = renderCheckHuman({
+      inSync: true,
+      locales: [{ locale: "de", missing: 0, stale: 0, upToDate: 2, inSync: true }],
+    });
+    expect(text).not.toContain("misplaced");
+  });
+
+  it("diff lists misplaced keys and stray copies after the groups", () => {
+    const text = renderDiffHuman({
+      hasPendingChanges: true,
+      locales: [
+        {
+          locale: "de",
+          missing: [],
+          changed: [],
+          orphaned: [],
+          hasPendingChanges: true,
+          misplaced,
+          strayCopies: [{ key: "alpha", keptIn: "a.json", copiesIn: ["b.json"] }],
+          orphanedIn: [{ key: "old", files: ["b.json"] }],
+        },
+      ],
+    });
+    expect(text).toContain("    misplaced:    gamma is in locales/de/common.json");
+    expect(text).toContain("    stray copy:   alpha also in b.json, a.json wins");
+    expect(text).toContain("    orphaned in:  old (b.json)");
+  });
+
+  it("check --file lists the misplaced keys of the file", () => {
+    const text = renderCheckFileHuman({
+      file: "locales/de/common.json",
+      role: "target",
+      locales: [
+        {
+          locale: "de",
+          incompletePlurals: [],
+          qa: { checked: 1, errors: 0, warnings: 0, findings: [] },
+          misplaced,
+        },
+      ],
+      qa: { errors: 0, warnings: 0, invalidSourceKeys: [] },
+    });
+    expect(text).toContain("belongs in locales/de/admin.json");
+  });
+});
+
+describe("render: pseudo, types and extract name every file of a multi-pattern config", () => {
+  it("prints one line per pseudolocale file and leaves the single-file line unchanged", () => {
+    const several = renderPseudoHuman(
+      makePseudoResult({
+        path: "/p/a/en-XA.json",
+        paths: ["/p/a/en-XA.json", "/p/b/en-XA.json"],
+        writtenPaths: ["/p/a/en-XA.json"],
+      }),
+      "/p",
+    );
+    const single = renderPseudoHuman(makePseudoResult({ path: "/p/a/en-XA.json" }), "/p");
+
+    expect(several).toContain("  wrote a/en-XA.json\n  unchanged b/en-XA.json");
+    expect(single.split("\n").filter((line) => line.includes("wrote"))).toEqual([
+      "  wrote a/en-XA.json",
+    ]);
+  });
+
+  it("lists every source file in the types and extract lines", () => {
+    const sourcePaths = ["a/en.json", "b/en.json"];
+
+    expect(renderTypesHuman(makeTypesResult({ sourcePaths }))).toContain(
+      "from a/en.json, b/en.json",
+    );
+    expect(renderExtractHuman(makeExtractResult({ sourcePaths, dryRun: true }))).toContain(
+      "no new keys found in the merged source (a/en.json, b/en.json)",
+    );
+    const added = [{ key: "nav.home", value: "Home", file: "src/nav.ts", line: 1 }];
+    const text = renderExtractHuman(makeExtractResult({ sourcePaths, dryRun: true, added }));
+    expect(text).toContain("1 key missing from the merged source (a/en.json, b/en.json)");
+    expect(text).not.toContain("would add");
   });
 });

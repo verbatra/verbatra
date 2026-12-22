@@ -3,6 +3,8 @@ import type { FormatAdapter } from "@verbatra/format-adapters";
 import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import { defaultFs } from "../fs.js";
+import { readSourceLayout } from "../locale-path/layout-index.js";
+import { readMergedTarget } from "../locale-path/merged-view.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { selectAdapter } from "../selection/select-adapter.js";
 import {
@@ -12,9 +14,7 @@ import {
   type KeyIntegrityEntry,
   type LocaleKeyIntegrity,
 } from "./key-integrity.js";
-import { readTargetResource } from "./read-target.js";
 import { selectLocales } from "./select-locales.js";
-import { readSourceResource } from "./source.js";
 
 /** Input for {@link localeIntegrity}. */
 export interface LocaleIntegrityInput {
@@ -90,17 +90,13 @@ export async function localeIntegrity(
   const fs = deps.fs ?? defaultFs;
   const adapter = selectAdapter(config.format, deps.adapterRegistry, deps.fs);
   const resolver = createLocalePathResolver(projectCwd(input), config);
-  const source = await readSourceResource(config, resolver, fs, adapter);
+  const context = { config, cwd: projectCwd(input), resolver, fs, adapter };
+  const sourceLayout = await readSourceLayout(context);
+  const source = sourceLayout.merged;
 
   return Promise.all(
     selectLocales(config, input.locales).map(async (locale) => {
-      const target = await readTargetResource({
-        resolver,
-        format: config.format,
-        locale,
-        adapter,
-        fs,
-      });
+      const target = await readMergedTarget(context, sourceLayout, locale);
       return { locale, entries: failingEntries(locale, source.resource, target, adapter) };
     }),
   );

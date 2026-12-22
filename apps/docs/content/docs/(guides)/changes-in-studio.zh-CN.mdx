@@ -33,6 +33,12 @@ type: how-to
 - **冲突**：有未解决合并冲突的文件只显示状态，不显示键的更改。请先在 git 中解决冲突。
 - **安全文本**：键和值按纯文本显示，使用该语言环境自己的语言和书写方向，绝不按 HTML 渲染。
 
+## 多个文件模式 [#several-file-patterns]
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+当 `files.pattern` 是列表时，分布在多个文件中的语言环境，每个文件有一个 **Key changes** 按钮，以文件路径命名，每个按钮只比较该文件。
+
 ## 没有内容可显示时
 
 无法比较时，Studio 会给出说明，而不是抛出错误，例如：

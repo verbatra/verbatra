@@ -80,6 +80,25 @@ describe("run extract", () => {
     expect(out()).toContain("dry run, nothing written");
   });
 
+  it("words a list-config dry run as missing keys and hints the once-per-location workaround", async () => {
+    const { deps } = recordingDeps({
+      extract: async () =>
+        makeExtractResult({
+          sourcePaths: ["a/en.json", "b/en.json"],
+          added: [{ key: "nav.home", value: "Home", file: "src/nav.ts", line: 1 }],
+          dryRun: true,
+        }),
+    });
+    const { streams, out, err } = captureStreams();
+
+    await run(["extract", "--dry-run"], deps, streams);
+
+    expect(out()).toContain("1 key missing from the merged source (a/en.json, b/en.json)");
+    expect(out()).not.toContain("would add");
+    expect(`${out()}${err()}`).toContain("verbatra extract --cwd <location>");
+    expect(`${out()}${err()}`).not.toContain("without --dry-run");
+  });
+
   it("names the added keys that landed with no default of their own", async () => {
     const { deps } = recordingDeps({
       extract: async () =>

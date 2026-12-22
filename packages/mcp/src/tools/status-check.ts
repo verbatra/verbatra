@@ -7,6 +7,7 @@ import {
 import { z } from "zod";
 import type { McpToolContext } from "../types.js";
 import { defineTool } from "./define-tool.js";
+import { misplacedKeysSchema } from "./layout-schema.js";
 
 const paramsSchema = z.strictObject({
   locales: z.array(z.string().min(1)).min(1).optional(),
@@ -41,6 +42,7 @@ const localeCheckSchema = z.object({
   provenance: provenanceSummarySchema.optional(),
   protected: z.number().optional(),
   incompletePlurals: z.array(incompletePluralSchema).readonly().optional(),
+  misplaced: misplacedKeysSchema.optional(),
 });
 
 const statusCheckResultSchema = z.object({
@@ -74,7 +76,7 @@ export const statusCheckTool = defineTool({
   values: "none",
   description:
     "Reports, per target locale, how many keys are missing, stale, or up to date against " +
-    "the source, and whether the locale is in sync, as counts only. Use it for a fast " +
+    "the source, and whether the locale is in sync, as counts, apart from misplaced keys. Use it for a fast " +
     "answer to how far a project has drifted before deciding whether any translation work " +
     "is needed. Do not use it when you need the affected key names, which only status.diff " +
     "returns. The optional locales parameter narrows the report to the named target " +
@@ -91,6 +93,10 @@ export const statusCheckTool = defineTool({
     "the counts or inSync. emptySource counts the source keys whose value is empty or " +
     "whitespace only: they are left out of missing and stale and never make a locale out of " +
     "sync, because there is nothing to translate until a person writes the source text. " +
+    "For a config with several files.pattern entries, misplaced lists each translated key " +
+    "that sits in a target file other than the one its source key belongs to (key, " +
+    "expectedIn, foundIn); any of them makes the locale out of sync even when the counts " +
+    "are zero, and a translate run moves it; the field is absent otherwise. " +
     "Read-only: it calls no provider and writes nothing.",
   paramsSchema,
   outputSchema: statusCheckResultSchema,

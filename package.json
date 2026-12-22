@@ -14,10 +14,10 @@
   "bugs": {
     "url": "https://github.com/verbatra/verbatra/issues"
   },
-  "packageManager": "pnpm@12.18.0+sha512.9d7882d5dc82147ecfc4e062aa34834e0ad0296710a1837a1115ae012127d36b7109e321ac1598a1dd0a65597681b1e99917e12ed0d749eae91187943363beb3",
+  "packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9",
   "engines": {
     "node": "^22.22.0 || >=24",
-    "pnpm": ">=12.18.0"
+    "pnpm": ">=12.30.1"
   },
   "scripts": {
     "build": "turbo run build",
@@ -39,21 +39,21 @@
     "test:scripts": "vitest run --dir scripts",
     "typecheck:configs": "tsc -p tsconfig.configs.json",
     "changeset": "changeset",
-    "version-packages": "changeset version && node scripts/mcp-server-json.mjs sync",
+    "version-packages": "changeset version && biome format --write --no-errors-on-unmatched packages/*/package.json apps/*/package.json && node scripts/mcp-server-json.mjs sync",
     "release:preview": "node scripts/release-preview.mjs",
     "release": "changeset publish"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@changesets/changelog-github": "2.0.0",
-    "@changesets/cli": "3.1.0",
+    "@changesets/changelog-github": "2.0.1",
+    "@changesets/cli": "3.2.0",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/types": "21.3.0",
     "@vitest/coverage-v8": "catalog:",
     "knip": "catalog:",
-    "lefthook": "2.3.2",
-    "turbo": "2.11.14",
+    "lefthook": "2.3.3",
+    "turbo": "2.11.17",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "yaml": "catalog:bundled"

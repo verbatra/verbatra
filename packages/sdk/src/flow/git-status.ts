@@ -1,6 +1,7 @@
 import { relative, resolve as resolvePath, sep } from "node:path";
 import { projectCwd } from "../config/project-root.js";
 import type { VerbatraConfig } from "../config/schema.js";
+import { toPatternList } from "../locale-path/pattern-list.js";
 import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { LOCK_FILE_NAME } from "../lock/lock-file.js";
 import { PROVENANCE_FILE_NAME } from "../lock/provenance-file.js";
@@ -52,6 +53,12 @@ export interface LocaleGitFile {
   readonly locales: readonly string[];
   /** How git sees the file. */
   readonly state: LocaleGitFileState;
+  /**
+   * The configured `files.pattern` entry that produced the file. Present only when the config
+   * lists several patterns, and only on a locale's own file: never on a sibling file such as an
+   * Apple `.stringsdict`, nor on `verbatra.lock.json` or `verbatra.provenance.json`.
+   */
+  readonly pattern?: string;
 }
 
 /**
@@ -92,6 +99,7 @@ export interface WatchedFile {
   readonly path: string;
   readonly locales: readonly string[];
   readonly siblingOf?: string;
+  readonly pattern?: string;
 }
 
 const CONFLICT_CODES: ReadonlySet<string> = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
@@ -105,14 +113,21 @@ export function toPosix(path: string, separator: string = sep): string {
 export function watchedFiles(cwd: string, config: VerbatraConfig): WatchedFile[] {
   const root = resolvePath(cwd);
   const resolver = createLocalePathResolver(root, config);
-  const byPath = new Map<string, string[]>();
+  const patterns = toPatternList(config.files.pattern);
+  const byPath = new Map<string, { locales: string[]; pattern: string }>();
   for (const locale of [config.sourceLocale, ...config.targetLocales]) {
-    const path = resolver.pathFor(locale);
-    byPath.set(path, [...(byPath.get(path) ?? []), locale]);
+    for (const path of resolver.pathsFor(locale)) {
+      const held = byPath.get(path);
+      byPath.set(path, {
+        locales: [...(held?.locales ?? []), locale],
+        pattern: held?.pattern ?? resolver.ownerOf(path)?.pattern ?? "",
+      });
+    }
   }
-  const entries: { path: string; locales: string[]; siblingOf?: string }[] = [];
-  for (const [path, locales] of byPath) {
-    entries.push({ path, locales });
+  const labelled = patterns.length > 1;
+  const entries: { path: string; locales: string[]; siblingOf?: string; pattern?: string }[] = [];
+  for (const [path, { locales, pattern }] of byPath) {
+    entries.push({ path, locales, ...(labelled ? { pattern } : {}) });
     for (const sibling of siblingPaths(config.format, path)) {
       entries.push({ path: sibling, locales, siblingOf: path });
     }
@@ -125,6 +140,7 @@ export function watchedFiles(cwd: string, config: VerbatraConfig): WatchedFile[]
     .map((entry) => ({
       path: toPosix(relative(root, entry.path)),
       locales: entry.locales,
+      ...(entry.pattern === undefined ? {} : { pattern: entry.pattern }),
       ...(entry.siblingOf === undefined
         ? {}
         : { siblingOf: toPosix(relative(root, entry.siblingOf)) }),
@@ -139,7 +155,9 @@ export function localeLeavesProject(
 ): boolean {
   const root = resolvePath(cwd);
   const resolver = createLocalePathResolver(root, config);
-  return locales.some((locale) => !isPathContained(root, resolver.pathFor(locale)));
+  return locales.some((locale) =>
+    resolver.pathsFor(locale).some((path) => !isPathContained(root, path)),
+  );
 }
 
 export function stateOfCode(code: string): LocaleGitFileState {
@@ -360,7 +378,14 @@ export async function localeGitStatus(
       const found = queried.states.get(file.path);
       return found === undefined
         ? []
-        : [{ path: file.path, locales: file.locales, state: found.state }];
+        : [
+            {
+              path: file.path,
+              locales: file.locales,
+              state: found.state,
+              ...(file.pattern === undefined ? {} : { pattern: file.pattern }),
+            },
+          ];
     }),
   };
 }

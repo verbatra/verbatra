@@ -41,13 +41,11 @@ export default defineConfig({
 });
 ```
 
-See [locales and files](#locales-and-files), [provider](#provider), [glossary](#glossary), [network](#network), [sensitive data](/docs/data-handling#sensitive-content-guard), [budget](#maxtokens-and-budgetbehavior), [rates](#rates) and [extract](#extract).
-
 `defineConfig` only types its argument: `options.model` completes to the provider's model ids, though any non-empty string is accepted at runtime.
 
 ## Every key
 
-Unknown keys are rejected at every level except `$schema` and maps whose keys you name, such as `maxLength`, `rates.table`, `localeMap` and an inline `glossary`, so an API key cannot live in the config.
+Unknown keys are rejected at every level except `$schema` and maps whose keys you name, such as `maxLength`, `rates.table`, `localeMap` and an inline `glossary`.
 
 | Key | Type | Default | Since | Effect |
 | --- | --- | --- | --- | --- |
@@ -55,7 +53,7 @@ Unknown keys are rejected at every level except `$schema` and maps whose keys yo
 | `sourceLocale` | locale code | required | 0.1.0 | The locale your source strings are written in. |
 | `targetLocales` | locale code array | required | 0.1.0 | At least one; never `sourceLocale`, never two equal ignoring case. |
 | `format` | format id | required | 0.1.0 | The [format](/docs/formats) of your locale files, or a `custom:` id for an [outside adapter](/docs/custom-format-adapters). |
-| `files.pattern` | string | required | 0.1.0 | The path to each locale file, with a `{locale}` token. |
+| `files.pattern` | string, or string array | required | 0.1.0 | The path to each locale file, with a `{locale}` token; a list for several files <AvailableFrom version="0.15.0" />. |
 | `files.localeStyle` | `"literal"`, `"posix"`, `"android"` | `"literal"` | 0.7.0 | How `{locale}` is spelled in the path. |
 | `provider.id` | provider id | required | 0.1.0 | The translation provider, or `none` for no machine translation. |
 | `provider.options` | object | required, except for `none` | 0.1.0 | The provider's [own options](/docs/providers). |
@@ -88,7 +86,26 @@ Unknown keys are rejected at every level except `$schema` and maps whose keys yo
 
 ### Locales and files
 
-- **`files.pattern`** must contain `{locale}`, its only token, and resolves against the project root: `locales/{locale}.json` becomes `locales/de.json`. It is a literal path, never a glob, so one config addresses one file per locale ([Namespace layouts](/docs/formats#namespace-layouts)); `apple-xcstrings` resolves every locale to one catalogue ([Xcode String Catalogs](/docs/formats#xcode-string-catalogs-xcstrings)).
+- **`files.pattern`** must contain `{locale}`, its only token, and resolves against the project root: `locales/{locale}.json` becomes `locales/de.json`. It is a literal path, never a glob ([Namespace layouts](/docs/formats#namespace-layouts)); `apple-xcstrings` resolves every locale to one catalogue ([Xcode String Catalogs](/docs/formats#xcode-string-catalogs-xcstrings)).
+- **A list of patterns** names one file per entry (`i18next-json` only; any other format gets `CONFIG_INVALID`). A key belongs to the pattern whose source file holds it:
+  - Refused: the same key or plural family in two source files ([`SOURCE_KEY_CONFLICT`](/docs/error-codes#source_key_conflict)). An empty list and entries naming one path, even in another case, give `CONFIG_INVALID`.
+  - A translation in a non-owning file is misplaced and `translate` moves it; a key no source holds is an orphan, reported with its file. [`extract`](/docs/cli/extract) refuses to write with more than one pattern ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/docs/error-codes#extract_multi_pattern_unsupported)). [Migrate to one config](/docs/migrate-to-one-config).
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/translations/{locale}/mail.json",
+      "src/billing/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
 - **`files.localeStyle`** decides what the token expands to:
   - `literal` writes the tag as configured, as most layouts need.
   - `posix` replaces `-` with `_` for gettext and Java `messages_{locale}.properties` (`pt-BR` becomes `pt_BR`); a variant such as `de-1996` has no posix spelling. `gettext-po` spells scripts the gettext way (next section).
@@ -214,10 +231,9 @@ maxLength: {
 }
 ```
 
-- **Here or in `verbatra.limits.json`.** <AvailableFrom version="0.13.0" /> Keys match literally, never as globs; a key set in neither is never measured. `setKeyLengthLimit` takes only source keys, so Studio cannot limit a generated plural form; an entry written by hand for its own key applies. The file beside the lock file takes `{ "version": 1, "maxLength": { ... } }`, the config wins per key, and [`setKeyLengthLimit`](/docs/sdk/config#setkeylengthlimit) writes it.
-- **Grapheme clusters.** Length counts perceived characters, whitespace included: an emoji, an accented letter or a CJK character is one. The limit is inclusive.
+- **Here or in `verbatra.limits.json`.** <AvailableFrom version="0.13.0" /> Keys match literally, never as globs. `setKeyLengthLimit` takes only source keys, so a generated plural form needs a hand-written entry. The file beside the lock file takes `{ "version": 1, "maxLength": { ... } }`, the config wins per key, and [`setKeyLengthLimit`](/docs/sdk/config#setkeylengthlimit) writes it.
 - **When.** Every value `translate` produces for the key, cache reuses included; an up-to-date key only when `check --qa`, `check --file` or [`export --include-unchanged`](/docs/cli/export) reads it.
-- **Advisory.** An overrun is still written and locked, and flagged [`MAX_LENGTH_EXCEEDED`](/docs/error-codes#max_length_exceeded) for review.
+- **Advisory.** An overrun is still written and locked, and flagged [`MAX_LENGTH_EXCEEDED`](/docs/error-codes#max_length_exceeded).
 
 ### maxTokens and budgetBehavior
 
@@ -275,8 +291,6 @@ extract: {
 
 - **`framework`** must name one with an extractor ([call shapes](/docs/cli/extract#what-it-finds)); any other is rejected.
 - **`roots`** resolve against the project root; **`exclude`** adds directory names (not paths), matched anywhere under a root, to the [always-skipped set](/docs/cli/extract#scan-boundaries).
-- **`literals.ignore`** matches a literal's whole text, whitespace collapsed and references decoded ([Untranslated literals](/docs/cli/doctor#untranslated-literals)).
-- **`unused.ignore`** matches the decoded key ([`diff --unused`](/docs/cli/diff#unused-source-keys)).
 
 ## Discovery order
 
@@ -354,7 +368,7 @@ provider:
 
 ### What the document cannot check
 
-Only loading the config checks these rules: the `targetLocales` rules and [locale codes](#locale-codes), [`localeMap`](/docs/providers#locale-codes-sent-to-the-provider) and `tone` map keys and the `openai-compatible` `baseUrl` and [`apiKeyEnvVar`](/docs/providers#openai-compatible) rules, valid [`network.allowedHosts`](/docs/network-policy) addresses and ranges, `sensitiveData.patterns` within the [safety rules](/docs/data-handling#sensitive-content-guard), and an inline [version 2 glossary](#per-locale-glossary-version-2)'s term rules.
+Only loading the config checks these rules: the `targetLocales` rules and [locale codes](#locale-codes), [`localeMap`](/docs/providers#locale-codes-sent-to-the-provider) and `tone` map keys and the `openai-compatible` `baseUrl` and [`apiKeyEnvVar`](/docs/providers#openai-compatible) rules, valid [`network.allowedHosts`](/docs/network-policy) addresses and ranges, `sensitiveData.patterns` within the [safety rules](/docs/data-handling#sensitive-content-guard), the `files.pattern` list rules, and an inline [version 2 glossary](#per-locale-glossary-version-2)'s term rules.
 
 ## The working directory and .env
 
@@ -364,5 +378,3 @@ The working directory (where you run verbatra, or `--cwd`) starts the config sea
 
 - [`CONFIG_NOT_FOUND`](/docs/error-codes#config_not_found): no config in any searched place, or the `--config` path does not exist.
 - [`CONFIG_INVALID`](/docs/error-codes#config_invalid): a config was found but is unusable. The message lists every issue with its key path; an unknown key adds the hint that API keys come from the environment. A parse failure names the file (with line and column for YAML) but never quotes its content, and every message passes through key redaction.
-
-The CLI exits `2` for both.

@@ -1,0 +1,22 @@
+{
+  "configured": true,
+  "sourceLocale": "en",
+  "targetLocales": [
+    "de",
+    "fr"
+  ],
+  "format": "i18next-json",
+  "files": {
+    "pattern": "locales/{locale}.json"
+  },
+  "provider": {
+    "id": "anthropic"
+  },
+  "configSource": ".verbatrarc.json",
+  "glossary": {
+    "source": "none"
+  },
+  "humanEdits": "protect",
+  "prune": true,
+  "valuesRedacted": false
+}

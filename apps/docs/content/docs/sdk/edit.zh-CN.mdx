@@ -88,3 +88,7 @@ function applyValueReplace(
 语言环境逐个处理，顺序为各自在 `entries` 中首次出现的顺序，每个语言环境在自己的锁之下，各进行一次语言文件写入、一次锁文件和来源记录文件更新，以及一次翻译记忆库更新。过期的键保留其旧的锁哈希，所以 `check` 仍会报告它已过期，它的值也不会加入翻译记忆库。每个写入的值都会得到新的来源记录，来源为 `actor`，没有审校决定。`actor` 是必填项，不是 `human` 或 `agent` 的值会在读取任何内容之前抛出 `TypeError`。
 
 某个语言环境失败不会使其他语言环境停止。`localeFailures` 列出每个失败，并带有其 `code` 和 `message`，例如它的写锁在 `lockAcquireTimeoutMs` 内未能释放时的 `LOCK_CONTENDED`、`TARGET_UNWRITABLE`、`SOURCE_INVALID` 或适配器错误。完整性门禁已拒绝的项仍然返回 `refused`，失败之前已经由某项检查确定的项保留其结果；其余的项标记为 `skipped`，原因为 `locale-failed`，没有为它们写入任何内容。失败带有 `fileWritten: true` 时，表示它发生在语言文件写入之后，即更新锁文件或来源记录文件，或释放写锁的时候：已接受的项为 `applied`，它们的值已在磁盘上，锁或来源记录可能滞后，所以重试之前先检查该语言环境。如果某个替换的 `find` 出现在它的 `replace` 中，不要不加检查就再次运行。等待锁文件自身防护的时间使用默认的 10 分钟，不使用 `lockAcquireTimeoutMs`。
+
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` 有多个条目时，`localeFailures` 的每一项还列出 `files`：本次运行准备为该语言环境写入的每个文件，以及它在失败之前是否已写入。

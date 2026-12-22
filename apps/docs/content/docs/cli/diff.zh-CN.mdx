@@ -95,6 +95,27 @@ verbatra diff --unused
 
 `translate` 会留给人处理的缺失键和已更改键（有人在 verbatra 之外编写、导入或更改了该值，或该键匹配 `pinnedKeys`）会在 `protected` 下再列一次，见[保留人工翻译](/zh-CN/docs/protecting-human-translations)。它们仍是待处理的，所以依然留在 `add` 和 `re-translate` 中。`verbatra.provenance.json` 已损坏或来自更新的 verbatra 时，只列出固定的键。
 
+### 多个文件模式 [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+当 `files.pattern` 有多个条目时，语言环境还可以列出三类文件级发现，全部只读：
+
+| 列表 | 含义 |
+| --- | --- |
+| `misplaced` | 已翻译的键位于目标文件中，但不是其源键所属的文件；它算作待处理，因为运行 [`verbatra translate`](/zh-CN/docs/cli/translate) 会在不调用提供商的情况下把它移走（源文本也变了的除外） |
+| `strayCopies`（显示为 `stray copy`） | 所属文件和另一个文件都含有该键；以所属文件的值为准，另一份副本是其自身文件的孤立键 |
+| `orphanedIn`（显示为 `orphaned in`） | 含有每个孤立键的目标文件 |
+
+```text output
+  en: 0 to add, 0 to re-translate, 1 orphaned
+    orphaned:     gone
+    misplaced:    foot is in a/en/mail.json, belongs in b/en/mail.json
+    orphaned in:  gone (c/en/mail.json)
+```
+
+使用 `--json` 时，它们是 `misplaced: { key, expectedIn, foundIn }[]`、`strayCopies: { key, keptIn, copiesIn }[]` 和 `orphanedIn: { key, files }[]`，路径相对于项目根目录。单个模式时没有这些字段。
+
 ### JSON 输出
 
 Schema：[`diff-envelope.json`](https://verbatra.kreitz-webdev.de/schema/v1/diff-envelope.json) 校验整个信封（envelope）；其他 schema 见 [Schema](/zh-CN/docs/cli/output#schema)。
@@ -117,6 +138,9 @@ interface LocaleDiff {
   hasPendingChanges: boolean;  // missing.length > 0 || changed.length > 0
   changedOrigins?: Record<string, KeyOrigin>; // 来源记录文件无法读取时缺失
   protected?: string[];        // translate 会保留不动的待处理键
+  misplaced?: MisplacedKey[];  // 仅在有多个模式时
+  strayCopies?: StrayCopy[];
+  orphanedIn?: OrphanFiles[];
 }
 ```
 
@@ -138,7 +162,7 @@ next: verbatra translate (send the pending keys to your provider)
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 所有语言环境都没有要添加或重新翻译的键，且没有任何 `complete` 状态的 `--unused` 扫描发现未使用的键 |
-| `1` | 至少有一个语言环境有缺失或已更改的键，或 `complete` 的 `--unused` 扫描发现了未使用的键 |
+| `1` | 至少有一个语言环境有缺失或已更改的键，或 `complete` 的 `--unused` 扫描发现了未使用的键；`files.pattern` 有多个条目时，还包括位于错误文件中的键 |
 | `2` | 无法运行：整次运行的错误、未配置的 `--locales` 值（`UNKNOWN_LOCALE`），或用法错误，例如空的 `--locales` 列表（`INVALID_LOCALES`） |
 
 孤立的键、可能动态的键、被忽略的键，以及 `unreliable` 或 `not-run` 的报告，本身从不导致 `1`。见[退出码约定](/zh-CN/docs/cli/output#退出码)。

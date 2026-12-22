@@ -24,6 +24,7 @@ import type { VerbatraConfig } from "../config/schema.js";
 import { apiKeyHint, errorHint } from "../error-hints.js";
 import { errorMessage, SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import { type LayoutContext, readSourceLayout } from "../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import type { ScanProgressListener } from "../progress/types.js";
 import { selectAdapter } from "../selection/select-adapter.js";
@@ -469,6 +470,10 @@ async function existenceOnlyVerdict(sourcePath: string, fs: SdkFs): Promise<Doct
     : verdict("source-file", false, `The source locale file was not found at ${sourcePath}.`);
 }
 
+function readLine(path: string, count: number): string {
+  return `Read ${path} (${count} translatable ${count === 1 ? "key" : "keys"}).`;
+}
+
 async function parseSourceVerdict(
   config: VerbatraConfig,
   resolver: LocalePathResolver,
@@ -477,12 +482,25 @@ async function parseSourceVerdict(
   sourcePath: string,
 ): Promise<DoctorCheck> {
   const { resource } = await readSourceResource(config, resolver, fs, adapter);
-  const count = resource.entries.size;
-  return verdict(
-    "source-file",
-    true,
-    `Read ${sourcePath} (${count} translatable ${count === 1 ? "key" : "keys"}).`,
-  );
+  return verdict("source-file", true, readLine(sourcePath, resource.entries.size));
+}
+
+async function parseSourceFilesVerdict(context: LayoutContext): Promise<DoctorCheck> {
+  const { patterns } = await readSourceLayout(context);
+  const lines = patterns.map((read) => readLine(read.path, read.read.resource.entries.size));
+  return verdict("source-file", true, lines.join(" "));
+}
+
+async function existenceOnlyFilesVerdict(
+  paths: readonly string[],
+  fs: SdkFs,
+): Promise<DoctorCheck> {
+  for (const path of paths) {
+    if (!(await fs.fileExists(path))) {
+      return verdict("source-file", false, `The source locale file was not found at ${path}.`);
+    }
+  }
+  return verdict("source-file", true, `Found ${paths.join(", ")}. ${NOT_PARSED_DETAIL}`);
 }
 
 async function checkSourceFile(
@@ -493,6 +511,12 @@ async function checkSourceFile(
 ): Promise<DoctorCheck> {
   try {
     const resolver = createLocalePathResolver(cwd, config);
+    const sourcePaths = resolver.pathsFor(config.sourceLocale);
+    if (sourcePaths.length > 1) {
+      return outcome.kind === "resolved"
+        ? await parseSourceFilesVerdict({ config, cwd, resolver, fs, adapter: outcome.adapter })
+        : await existenceOnlyFilesVerdict(sourcePaths, fs);
+    }
     const sourcePath = resolver.pathFor(config.sourceLocale);
     return outcome.kind === "resolved"
       ? await parseSourceVerdict(config, resolver, fs, outcome.adapter, sourcePath)

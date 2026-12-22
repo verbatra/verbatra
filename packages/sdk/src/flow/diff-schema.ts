@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { keyOriginSchema } from "../lock/key-provenance-schema.js";
 import { sourceLocationSchema } from "./extract-schema.js";
+import { misplacedKeySchema } from "./layout-report-schema.js";
 import type { UnusedKeysNotRunReason, UnusedKeysUnreliableReason } from "./unused-keys.js";
 
 const NOT_RUN_REASONS = [
@@ -75,6 +76,15 @@ export const diffSummarySchema = z.object({
         emptySource: keyListSchema.exactOptional(),
         changedOrigins: z.record(z.string(), keyOriginSchema).exactOptional(),
         protected: keyListSchema.exactOptional(),
+        misplaced: z.array(misplacedKeySchema).readonly().exactOptional(),
+        orphanedIn: z
+          .array(z.object({ key: z.string(), files: keyListSchema }))
+          .readonly()
+          .exactOptional(),
+        strayCopies: z
+          .array(z.object({ key: z.string(), keptIn: z.string(), copiesIn: keyListSchema }))
+          .readonly()
+          .exactOptional(),
       }),
     )
     .readonly(),

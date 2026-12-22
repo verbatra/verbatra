@@ -44,7 +44,7 @@ describe("git.status and git.localeDiff over HTTP", () => {
     expect(HUMAN_ONLY_METHOD_NAMES).toContain("git.localeDiff");
   });
 
-  it("refuses a path, an extra field and a missing locale before any handler runs", async () => {
+  it("refuses an empty path, an extra field and a missing locale before any handler runs", async () => {
     const project = await makeFixtureProject({ targetLocales: ["de"] });
     try {
       await withServer(
@@ -53,7 +53,7 @@ describe("git.status and git.localeDiff over HTTP", () => {
 
           const withPath = await postRpc(server.url, cookie, "git.localeDiff", {
             locale: "de",
-            path: "../x",
+            path: "",
           });
           const pathOnly = await postRpc(server.url, cookie, "git.localeDiff", {
             path: "locales/de.json",
@@ -69,6 +69,31 @@ describe("git.status and git.localeDiff over HTTP", () => {
             expect(refused.status).toBe(400);
             expect(refused.body).toMatchObject({ ok: false, error: { code: "PARAMS_INVALID" } });
           }
+        },
+        { token: TOKEN, loader: fixtureLoader(project), cwd: project.root },
+      );
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it("takes a path only as a filter over the locale's own files", async () => {
+    const project = await makeFixtureProject({ targetLocales: ["de"] });
+    try {
+      await withServer(
+        async (server) => {
+          const cookie = await authenticatedCookie(server.url, TOKEN);
+
+          const foreign = await postRpc(server.url, cookie, "git.localeDiff", {
+            locale: "de",
+            path: "../x",
+          });
+
+          expect(foreign.status).toBe(200);
+          expect(foreign.body).toMatchObject({
+            ok: true,
+            result: { available: false, reason: "working-file-unreadable" },
+          });
         },
         { token: TOKEN, loader: fixtureLoader(project), cwd: project.root },
       );

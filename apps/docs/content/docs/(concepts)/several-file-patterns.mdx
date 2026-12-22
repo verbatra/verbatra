@@ -1,0 +1,59 @@
+---
+title: Several file patterns
+seoTitle: "Several files.pattern entries in one config"
+description: "Which file owns a key, what misplaced keys, stray copies and orphans are, how translate moves them and writes file by file, and the new result fields."
+type: concept
+---
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` may be a list in an `i18next-json` config: one entry per file, so one config and one lock file cover several folders or namespaces. This page owns what that changes. The syntax is in [the config file](/docs/config-file#locales-and-files); moving off several configs is in [Migrate to one config](/docs/migrate-to-one-config). A single pattern behaves as before and never carries the fields below.
+
+## Ownership
+
+A key belongs to the pattern whose source file holds it. The same key or plural family in two source files is refused with [`SOURCE_KEY_CONFLICT`](/docs/error-codes#source_key_conflict), and the `source-file` check of [`doctor`](/docs/sdk/inspect#doctor) fails on it too. Loading the config refuses an empty list, two entries naming one path (even in another letter case or with a leading `./`) and a list for a format other than `i18next-json` with [`CONFIG_INVALID`](/docs/error-codes#config_invalid). The SDK path resolver, called directly, refuses an empty list with [`LOCALE_LAYOUT_INVALID`](/docs/error-codes#locale_layout_invalid) and two patterns resolving to one absolute path with [`LOCALE_PATH_COLLISION`](/docs/error-codes#locale_path_collision).
+
+## Misplaced keys, stray copies and orphans
+
+- **Misplaced key:** a translated key sits in a target file other than the one its source key belongs to. It is neither missing nor stale, but it counts as pending: the locale is out of sync, and `check` and `diff` exit `1`, until [`translate`](/docs/cli/translate#several-file-patterns) moves it.
+- **Stray copy:** the owning file and another file both hold the key. The owner's value wins and the other copy is an orphan of its own file.
+- **Orphan:** a key no source file holds, reported with each file that holds it.
+- **Lock entries:** `verbatra doctor` warns, under Locale state, about lock entries that no file holds and names a locale file it could not read to check them, both only for a locale that has lock entries. A run removes them ([`LOCK_ENTRIES_DROPPED`](/docs/error-codes#lock_entries_dropped)).
+
+## How runs write
+
+`translate` writes each source file into its own target file, one file after another. A failure in a later file leaves the earlier ones written and names the failing file; [`applyValueReplace`](/docs/sdk/edit) lists, in the optional `files` of a `localeFailures` item (present once a file was written), each file the run was about to write for that locale and whether it was written.
+
+A misplaced key is moved into the file that owns it without a provider call and counted as `relocated`; the old copy goes only when pruning is on (`--prune` or `prune: true`). A moved key whose source text also changed is translated instead.
+
+`pseudo` writes one file per pattern. `watch` watches every source file, and a change to any starts one run over all patterns; the SDK `Watcher` listener receives the absolute path that changed when it is known. `extract` refuses to write, because a new key has no owning file ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/docs/error-codes#extract_multi_pattern_unsupported)); a dry run is accepted and reads every source file. To write, run `extract` once per location with its own config and `--cwd`.
+
+## Result fields
+
+Paths are relative to the project root in JSON output, except for `pseudo`: its `path`, `paths` and `writtenPaths` are absolute.
+
+| Surface | Field | Meaning |
+| --- | --- | --- |
+| `check`, `checkFile` | `misplaced` | `{ key, expectedIn, foundIn }` per key; makes `inSync` false |
+| `diff` | `misplaced`, `strayCopies`, `orphanedIn` | the misplaced keys; `{ key, keptIn, copiesIn }`, where `keptIn` is the file in use and `copiesIn` the others; `{ key, files }`, the files of each orphaned key |
+| `translate` | `relocated` | keys moved without a provider call |
+| `types` (`generateTypes`), `extract` dry run | `sourcePaths` | every source file read, in config order |
+| `pseudo` | `paths`, `writtenPaths` | one file per pattern; the ones whose content changed |
+| `localeGitStatus` | `pattern` | the pattern of a locale's own file |
+
+## History, git and path helpers
+
+[`keyHistory`](/docs/sdk/history#keyhistory) follows the file that owns the key now: the one whose source file holds it, else the first target file that holds it, else every pattern's file in config order, and the first with history wins. Commits from before the key moved between files are not listed. `localeHistory` lists commits touching any of the locale's files, and `localeGitDiff` merges the locale's files, with `files` listing each with its state. Studio shows one **Key changes** button per file.
+
+In [`createLocalePathResolver`](/docs/sdk/exchange#createlocalepathresolver), `pathsFor(locale)` returns one absolute path per pattern in config order, `ownerOf(path)` returns the `{ locale, pattern }` owning a path or `undefined`, and `pathFor` throws `LOCALE_LAYOUT_INVALID` for several patterns. `localeWatchPaths` returns a file per pattern in `paths`.
+
+## MCP
+
+<AvailableFrom version="0.5.0" pkg="@verbatra/mcp" />
+
+`project.snapshot` adds `files.patterns` when the config lists several, `status.check` reports only the misplaced keys, and `status.diff` adds the stray copies and orphan files. A config whose `files.pattern` is a list is refused with [`PACKAGE_OUTDATED`](/docs/error-codes#package_outdated) when the installed `@verbatra/mcp` predates lists: install the version that ships with the CLI.
+
+## Studio
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+The tool `verbatra_status_check` reports only the misplaced keys, and `verbatra_status_diff` adds the stray copies and orphan files. An older `@verbatra/studio` refuses a list config with `PACKAGE_OUTDATED` as well.

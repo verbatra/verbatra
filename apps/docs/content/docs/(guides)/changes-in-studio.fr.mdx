@@ -33,6 +33,12 @@ Tes fichiers de locale source et cible sont listés, ainsi que `verbatra.lock.js
 - **Conflits :** un fichier avec des conflits de fusion non résolus affiche son état et aucun changement de clés. Résous d'abord les conflits dans git.
 - **Texte sûr :** les clés et les valeurs s'affichent en texte brut, dans la langue et le sens de la locale, jamais comme du balisage.
 
+## Plusieurs motifs de fichier [#several-file-patterns]
+
+<AvailableFrom version="0.8.0" pkg="@verbatra/studio" />
+
+Quand `files.pattern` est une liste, une locale répartie sur plusieurs fichiers a un bouton **Key changes** par fichier, nommé d'après le chemin du fichier, et chacun compare uniquement ce fichier.
+
 ## Quand il n'y a rien à montrer
 
 Studio explique au lieu de lever une erreur quand il ne peut pas comparer, par exemple quand :

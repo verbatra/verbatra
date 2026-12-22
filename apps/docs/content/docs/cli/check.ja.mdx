@@ -65,6 +65,22 @@ verbatra check
 out of sync (run verbatra translate to update)
 ```
 
+### 複数のファイルパターン [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+`files.pattern` に複数のエントリがある場合、`check` は、ソースキーが属するファイルとは別のターゲットファイルにある翻訳済みキーも一覧に出します。そのキーは欠落でも古くなってもいませんが、ロケールは同期が取れていない扱いになり、[`verbatra translate`](/ja/docs/cli/translate) が移動するまで、コマンドは終了コード `1` で終わります。移動自体にプロバイダーの呼び出しは要りませんが、ソーステキストも変わったキーは翻訳されます。
+
+```text output
+  en: 0 missing, 0 stale, 4 up-to-date (out of sync)
+out of sync (run verbatra translate to update)
+misplaced keys (verbatra translate moves them without a provider call)
+  en: 1 key in the wrong file
+    foot is in a/en/mail.json, belongs in b/en/mail.json
+```
+
+`--json` では、ロケールに `misplaced: { key, expectedIn, foundIn }[]` が付き、パスはプロジェクトルートからの相対です。パターンが 1 つのときはこのフィールドはありません。`--file` は、チェック対象のファイルにある誤配置キーだけを報告します。ファイルが問題なしでも、ロケール全体が問題なしとは限りません。[`verbatra diff`](/ja/docs/cli/diff#several-file-patterns) は、余分なコピーと孤立キーのあるファイルも一覧にします。
+
 ### 一貫性レポート
 
 <AvailableFrom version="0.11.0" />
@@ -226,8 +242,9 @@ interface LocaleCheckSummary {
   missing: number;              // ソースにあり、ターゲットにない
   stale: number;                // 最後に翻訳してからソースが変更された
   upToDate: number;
-  inSync: boolean;              // missing === 0 && stale === 0
+  inSync: boolean;              // missing === 0 && stale === 0 && no misplaced key
   emptySource?: number;         // ソースの値が空：欠落にも古くなったキーにもならない
+  misplaced?: MisplacedKey[];  // 複数パターンのときのみ
   provenance?: ProvenanceSummary; // 出どころとレビュー状態ごとの件数
   protected?: number;
   incompletePlurals?: IncompletePlural[];
@@ -250,7 +267,7 @@ interface LocaleCheckSummary {
 | 終了コード | 意味 |
 | --- | --- |
 | `0` | 同期しており、指定したオプションが失敗に変える検出結果もない |
-| `1` | ロケールに欠落または古くなったキーがある、`--qa` または `--file` がエラーを検出した（`--strict` では警告や不完全な複数形も）、`--require-reviewed` が未承認の訳文を検出した、`--sensitive` が機密情報を検出した、のいずれか |
+| `1` | ロケールに欠落または古くなったキーがある、`--qa` または `--file` がエラーを検出した（`--strict` では警告や不完全な複数形も）、`--require-reviewed` が未承認の訳文を検出した、`--sensitive` が機密情報を検出した、のいずれか。`files.pattern` が複数のエントリのときは、誤ったファイルにあるキーも含む |
 | `2` | 実行できなかった。`SOURCE_UNREADABLE` や `NOT_A_LOCALE_FILE` のような実行全体のエラー、または `INVALID_QA_OPTION`、`INVALID_SEVERITY` のような使い方の誤り。空の `--file`、または `--locales`、`--consistency`、`--require-reviewed`、`--sensitive` と組み合わせた `--file` では `INVALID_OPTION` になる |
 
 終了コード `1` は、結果がクリーンではないという意味で、実行が失敗したという意味ではありません。レポートは出力されます。ソースファイルがまだ配置されていないプロジェクトでも、[`verbatra doctor`](/ja/docs/cli/doctor) は報告します。規約については、[終了コード](/ja/docs/cli/output#終了コード)を参照してください。

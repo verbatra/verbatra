@@ -4,7 +4,6 @@ import { fingerprintsFor } from "../cache/fingerprint.js";
 import { feedTranslationMemory } from "../cache/translation-memory.js";
 import type { VerbatraConfig } from "../config/schema.js";
 import type { SdkFs } from "../fs.js";
-import { createLocalePathResolver } from "../locale-path/resolver.js";
 import { assertLockFileReadable, updateLockFileLocale } from "../lock/lock-file.js";
 import { settleProvenance } from "../lock/provenance-file.js";
 import { readTarget } from "./diff-locales.js";
@@ -14,7 +13,7 @@ import {
   type IntegrityGateReason,
   type IntegrityGateRejection,
 } from "./integrity-gate.js";
-import { writeTargetResource } from "./write-target.js";
+import { planKeyedWrites, writeKeyedFile } from "./keyed-write.js";
 
 export interface EntryEdit {
   readonly key: string;
@@ -81,15 +80,30 @@ export interface JudgedEdit<E extends EntryEdit> {
   readonly outcome: EntryEditOutcome;
 }
 
+export interface EntryEditFile {
+  readonly file: string;
+  readonly written: boolean;
+}
+
 export class EntryEditsFailure<E extends EntryEdit> extends Error {
   readonly judged: readonly JudgedEdit<E>[];
-  readonly fileWritten: boolean;
+  readonly writtenKeys: ReadonlySet<string>;
+  readonly files: readonly EntryEditFile[];
 
-  constructor(judged: readonly JudgedEdit<E>[], fileWritten: boolean, cause: unknown) {
+  constructor(
+    judged: readonly JudgedEdit<E>[],
+    written: { readonly keys: ReadonlySet<string>; readonly files: readonly EntryEditFile[] },
+    cause: unknown,
+  ) {
     super("The entry edits could not be completed.", { cause });
     this.name = "EntryEditsFailure";
     this.judged = judged;
-    this.fileWritten = fileWritten;
+    this.writtenKeys = written.keys;
+    this.files = written.files;
+  }
+
+  get fileWritten(): boolean {
+    return this.writtenKeys.size > 0;
   }
 }
 
@@ -118,9 +132,18 @@ export async function applyEntryEdit(
   const outcome = judgeEdit(context, edit, {});
   if (outcome.accepted) {
     await assertLockFileReadable(context.cwd, context.fs);
-    await writeAcceptedEdits(context, target, [edit], false);
+    await commitAcceptedEdits(context, target, [edit], false, newProgress());
   }
   return outcome;
+}
+
+interface WriteProgress {
+  readonly keys: Set<string>;
+  files: EntryEditFile[];
+}
+
+function newProgress(): WriteProgress {
+  return { keys: new Set(), files: [] };
 }
 
 export async function applyEntryEdits<E extends EntryEdit>(
@@ -134,48 +157,49 @@ export async function applyEntryEdits<E extends EntryEdit>(
   if (accepted.length === 0) {
     return judged;
   }
-  const freshProvenance = options.freshProvenance === true;
+  const progress = newProgress();
   try {
-    await writeTargetFile(context, target, accepted);
+    await commitAcceptedEdits(
+      context,
+      target,
+      accepted,
+      options.freshProvenance === true,
+      progress,
+    );
   } catch (error) {
-    throw new EntryEditsFailure(judged, false, error);
-  }
-  try {
-    await recordAcceptedEdits(context, accepted, freshProvenance);
-  } catch (error) {
-    throw new EntryEditsFailure(judged, true, error);
+    throw new EntryEditsFailure(judged, { keys: progress.keys, files: progress.files }, error);
   }
   return judged;
 }
 
-async function writeAcceptedEdits(
+async function commitAcceptedEdits(
   context: EntryEditsContext,
   target: LocaleResource,
   accepted: readonly EntryEdit[],
   freshProvenance: boolean,
+  progress: WriteProgress,
 ): Promise<void> {
-  await writeTargetFile(context, target, accepted);
-  await recordAcceptedEdits(context, accepted, freshProvenance);
-}
-
-async function writeTargetFile(
-  context: EntryEditsContext,
-  target: LocaleResource,
-  accepted: readonly EntryEdit[],
-): Promise<void> {
-  const { cwd, config, adapter, locale } = context;
-  const merged = new Map(target.entries);
-  for (const edit of accepted) {
-    merged.set(edit.key, { ...edit.sourceEntry, value: edit.value, namespace: target.namespace });
+  const writes = accepted.map((edit) => ({
+    key: edit.key,
+    entry: { ...edit.sourceEntry, value: edit.value },
+  }));
+  const { files, multi } = await planKeyedWrites(context, target, writes);
+  progress.files = multi ? files.map((file) => ({ file: file.label, written: false })) : [];
+  for (const [position, file] of files.entries()) {
+    await writeKeyedFile(context, file);
+    for (const { key } of file.writes) {
+      progress.keys.add(key);
+    }
+    progress.files = progress.files.map((entry, at) =>
+      at === position ? { ...entry, written: true } : entry,
+    );
+    const keys = new Set(file.writes.map((write) => write.key));
+    await recordAcceptedEdits(
+      context,
+      accepted.filter((edit) => keys.has(edit.key)),
+      freshProvenance,
+    );
   }
-  const resolver = createLocalePathResolver(cwd, config);
-  await writeTargetResource(
-    adapter,
-    { locale, namespace: target.namespace, format: config.format, entries: merged },
-    resolver.pathFor(locale),
-    cwd,
-    { sourcePath: resolver.pathFor(config.sourceLocale) },
-  );
 }
 
 async function recordAcceptedEdits(

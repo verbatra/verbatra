@@ -8,7 +8,7 @@ type: reference
 
 ## Instantanés de fichiers de locale
 
-Les briques d'un observateur à rafraîchissement en direct comme celui de Studio : capture l'état d'un fichier de locale, puis compte ce qui a changé depuis.
+Les briques d'un observateur à rafraîchissement en direct comme celui de Studio : capture l'état d'un fichier de locale, puis compte les changements.
 
 ### readLocaleFileSnapshot
 
@@ -59,7 +59,7 @@ Résout la correspondance entre locales et chemins du projet dans les deux sens,
 config)` renvoie `{ pathFor, localeFor }` : `pathFor(locale)` est le chemin absolu du fichier d'une
 locale, et `localeFor(path)` est la locale à laquelle appartient un chemin, ou `undefined` pour un
 chemin qui n'appartient pas à ce projet, et toujours `undefined` pour un format à catalogue partagé comme `apple-xcstrings`. Tous les points d'entrée du SDK résolvent les chemins par
-lui, donc un observateur ou un tableau de bord bâti sur le SDK voit exactement les chemins qu'une
+lui, donc un observateur ou un tableau de bord voit exactement les chemins qu'une
 exécution écrit.
 
 ```ts title="Signature"
@@ -80,6 +80,12 @@ pattern et un style incompatibles, ou une locale pour laquelle le style n'a pas 
 correcte, lèvent `LOCALE_LAYOUT_INVALID`, et deux locales qui résolvent vers le même chemin lèvent
 `LOCALE_PATH_COLLISION`.
 
+<AvailableFrom version="0.15.0" />
+
+[`pathsFor` et `ownerOf`](/fr/docs/several-file-patterns#history-git-and-path-helpers) servent les listes de motifs.
+
+<SdkTypeTable name="LocalePathOwner" />
+
 Avec une liste dans `files.pattern`, `pathsFor(locale)` renvoie un chemin absolu par motif dans l'ordre de la config (avec un seul motif, un chemin, égal à `pathFor`), et `ownerOf(path)` renvoie `{ locale, pattern }` pour un chemin que le projet possède, ou `undefined`. `pathFor` lève alors `LOCALE_LAYOUT_INVALID`, car une locale n'a pas de chemin unique.
 
 ### formatPatterns
@@ -93,6 +99,22 @@ function formatPatterns(pattern: string | readonly string[]): string;
 ```
 
 **Renvoie :** `string`
+
+### projectFilePatterns
+
+<AvailableFrom version="0.15.0" />
+
+Projette `files.pattern` dans la forme qu'une sortie indique : `pattern` est le premier motif, et `patterns` liste tous les motifs seulement quand `files.pattern` est une liste de deux ou plus. Une seule chaîne ou une liste d'un élément ne produit pas le champ `patterns`. Un `transform` optionnel s'applique à chaque motif, par exemple pour le masquer.
+
+```ts title="Signature"
+function projectFilePatterns(
+  pattern: string | readonly string[],
+  transform?: (entry: string) => string,
+): ProjectedFilePatterns;
+```
+
+**Renvoie :** `ProjectedFilePatterns`
+
 
 ### localeWatchPaths
 

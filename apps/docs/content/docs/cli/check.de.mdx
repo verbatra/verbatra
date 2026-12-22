@@ -65,6 +65,22 @@ verbatra check
 out of sync (run verbatra translate to update)
 ```
 
+### Mehrere Datei-Pattern [#several-file-patterns]
+
+<AvailableFrom version="0.15.0" />
+
+Bei mehreren `files.pattern`-Einträgen listet `check` zusätzlich jeden übersetzten Key, der in einer anderen Ziel-Datei liegt als der, zu der sein Quell-Key gehört. Er ist weder fehlend noch veraltet, aber seine Locale gilt als nicht synchron, und der Befehl endet mit Exit `1`, bis [`verbatra translate`](/de/docs/cli/translate) ihn verschiebt; das Verschieben braucht keinen Provider-Aufruf, ein Key, dessen Quelltext sich auch geändert hat, wird aber übersetzt:
+
+```text output
+  en: 0 missing, 0 stale, 4 up-to-date (out of sync)
+out of sync (run verbatra translate to update)
+misplaced keys (verbatra translate moves them without a provider call)
+  en: 1 key in the wrong file
+    foot is in a/en/mail.json, belongs in b/en/mail.json
+```
+
+Mit `--json` trägt die Locale `misplaced: { key, expectedIn, foundIn }[]`, mit Pfaden relativ zur Projektwurzel; bei einem einzelnen Pattern fehlt das Feld. `--file` meldet nur die falsch abgelegten Keys, die in der geprüften Datei liegen; ein sauberes Dateiergebnis macht die Locale also nicht sauber. [`verbatra diff`](/de/docs/cli/diff#several-file-patterns) listet außerdem Streukopien und die Dateien jedes verwaisten Keys.
+
 ### Konsistenzbericht
 
 <AvailableFrom version="0.11.0" />
@@ -226,8 +242,9 @@ interface LocaleCheckSummary {
   missing: number;              // in der Quelle, fehlt im Ziel
   stale: number;                // Quelle seit der letzten Übersetzung geändert
   upToDate: number;
-  inSync: boolean;              // missing === 0 && stale === 0
+  inSync: boolean;              // missing === 0 && stale === 0 && no misplaced key
   emptySource?: number;         // Quellwert leer: nie fehlend oder veraltet
+  misplaced?: MisplacedKey[];  // nur bei mehreren Patterns
   provenance?: ProvenanceSummary; // Zählungen nach Herkunft und Review-Status
   protected?: number;
   incompletePlurals?: IncompletePlural[];
@@ -250,7 +267,7 @@ Ein Quell-Key, dessen Wert leer ist oder nur aus Leerraum besteht, etwa einer, d
 | Code | Bedeutung |
 | --- | --- |
 | `0` | synchron, und kein Befund, den die übergebenen Flags zum Fehlschlag machen |
-| `1` | eine Locale hat einen fehlenden oder veralteten Key, `--qa` oder `--file` hat einen Fehler gefunden (oder unter `--strict` eine Warnung oder einen unvollständigen Plural), `--require-reviewed` hat eine nicht freigegebene Übersetzung gefunden, oder `--sensitive` hat sensible Inhalte gefunden |
+| `1` | eine Locale hat einen fehlenden oder veralteten Key, `--qa` oder `--file` hat einen Fehler gefunden (oder unter `--strict` eine Warnung oder einen unvollständigen Plural), `--require-reviewed` hat eine nicht freigegebene Übersetzung gefunden, oder `--sensitive` hat sensible Inhalte gefunden; bei mehreren `files.pattern`-Einträgen auch ein falsch abgelegter Key |
 | `2` | konnte nicht laufen: ein Fehler für den ganzen Lauf wie `SOURCE_UNREADABLE` oder `NOT_A_LOCALE_FILE`, oder ein Verwendungsfehler wie `INVALID_QA_OPTION`, `INVALID_SEVERITY` oder `INVALID_OPTION` für ein leeres `--file` oder eines zusammen mit `--locales`, `--consistency`, `--require-reviewed` oder `--sensitive` |
 
 Exit `1` heißt, dass das Ergebnis nicht sauber ist, nicht, dass der Lauf gescheitert ist; der Bericht wird trotzdem ausgegeben. Bei einem Projekt, dessen Quelldatei noch fehlt, liefert [`verbatra doctor`](/de/docs/cli/doctor) trotzdem einen Bericht. Den Vertrag findest du unter [Exit-Codes](/de/docs/cli/output#exit-codes).

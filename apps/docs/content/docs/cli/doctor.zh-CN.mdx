@@ -65,11 +65,11 @@ verbatra doctor --data-flow --json
 | Provider | 配置的 `provider.id` 没有解析到任何提供商工厂函数 |
 | API key environment variable | 该提供商读取密钥所用的变量未设置 |
 | Network policy | 当前生效的网络策略（[限制网络访问](/zh-CN/docs/network-policy)）拒绝提供商的主机，或拒绝它会使用的代理 |
-| Source locale file | 源语言文件在其解析出的路径上缺失、不是常规文件，或无法按配置的格式解析 |
+| Source locale file | 源语言文件在其解析出的路径上缺失、不是常规文件，或无法按配置的格式解析；`files.pattern` 有多个条目时，两个源文件含有同一个键也会失败（`SOURCE_KEY_CONFLICT`） |
 | Plural rules | 从不；列出所用的 ICU 和 CLDR 版本，并在某个目标语言环境没有 ICU 复数规则时发出警告 |
 | Plural completeness | 从不；对缺少其语言所用 CLDR 类别的每个目标复数发出警告并指明；对目标尚无任何形式的复数，按运行会写入的内容来判断（空白的源形式算作缺失，且只在复数生成实际运行的地方才生成复数），刻意比 `translate` 仅针对 i18next 的通知更严格（最多 10 条；目标已有复数中的缺口由 [`verbatra check`](/zh-CN/docs/cli/check#复数类别) 列出） |
 | Locale codes | 从不；对每个有效但不规范的代码（如 `en-us` 或 `iw`）发出警告，并指明规范形式（见[语言环境代码](/zh-CN/docs/config-file#语言环境代码)） |
-| Locale state | 从不；对锁文件、缓存或来源记录文件中保存了状态、但配置中没有列出的每个语言环境发出警告并指明，同时说明 `translate` 是否会[沿用](/zh-CN/docs/the-lock-file#写法不同的语言环境代码)它 |
+| Locale state | 从不；对锁文件、缓存或来源记录文件中保存了状态、但配置中没有列出的每个语言环境发出警告并指明，同时说明 `translate` 是否会[沿用](/zh-CN/docs/the-lock-file#写法不同的语言环境代码)它；还会按语言环境警告：锁条目对应的键不在任何源文件和该语言环境的任何文件中（下一次运行会移除它们），并指明因无法读取而未能检查的语言环境文件 |
 | Length limits | 从不；`verbatra.limits.json` 无法使用时发出警告（运行会忽略它，在修复之前也无法设置长度限制），指明源文件中已不存在的键或被配置的 `maxLength` 覆盖的键对应的限制，并在无法读取源文件来核对键时说明；文件不存在时通过（[长度限制](/zh-CN/docs/config-file#maxlength)） <AvailableFrom version="0.13.0" /> |
 | Locale support | 提供商不支持源语言环境或某个目标语言环境；某个语言环境带有警告时发出警告（见[语言环境支持](#语言环境支持)） |
 

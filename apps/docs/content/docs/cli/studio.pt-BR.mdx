@@ -91,6 +91,8 @@ Verbatra Studio requires @verbatra/studio. Install it alongside the CLI with: np
 
 Com o pnpm, essa instalação tem êxito, mas termina com código `1` e `ERR_PNPM_IGNORED_BUILDS` e deixa para trás um `pnpm-workspace.yaml` com uma escolha sem resposta; veja [Solução de problemas](/pt-BR/docs/troubleshooting) para a correção, que só precisa ser feita uma vez. O npm e o yarn não têm esse problema.
 
+Uma configuração cujo `files.pattern` é uma lista é recusada com [`PACKAGE_OUTDATED`](/pt-BR/docs/error-codes#package_outdated) quando o `@verbatra/studio` instalado é anterior às listas: instale a versão distribuída com a CLI.
+
 ## Códigos de saída
 
 | Código | Significado |
