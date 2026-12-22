@@ -88,8 +88,8 @@ export default defineConfig({
 
 - **`files.pattern`** 必须包含 `{locale}`（它唯一的占位符），并相对于项目根目录解析：`locales/{locale}.json` 变成 `locales/de.json`。它是字面路径，不是 glob（见[命名空间布局](/zh-CN/docs/formats#命名空间布局)）；`apple-xcstrings` 把所有语言环境解析到同一个消息目录文件（见 [Xcode String Catalogs](/zh-CN/docs/formats#xcode-string-catalogs-xcstrings)）。
 - **模式列表**每项指向一个文件，仅适用于 `i18next-json`；其他格式会得到 `CONFIG_INVALID`。每个键属于其源文件包含它的那个模式：
-  - 同一个键或同一个复数族出现在两个源文件中，会被 [`SOURCE_KEY_CONFLICT`](/zh-CN/docs/error-codes#source_key_conflict) 拒绝；空列表，以及仅大小写不同却指向同一路径的条目，同样会被拒绝。
-  - 位于不属于其键的文件中的译文会被报告为 `misplaced`，由 `translate` 移动。没有任何源文件包含的键是孤立键，会连同其文件一起报告。使用列表时 [`extract`](/zh-CN/docs/cli/extract) 拒绝写入（[`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/zh-CN/docs/error-codes#extract_multi_pattern_unsupported)）。迁移见[改用单一配置](/zh-CN/docs/migrate-to-one-config)。
+  - 同一个键或同一个复数族出现在两个源文件中，会被 [`SOURCE_KEY_CONFLICT`](/zh-CN/docs/error-codes#source_key_conflict) 拒绝。空列表，以及仅大小写不同却指向同一路径的条目，会得到 `CONFIG_INVALID`。
+  - 位于不属于其键的文件中的译文会被报告为 `misplaced`，由 `translate` 移动。没有任何源文件包含的键是孤立键，会连同其文件一起报告。使用多个模式时 [`extract`](/zh-CN/docs/cli/extract) 拒绝写入（[`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/zh-CN/docs/error-codes#extract_multi_pattern_unsupported)）。迁移见[改用单一配置](/zh-CN/docs/migrate-to-one-config)。
 
 ```json title=".verbatrarc.json"
 {

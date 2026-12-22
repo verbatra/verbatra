@@ -17,13 +17,13 @@ Una clave pertenece al patrón cuyo archivo de origen la contiene. La misma clav
 - **Clave mal ubicada (`misplaced`):** una clave traducida está en un archivo de destino distinto de aquel al que pertenece su clave de origen. No falta ni está desactualizada, pero cuenta como pendiente: el locale queda desincronizado, y `check` y `diff` terminan con `1`, hasta que [`translate`](/es/docs/cli/translate#several-file-patterns) la mueve.
 - **Copia suelta (`stray copy`):** el archivo propietario y otro archivo tienen la clave. Vale el valor del propietario y la otra copia es una huérfana de su propio archivo.
 - **Huérfana:** una clave que ningún archivo de origen contiene; se informa con cada archivo que la contiene.
-- **Entradas del archivo de bloqueo:** `verbatra doctor` avisa, en Locale state, de las entradas que ningún archivo contiene y nombra un archivo de locale que no pudo leer para comprobarlas. Una ejecución las elimina ([`LOCK_ENTRIES_DROPPED`](/es/docs/error-codes#lock_entries_dropped)).
+- **Entradas del archivo de bloqueo:** `verbatra doctor` avisa, en Locale state, de las entradas que ningún archivo contiene y nombra un archivo de locale que no pudo leer para comprobarlas, en ambos casos solo para un locale con entradas. Una ejecución las elimina ([`LOCK_ENTRIES_DROPPED`](/es/docs/error-codes#lock_entries_dropped)).
 
 ## Cómo escriben las ejecuciones [#how-runs-write]
 
-`translate` escribe cada archivo de origen en su propio archivo de destino, uno tras otro. Si falla un archivo posterior, los anteriores quedan escritos y el error nombra el archivo que falló. [`applyValueReplace`](/es/docs/sdk/edit) lista, en el campo `files` de un elemento de `localeFailures`, cada archivo que la ejecución iba a escribir para ese locale y si se escribió.
+`translate` escribe cada archivo de origen en su propio archivo de destino, uno tras otro. Si falla un archivo posterior, los anteriores quedan escritos y el error nombra el archivo que falló. [`applyValueReplace`](/es/docs/sdk/edit) lista, en el campo opcional `files` de un elemento de `localeFailures` (presente cuando se escribió algún archivo), cada archivo que la ejecución iba a escribir para ese locale y si se escribió.
 
-Una clave mal ubicada se mueve al archivo que la posee sin llamar al proveedor y se cuenta como `relocated`; la copia antigua solo desaparece con `--prune`. Una clave movida cuyo texto de origen también cambió se traduce en su lugar.
+Una clave mal ubicada se mueve al archivo que la posee sin llamar al proveedor y se cuenta como `relocated`; la copia antigua solo desaparece con la poda activa (`--prune` o `prune: true`). Una clave movida cuyo texto de origen también cambió se traduce en su lugar.
 
 `pseudo` escribe un archivo por patrón. `watch` vigila cada archivo de origen, y un cambio en cualquiera inicia una ejecución sobre todos los patrones; el listener del `Watcher` del SDK recibe la ruta absoluta que cambió cuando se conoce. `extract` se niega a escribir, porque una clave nueva no tiene archivo propietario ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/es/docs/error-codes#extract_multi_pattern_unsupported)); un dry run se acepta y lee todos los archivos de origen. Para escribir, ejecuta `extract` una vez por ubicación con su propia configuración y `--cwd`.
 

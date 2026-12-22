@@ -88,8 +88,8 @@ Unknown keys are rejected at every level except `$schema` and maps whose keys yo
 
 - **`files.pattern`** must contain `{locale}`, its only token, and resolves against the project root: `locales/{locale}.json` becomes `locales/de.json`. It is a literal path, never a glob ([Namespace layouts](/docs/formats#namespace-layouts)); `apple-xcstrings` resolves every locale to one catalogue ([Xcode String Catalogs](/docs/formats#xcode-string-catalogs-xcstrings)).
 - **A list of patterns** names one file per entry (`i18next-json` only; any other format gets `CONFIG_INVALID`). A key belongs to the pattern whose source file holds it:
-  - Refused: the same key or plural family in two source files ([`SOURCE_KEY_CONFLICT`](/docs/error-codes#source_key_conflict)), an empty list, and entries naming one path, even in another case.
-  - A translation in a non-owning file is misplaced and `translate` moves it; a key no source holds is an orphan, reported with its file. [`extract`](/docs/cli/extract) refuses to write ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/docs/error-codes#extract_multi_pattern_unsupported)). [Migrate to one config](/docs/migrate-to-one-config).
+  - Refused: the same key or plural family in two source files ([`SOURCE_KEY_CONFLICT`](/docs/error-codes#source_key_conflict)). An empty list and entries naming one path, even in another case, give `CONFIG_INVALID`.
+  - A translation in a non-owning file is misplaced and `translate` moves it; a key no source holds is an orphan, reported with its file. [`extract`](/docs/cli/extract) refuses to write with more than one pattern ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/docs/error-codes#extract_multi_pattern_unsupported)). [Migrate to one config](/docs/migrate-to-one-config).
 
 ```json title=".verbatrarc.json"
 {

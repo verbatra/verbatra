@@ -17,13 +17,13 @@ Uma chave pertence ao padrão cujo arquivo de origem a contém. A mesma chave ou
 - **Chave fora do lugar (`misplaced`):** uma chave traduzida está em um arquivo de destino diferente daquele a que sua chave de origem pertence. Ela não está faltando nem desatualizada, mas conta como pendente: o locale fica fora de sincronia, e `check` e `diff` terminam com `1`, até o [`translate`](/pt-BR/docs/cli/translate#several-file-patterns) movê-la.
 - **Cópia solta (`stray copy`):** o arquivo dono e outro arquivo têm a chave. Vale o valor do dono e a outra cópia é uma órfã do próprio arquivo.
 - **Órfã:** uma chave que nenhum arquivo de origem contém; é relatada com cada arquivo que a contém.
-- **Entradas do lock:** o `verbatra doctor` avisa, em Locale state, sobre entradas que nenhum arquivo contém e nomeia um arquivo de locale que não conseguiu ler para verificá-las. Uma execução as remove ([`LOCK_ENTRIES_DROPPED`](/pt-BR/docs/error-codes#lock_entries_dropped)).
+- **Entradas do lock:** o `verbatra doctor` avisa, em Locale state, sobre entradas que nenhum arquivo contém e nomeia um arquivo de locale que não conseguiu ler para verificá-las, nos dois casos só para um locale que tenha entradas. Uma execução as remove ([`LOCK_ENTRIES_DROPPED`](/pt-BR/docs/error-codes#lock_entries_dropped)).
 
 ## Como as execuções gravam [#how-runs-write]
 
-O `translate` grava cada arquivo de origem em seu próprio arquivo de destino, um depois do outro. Se um arquivo posterior falha, os anteriores permanecem gravados e o erro nomeia o arquivo que falhou. [`applyValueReplace`](/pt-BR/docs/sdk/edit) lista, no campo `files` de um item de `localeFailures`, cada arquivo que a execução ia gravar para esse locale e se foi gravado.
+O `translate` grava cada arquivo de origem em seu próprio arquivo de destino, um depois do outro. Se um arquivo posterior falha, os anteriores permanecem gravados e o erro nomeia o arquivo que falhou. [`applyValueReplace`](/pt-BR/docs/sdk/edit) lista, no campo opcional `files` de um item de `localeFailures` (presente quando algum arquivo foi gravado), cada arquivo que a execução ia gravar para esse locale e se foi gravado.
 
-Uma chave fora do lugar é movida para o arquivo que é dono dela sem chamar o provedor e contada como `relocated`; a cópia antiga só some com `--prune`. Uma chave movida cujo texto de origem também mudou é traduzida em vez disso.
+Uma chave fora do lugar é movida para o arquivo que é dono dela sem chamar o provedor e contada como `relocated`; a cópia antiga só some com a poda ativada (`--prune` ou `prune: true`). Uma chave movida cujo texto de origem também mudou é traduzida em vez disso.
 
 O `pseudo` grava um arquivo por padrão. O `watch` observa cada arquivo de origem, e uma mudança em qualquer um inicia uma execução sobre todos os padrões; o listener do `Watcher` do SDK recebe o caminho absoluto que mudou quando ele é conhecido. O `extract` se recusa a gravar, porque uma chave nova não tem arquivo dono ([`EXTRACT_MULTI_PATTERN_UNSUPPORTED`](/pt-BR/docs/error-codes#extract_multi_pattern_unsupported)); uma simulação é aceita e lê todos os arquivos de origem. Para gravar, rode o `extract` uma vez por local com sua própria configuração e `--cwd`.
 
