@@ -243,13 +243,13 @@ export async function watch(input: WatchInput, deps: WatchDeps = {}): Promise<Wa
   assertProviderConstructs(input.config, deps.createProvider);
 
   const resolver = createLocalePathResolver(cwd, input.config);
-  const sourcePath = resolver.pathFor(input.config.sourceLocale);
-  if (!(await fs.fileExists(sourcePath))) {
-    throw new SdkError(
-      "SOURCE_UNREADABLE",
-      `The source locale file was not found at ${sourcePath}.`,
-    );
+  const sourcePaths = resolver.pathsFor(input.config.sourceLocale);
+  for (const path of sourcePaths) {
+    if (!(await fs.fileExists(path))) {
+      throw new SdkError("SOURCE_UNREADABLE", `The source locale file was not found at ${path}.`);
+    }
   }
+  const [sourcePath = ""] = sourcePaths;
 
   const runTranslate = deps.runTranslate ?? defaultRunTranslate(deps);
   const runInput: TranslateInput = {
@@ -338,10 +338,9 @@ export async function watch(input: WatchInput, deps: WatchDeps = {}): Promise<Wa
     debounceTimer = setTimeout(onSettledChange, debounceMs);
   }
 
-  const watcher = (deps.createWatcher ?? defaultCreateWatcher)([
-    sourcePath,
-    ...siblingPaths(input.config.format, sourcePath),
-  ]);
+  const watcher = (deps.createWatcher ?? defaultCreateWatcher)(
+    sourcePaths.flatMap((path) => [path, ...siblingPaths(input.config.format, path)]),
+  );
   watcher.onChange(onRawEvent);
 
   try {

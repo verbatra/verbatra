@@ -83,7 +83,7 @@ import {
   protectedKeys,
   type RejectedValueHashes,
 } from "./protection.js";
-import { readTargetResource } from "./read-target.js";
+import { readTargetFile } from "./read-target.js";
 import { inSourceOrder } from "./source-order.js";
 import type {
   FuzzyCacheHit,
@@ -115,7 +115,22 @@ export type LocaleRunMode =
       readonly sensitive?: SensitiveGuard;
     };
 
+export interface LocaleFile {
+  readonly path: string;
+  readonly sourcePath: string;
+  readonly label: string;
+  readonly existed: boolean;
+  readonly resource: LocaleResource;
+  readonly relocate?: ReadonlyMap<string, TranslationEntry>;
+  readonly deferPrune?: ReadonlySet<string>;
+  readonly layout?: {
+    readonly index: number;
+    readonly ownerOfKey: (key: string) => number | undefined;
+  };
+}
+
 export interface LocaleRunParams {
+  readonly file?: LocaleFile;
   readonly source: LocaleResource;
   readonly sourceInvalidIcuKeys: readonly string[];
   readonly baseline: ReadonlyMap<string, string>;
@@ -155,6 +170,7 @@ export interface LocaleRunResult {
   readonly provenance: ProvenancePatch;
   readonly cacheAdditions: readonly CacheAddition[];
   readonly foreignLockKeys: readonly string[];
+  readonly heldKeys: ReadonlySet<string>;
 }
 
 interface Accepted {
@@ -475,19 +491,64 @@ async function shouldWriteTarget(
     readonly accepted: number;
     readonly pruned: number;
     readonly generated: number;
+    readonly relocated: number;
     readonly withheld: number;
   },
 ): Promise<boolean> {
   if (params.mode.kind === "memory-only" && !params.mode.write) {
     return false;
   }
-  if (changed.accepted > 0 || changed.pruned > 0 || changed.generated > 0) {
+  if (
+    changed.accepted > 0 ||
+    changed.pruned > 0 ||
+    changed.generated > 0 ||
+    changed.relocated > 0
+  ) {
     return true;
   }
   if (changed.withheld > 0) {
     return false;
   }
-  return !(await params.fs.fileExists(path));
+  return !(params.file?.existed ?? (await params.fs.fileExists(path)));
+}
+
+interface ResolvedFile {
+  readonly path: string;
+  readonly sourcePath: string;
+  readonly label: string;
+  readonly resource: LocaleResource;
+  readonly target: LocaleResource;
+  readonly relocate: ReadonlyMap<string, TranslationEntry>;
+}
+
+async function resolveFile(params: LocaleRunParams): Promise<ResolvedFile> {
+  const file = params.file;
+  if (file === undefined) {
+    const path = params.resolver.pathFor(params.targetLocale);
+    const { resource } = await readTargetFile({
+      path,
+      label: path,
+      format: params.format,
+      locale: params.targetLocale,
+      adapter: params.adapter,
+      fs: params.fs,
+    });
+    const sourcePath = params.resolver.pathFor(params.sourceLocale);
+    return { path, sourcePath, label: path, resource, target: resource, relocate: new Map() };
+  }
+  const relocate = file.relocate ?? new Map<string, TranslationEntry>();
+  const target =
+    relocate.size === 0
+      ? file.resource
+      : { ...file.resource, entries: new Map([...file.resource.entries, ...relocate]) };
+  return {
+    path: file.path,
+    sourcePath: file.sourcePath,
+    label: file.label,
+    resource: file.resource,
+    target,
+    relocate,
+  };
 }
 
 function reportPlan(
@@ -509,13 +570,8 @@ function reportPlan(
 }
 
 export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResult> {
-  const target = await readTargetResource({
-    resolver: params.resolver,
-    format: params.format,
-    locale: params.targetLocale,
-    adapter: params.adapter,
-    fs: params.fs,
-  });
+  const resolved = await resolveFile(params);
+  const target = resolved.target;
   const diff = diffResources(params.source, target, { baseline: params.baseline });
 
   const sourceBaseKeys = sourcePluralBaseKeys(params.source);
@@ -523,7 +579,10 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
     ? diff.orphaned.filter((key) => !isGeneratedPluralKey(key, sourceBaseKeys))
     : diff.orphaned;
 
-  const pruned: readonly string[] = params.prune ? orphaned : [];
+  const deferred = params.file?.deferPrune;
+  const pruned: readonly string[] = params.prune
+    ? orphaned.filter((key) => deferred?.has(key) !== true)
+    : [];
 
   const invalidIcu = new Set(params.sourceInvalidIcuKeys);
   const stale = [...diff.missing, ...diff.changed];
@@ -581,11 +640,13 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
           }),
         ],
         protected: protectedEntries(protection.reasons, plannedSuggestions(protection.suggest)),
+        relocated: [...resolved.relocate.keys()].filter((key) => !toTranslate.includes(key)).sort(),
       }),
       lockEntries: {},
       provenance: { records: new Map() },
       cacheAdditions: [],
       foreignLockKeys: [],
+      heldKeys: new Set(projected),
     };
   }
 
@@ -648,11 +709,15 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
     merged.set(form.targetKey, { ...form.entry, namespace: target.namespace });
   }
 
-  const path = params.resolver.pathFor(params.targetLocale);
+  const path = resolved.path;
+  const relocated = [...resolved.relocate.keys()].filter((key) => !accepted.has(key)).sort();
+  const attempted = new Set(toTranslate);
+  const relocatedWithoutProvider = relocated.filter((key) => !attempted.has(key));
   const writeNeeded = await shouldWriteTarget(params, path, {
     accepted: accepted.size,
     pruned: pruned.length,
     generated: generation.accepted.length,
+    relocated: relocated.length,
     withheld:
       integrityMismatches.length +
       providerFailures.length +
@@ -669,7 +734,11 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
   const pending = pendingProvenance(params, accepted, { cacheHitKeys, fuzzyKeys }, generation);
   let written: LocaleResource = { ...target, entries: merged };
   if (writeNeeded) {
-    params.onProgress?.({ type: "writing", locale: params.targetLocale });
+    params.onProgress?.({
+      type: "writing",
+      locale: params.targetLocale,
+      ...(params.file?.layout === undefined ? {} : { path: resolved.label }),
+    });
     await writeTargetResource(
       params.adapter,
       {
@@ -680,9 +749,9 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
       },
       path,
       params.cwd,
-      { sourcePath: params.resolver.pathFor(params.sourceLocale) },
+      { sourcePath: resolved.sourcePath },
     );
-    written = await readWrittenTarget(params, pending.size > 0, written);
+    written = await readWrittenTarget(params, pending.size > 0, written, path);
   }
 
   const pluralNotices = generationEnabled(params)
@@ -749,6 +818,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
         unfilled,
         needsReview: needsReviewFor(accepted.keys(), reviewFlags),
         protected: protectedEntries(protection.reasons, suggestions),
+        relocated: relocatedWithoutProvider,
         ...(localeUsage !== undefined ? { usage: localeUsage } : {}),
       }),
       [...cancelled, ...generation.cancelled],
@@ -761,6 +831,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
       heldKeysOf(params.source, target),
       lockEntries,
     ),
+    heldKeys: new Set(merged.keys()),
   };
 }
 
@@ -1133,6 +1204,7 @@ interface SummaryParts {
   readonly needsReview?: readonly NeedsReviewEntry[];
   readonly unfilled?: readonly string[];
   readonly protected: readonly ProtectedKey[];
+  readonly relocated?: readonly string[];
 }
 
 function baseSummary(parts: SummaryParts): LocaleSummary {
@@ -1159,6 +1231,9 @@ function baseSummary(parts: SummaryParts): LocaleSummary {
     protected: parts.protected,
     malformedRows: [],
     duplicateKeys: [],
+    ...(parts.relocated !== undefined && parts.relocated.length > 0
+      ? { relocated: parts.relocated }
+      : {}),
     ...(parts.usage !== undefined ? { usage: parts.usage } : {}),
   };
 }
@@ -1472,7 +1547,10 @@ function computeLockEntries(
   for (const key of merged.keys()) {
     const sourceEntry = params.source.entries.get(key);
     if (sourceEntry === undefined) {
-      carrySourcelessLockEntry(lockEntries, params.baseline, key);
+      const owner = params.file?.layout?.ownerOfKey(key);
+      if (owner === undefined || owner === params.file?.layout?.index) {
+        carrySourcelessLockEntry(lockEntries, params.baseline, key);
+      }
       continue;
     }
     if (withheld.has(key)) {
@@ -1533,15 +1611,18 @@ async function readWrittenTarget(
   params: LocaleRunParams,
   needed: boolean,
   fallback: LocaleResource,
+  path: string,
 ): Promise<LocaleResource> {
   if (!needed) {
     return fallback;
   }
-  return readTargetResource({
-    resolver: params.resolver,
+  const { resource } = await readTargetFile({
+    path,
+    label: path,
     format: params.format,
     locale: params.targetLocale,
     adapter: params.adapter,
     fs: params.fs,
   });
+  return resource;
 }

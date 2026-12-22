@@ -49,7 +49,7 @@ function translate(
 | `repair` | LLM 提供商重新请求其首次响应遗漏的键 | `locale`、`keys` |
 | `split-retry` | 输出被截断的批次拆成两半重试 | `locale`、`keys` |
 | `batch-finished` | 一个批次已结束，无论成功与否 | `locale`、`batchIndex`、`totalBatches`、`durationMs`、`usage?` |
-| `writing` | 写入某个语言环境的文件之前 | `locale` |
+| `writing` | 写入某个语言环境的文件之前 | `locale`, `path?` |
 | `locale-finished` | 某个语言环境的工作结束 | `locale`、`status`、`translated`、`localeIndex`、`totalLocales` |
 | `run-finished` | 每个语言环境都已结束 | `localesCompleted`、`localesFailed` |
 | `change-detected` | 仅 `watch`：对源文件的更改已稳定 | `paths` |

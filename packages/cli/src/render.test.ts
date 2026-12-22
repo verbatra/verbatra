@@ -602,6 +602,21 @@ describe("render: human run summary", () => {
     expect(text).toContain("2 pruned");
   });
 
+  it("shows the relocated count only when keys moved between files", () => {
+    const moved = renderHuman(makeSummary({ locales: [makeLocale({ relocated: ["k", "j"] })] }));
+    const plain = renderHuman(makeSummary({ locales: [makeLocale({ translated: ["a"] })] }));
+    expect(moved).toContain("2 relocated");
+    expect(plain).not.toContain("relocated");
+  });
+
+  it("labels a relocation in a dry run as planned", () => {
+    const text = renderHuman(
+      makeSummary({ dryRun: true, locales: [makeLocale({ relocated: ["k"] })] }),
+    );
+    expect(text).toContain("1 would relocate");
+    expect(text).not.toContain("1 relocated");
+  });
+
   it("shows an unfilled count and the key list for changed rows left blank on import", () => {
     const text = renderHuman(
       makeSummary({ locales: [makeLocale({ unfilled: ["greeting", "farewell"] })] }),

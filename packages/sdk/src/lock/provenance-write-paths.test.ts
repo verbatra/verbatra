@@ -216,12 +216,18 @@ describe("provenance: every SDK write path records the origin of what it wrote",
 describe("provenance: the set of SDK functions that write a locale file is closed", () => {
   const WRITERS_WITH_PROVENANCE = new Map([
     ["flow/locale-run.ts", "translate"],
-    ["flow/apply-entry-edits.ts", "editEntry"],
-    ["flow/retranslate-entry.ts", "retranslateEntry"],
     ["flow/workbook/import-workbook.ts", "importWorkbook"],
     ["flow/review-decision.ts", "rejectEntry"],
   ]);
-  const WRITERS_WITHOUT_PROVENANCE = new Set(["flow/write-target.ts", "flow/pseudo.ts"]);
+  const WRITERS_VIA_KEYED_WRITE = new Map([
+    ["flow/apply-entry-edits.ts", "editEntry"],
+    ["flow/retranslate-entry.ts", "retranslateEntry"],
+  ]);
+  const WRITERS_WITHOUT_PROVENANCE = new Set([
+    "flow/write-target.ts",
+    "flow/pseudo.ts",
+    "flow/keyed-write.ts",
+  ]);
 
   async function sourceFiles(dir: string): Promise<string[]> {
     const entries = await readdir(dir, { withFileTypes: true, recursive: true });
@@ -247,13 +253,22 @@ describe("provenance: the set of SDK functions that write a locale file is close
 
   it("each recorded writer reaches the lock update that requires a provenance patch", async () => {
     const root = join(import.meta.dirname, "..");
-    const recorders = ["flow/translate-project.ts", ...WRITERS_WITH_PROVENANCE.keys()].filter(
-      (path) => path !== "flow/locale-run.ts",
-    );
+    const recorders = [
+      "flow/translate-project.ts",
+      ...WRITERS_WITH_PROVENANCE.keys(),
+      ...WRITERS_VIA_KEYED_WRITE.keys(),
+    ].filter((path) => path !== "flow/locale-run.ts");
     for (const path of recorders) {
       expect(await readTextFile(join(root, path))).toMatch(/updateLockFileLocale(Unguarded)?\(/);
     }
     expect(await readTextFile(join(root, "flow/locale-run.ts"))).toContain("settleProvenance(");
+  });
+
+  it("each keyed-write caller writes a locale file only through writeKeyedFile", async () => {
+    const root = join(import.meta.dirname, "..");
+    for (const path of WRITERS_VIA_KEYED_WRITE.keys()) {
+      expect(await readTextFile(join(root, path))).toContain("writeKeyedFile(");
+    }
   });
 });
 

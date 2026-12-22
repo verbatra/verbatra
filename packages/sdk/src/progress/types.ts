@@ -146,6 +146,8 @@ export interface WritingEvent {
   readonly type: "writing";
   /** The locale whose file is about to be written. */
   readonly locale: string;
+  /** The file about to be written, project-relative. Present only for a config with several patterns. */
+  readonly path?: string;
 }
 
 /**

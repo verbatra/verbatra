@@ -346,6 +346,7 @@ function renderLocaleDetail(locale: LocaleSummary, labels: RunCountLabels): read
 interface RunCountLabels {
   readonly translated: string;
   readonly pruned: string;
+  readonly relocated: string;
   readonly unrefusedReason?: string;
 }
 
@@ -359,11 +360,12 @@ function runCountLabels(dryRun: boolean, command: string): RunCountLabels {
   const unrefused = UNREFUSED_REASONS[command];
   const reason = unrefused === undefined ? {} : { unrefusedReason: unrefused };
   if (!dryRun) {
-    return { translated: "translated", pruned: "pruned", ...reason };
+    return { translated: "translated", pruned: "pruned", relocated: "relocated", ...reason };
   }
   return {
     translated: DRY_RUN_TRANSLATED_LABELS[command] ?? "would translate",
     pruned: "would prune",
+    relocated: "would relocate",
     ...reason,
   };
 }
@@ -381,6 +383,7 @@ function renderLocaleLine(locale: LocaleSummary, labels: RunCountLabels): readon
     [locale.generated.length, "generated", false],
     [locale.orphaned.length, "orphaned", false],
     [locale.pruned.length, labels.pruned, false],
+    [locale.relocated?.length ?? 0, labels.relocated, false],
     [locale.invalidIcuSource.length, "invalid-ICU skipped", false],
     [locale.integrityMismatches.length, "integrity-withheld", false],
     [locale.providerFailures.length, "provider-failed", false],

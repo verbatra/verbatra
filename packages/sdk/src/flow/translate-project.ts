@@ -1,6 +1,6 @@
 import { processEnvironment } from "@verbatra/ai-providers";
 import type { LocaleResource } from "@verbatra/core";
-import type { AdapterRegistry, FormatAdapter, ReadResult } from "@verbatra/format-adapters";
+import type { AdapterRegistry, FormatAdapter } from "@verbatra/format-adapters";
 import { type FingerprintFor, fingerprintsFor } from "../cache/fingerprint.js";
 import {
   additionsToRecord,
@@ -29,6 +29,13 @@ import {
 import { toneForLocale } from "../config/tone.js";
 import { SdkError } from "../errors.js";
 import { defaultFs, type SdkFs } from "../fs.js";
+import {
+  type LayoutContext,
+  readSourceLayout,
+  readTargetLayout,
+  type SourceLayout,
+  type SourcePatternRead,
+} from "../locale-path/layout-index.js";
 import { createLocalePathResolver, type LocalePathResolver } from "../locale-path/resolver.js";
 import { withLockEntriesDroppedNotice } from "../lock/foreign-lock-keys.js";
 import {
@@ -88,7 +95,19 @@ import {
   partition,
   withProjectRelativeMessages,
 } from "./locale-failure.js";
-import { type LocaleRunMode, type LocaleRunParams, runLocale } from "./locale-run.js";
+import {
+  entriesRetained,
+  type FileCommit,
+  type FileCommitted,
+  runLocaleFiles,
+} from "./locale-files.js";
+import {
+  type LocaleFile,
+  type LocaleRunMode,
+  type LocaleRunParams,
+  type LocaleRunResult,
+  runLocale,
+} from "./locale-run.js";
 import {
   type ProtectionPolicy,
   protectionPolicy,
@@ -96,7 +115,6 @@ import {
   readRejectedValueHashes,
 } from "./protection.js";
 import { selectLocales } from "./select-locales.js";
-import { readSourceResource } from "./source.js";
 import type { LocaleSummary, RunEstimate, RunSummary, SdkNotice } from "./summary.js";
 import { combineUsage } from "./usage.js";
 
@@ -334,7 +352,8 @@ async function recordCacheAdditions(
 }
 
 interface LocaleRunContext {
-  readonly source: ReadResult;
+  readonly sourceLayout: SourceLayout;
+  readonly layout: LayoutContext;
   readonly adapter: FormatAdapter;
   readonly mode: LocaleRunMode;
   readonly cwd: string;
@@ -360,6 +379,8 @@ async function buildLocaleRunParams(
   context: LocaleRunContext,
   targetLocale: string,
   baseline: ReadonlyMap<string, string>,
+  pattern: SourcePatternRead,
+  file: LocaleFile,
 ): Promise<LocaleRunParams> {
   const provenanceLocale = movedFrom(context.provenanceMoves, targetLocale);
   const provenance = await readProvenanceView(
@@ -369,8 +390,9 @@ async function buildLocaleRunParams(
     provenanceLocale,
   );
   return {
-    source: context.source.resource,
-    sourceInvalidIcuKeys: context.source.invalidIcuKeys,
+    file,
+    source: pattern.read.resource,
+    sourceInvalidIcuKeys: pattern.read.invalidIcuKeys,
     baseline,
     adapter: context.adapter,
     mode: context.mode,
@@ -415,8 +437,48 @@ async function runDryLocale(
   targetLocale: string,
   lock: LockFile,
 ): Promise<LocaleSummary> {
-  const params = await buildLocaleRunParams(context, targetLocale, baselineFor(lock, targetLocale));
-  return (await runLocale(params)).summary;
+  const target = await readTargetLayout({
+    ...context.layout,
+    source: context.sourceLayout,
+    locale: targetLocale,
+  });
+  const { summary } = await runLocaleFiles({
+    locale: targetLocale,
+    source: context.sourceLayout,
+    target,
+    baseline: baselineFor(lock, targetLocale),
+    build: (pattern, file, baseline) =>
+      buildLocaleRunParams(context, targetLocale, baseline, pattern, file),
+    run: runLocale,
+  });
+  return summary;
+}
+
+async function commitLocaleFile(
+  context: LocaleRunContext,
+  targetLocale: string,
+  result: LocaleRunResult,
+  commit: FileCommit,
+): Promise<FileCommitted> {
+  const { retain, baseline } = commit;
+  const update = await updateLockFileLocale(
+    context.cwd,
+    context.fs,
+    targetLocale,
+    {
+      mode: "replace",
+      entries:
+        retain === undefined
+          ? result.lockEntries
+          : entriesRetained(baseline, retain, result.lockEntries),
+    },
+    retain === undefined ? result.provenance : { ...result.provenance, retain },
+    context.recordLockOptions,
+  );
+  return {
+    summary: withProvenanceWriteNotice(result.summary, update.provenance),
+    baseline: baselineFor(update.lock, targetLocale),
+  };
 }
 
 async function runLiveLocale(
@@ -429,27 +491,25 @@ async function runLiveLocale(
     context.fs,
     async () => {
       const lock = await readLockFile(lockFilePath(context.cwd), context.fs);
-      const params = await buildLocaleRunParams(
-        context,
-        targetLocale,
-        baselineFor(lock, targetLocale),
-      );
-      const result = await runLocale(params);
-      const update = await updateLockFileLocale(
-        context.cwd,
-        context.fs,
-        targetLocale,
-        { mode: "replace", entries: result.lockEntries },
-        result.provenance,
-        context.recordLockOptions,
-      );
-      if (context.cache !== undefined && result.cacheAdditions.length > 0) {
-        context.cache.additions.set(targetLocale, additionsToRecord(result.cacheAdditions));
+      const target = await readTargetLayout({
+        ...context.layout,
+        source: context.sourceLayout,
+        locale: targetLocale,
+      });
+      const output = await runLocaleFiles({
+        locale: targetLocale,
+        source: context.sourceLayout,
+        target,
+        baseline: baselineFor(lock, targetLocale),
+        build: (pattern, file, baseline) =>
+          buildLocaleRunParams(context, targetLocale, baseline, pattern, file),
+        run: runLocale,
+        commit: (result, commit) => commitLocaleFile(context, targetLocale, result, commit),
+      });
+      if (context.cache !== undefined && output.cacheAdditions.length > 0) {
+        context.cache.additions.set(targetLocale, additionsToRecord(output.cacheAdditions));
       }
-      return withLockEntriesDroppedNotice(
-        withProvenanceWriteNotice(result.summary, update.provenance),
-        result.foreignLockKeys,
-      );
+      return withLockEntriesDroppedNotice(output.summary, output.foreignLockKeys);
     },
     context.lockOptions,
   );
@@ -866,7 +926,9 @@ export async function translate(
   const adapter = selectAdapter(config.format, deps.adapterRegistry, deps.fs);
   const mode = selectRunMode(config, dryRun, deps.createProvider, input.onProgress);
 
-  const source = await readSourceResource(config, resolver, fs, adapter);
+  const layout: LayoutContext = { config, cwd, resolver, fs, adapter };
+  const sourceLayout = await readSourceLayout(layout);
+  const source = sourceLayout.merged;
   const usesMemory = usesTranslationMemory(input, config, dryRun);
   const lockOptions = writeLockOptions(input);
   const carryOver = await carryOverRespelledLocales(cwd, fs, targetLocales, {
@@ -878,7 +940,8 @@ export async function translate(
   const newerProvenance = !dryRun && (await isNewerProvenance(cwd, fs));
   const maxLengths = await resolveMaxLengths({ config, cwd, fs });
   const context: LocaleRunContext = {
-    source,
+    sourceLayout,
+    layout,
     adapter,
     mode,
     cwd,

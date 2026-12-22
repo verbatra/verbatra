@@ -21,7 +21,7 @@ import {
 } from "../lock/locale-write-lock.js";
 import { assertLocksHeld } from "../lock/lock-ownership.js";
 import { selectAdapter } from "../selection/select-adapter.js";
-import { readSource } from "./source.js";
+import { readSourceMerged } from "./layout-source.js";
 import { unwritableFileMessage } from "./write-target.js";
 
 /** Input for {@link setKeyLengthLimit}. */
@@ -99,7 +99,7 @@ async function lookUpKey(
   adapter: FormatAdapter,
 ): Promise<SourceLookup> {
   try {
-    const source = await readSource(input.config, cwd, fs, adapter);
+    const source = await readSourceMerged(input.config, cwd, fs, adapter);
     return { inSource: source.resource.entries.has(input.key) };
   } catch (error) {
     if (input.maxLength !== null) {
