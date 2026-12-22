@@ -64,6 +64,11 @@ function isPageviewPayload(body) {
 }
 
 async function softNavigationReported(page) {
+  const bodies = new WeakMap();
+  await page.route("**/api/e", async (route) => {
+    bodies.set(route.request(), route.request().postData());
+    await route.continue();
+  });
   const reported = page
     .waitForResponse(
       (response) => {
@@ -71,7 +76,7 @@ async function softNavigationReported(page) {
         return (
           new URL(response.url()).pathname === "/api/e" &&
           request.method() === "POST" &&
-          isPageviewPayload(request.postData())
+          isPageviewPayload(bodies.get(request))
         );
       },
       { timeout: STEP_TIMEOUT_MS },
