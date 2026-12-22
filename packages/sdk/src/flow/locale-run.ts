@@ -711,6 +711,8 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
 
   const path = resolved.path;
   const relocated = [...resolved.relocate.keys()].filter((key) => !accepted.has(key)).sort();
+  const attempted = new Set(toTranslate);
+  const relocatedWithoutProvider = relocated.filter((key) => !attempted.has(key));
   const writeNeeded = await shouldWriteTarget(params, path, {
     accepted: accepted.size,
     pruned: pruned.length,
@@ -816,7 +818,7 @@ export async function runLocale(params: LocaleRunParams): Promise<LocaleRunResul
         unfilled,
         needsReview: needsReviewFor(accepted.keys(), reviewFlags),
         protected: protectedEntries(protection.reasons, suggestions),
-        relocated,
+        relocated: relocatedWithoutProvider,
         ...(localeUsage !== undefined ? { usage: localeUsage } : {}),
       }),
       [...cancelled, ...generation.cancelled],

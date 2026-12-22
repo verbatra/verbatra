@@ -41,7 +41,12 @@ function groupByOwner(
         `The key "${write.key}" was not found in the source resource.`,
       );
     }
-    groups.set(owner, [...(groups.get(owner) ?? []), write]);
+    const group = groups.get(owner);
+    if (group === undefined) {
+      groups.set(owner, [write]);
+    } else {
+      group.push(write);
+    }
   }
   return groups;
 }

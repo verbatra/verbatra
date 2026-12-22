@@ -291,10 +291,19 @@ export async function runLocaleFiles(input: LocaleFilesInput): Promise<LocaleFil
   return {
     cacheAdditions: additions,
     foreignLockKeys: multi
-      ? foreignKeysOf(input.baseline, input.source, input.target)
+      ? foreignKeysCommitted(input, parts, failure)
       : (single?.foreignLockKeys ?? []),
     summary: summaryOf(input, parts, failure, multi ? undefined : single),
   };
+}
+
+function foreignKeysCommitted(
+  input: LocaleFilesInput,
+  parts: readonly LocaleSummary[],
+  failure: LocaleSummary | undefined,
+): readonly string[] {
+  const nothingCommitted = failure !== undefined && parts.length === 0;
+  return nothingCommitted ? [] : foreignKeysOf(input.baseline, input.source, input.target);
 }
 
 function summaryOf(
