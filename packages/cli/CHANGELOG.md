@@ -1,5 +1,45 @@
 # @verbatra/cli
 
+## 0.15.0
+
+### Minor Changes
+
+- [#442](https://github.com/verbatra/verbatra/pull/442) [`6f624f7`](https://github.com/verbatra/verbatra/commit/6f624f711be95ec6fb7a409387417a67f4391ea2) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Several file patterns per locale in one config
+  
+  - **Config:** `files.pattern` takes a list for the `i18next-json` format, so one locale can live in several files. A single string works as before. An empty list, two entries naming one path (also by letter case or a leading `./`) and a list for another format are refused with `CONFIG_INVALID`. A key in two source files fails with `SOURCE_KEY_CONFLICT`, and an unreadable source file is named in `SOURCE_UNREADABLE`.
+  - **Read-only commands:** `check`, `diff`, `doctor` and the reports read every file as one merged view. A translated key that sits only in a file other than the one its source key belongs to is listed as `misplaced`, makes the locale out of sync and fails `check` with exit 1. `check` and the MCP tool `status.check` report only `misplaced`; `diff` and `status.diff` also report `strayCopies` (keys the owning file and another file both hold, which do not fail `check`) and `orphanedIn`. `doctor` checks every source file.
+  - **Translate:** `translate` works file by file and names the failing file; earlier files stay written. A key moved to another pattern's source is carried into its new file without a provider call and listed under `relocated`.
+  - **Edits and handoffs:** edits, retranslation, value replace, review decisions, workbook and TMX handoffs and key length limits work on the merged keys and write only the file that owns the key. A failed replace lists each file and whether it was written in `files`.
+  - **Generators:** `pseudo` writes one pseudolocale file per pattern, `types` declares one union over all source files, and `extract` refuses a write run with `EXTRACT_MULTI_PATTERN_UNSUPPORTED` while dry runs read every file.
+  - **Watch, Studio and MCP:** `watch` follows every pattern and reports the changed path. Studio lists every pattern, shows each file in the Changes panel and follows a list config. `project.snapshot` adds `files.patterns` when several are set. The `studio` and `mcp` commands refuse a list config with `PACKAGE_OUTDATED` when the installed package predates lists.
+  - **SDK:** the path resolver gains `pathsFor` and `ownerOf`, and `pathFor` throws for several patterns. `formatPatterns` and `projectFilePatterns` render and report them, and `Watcher.onChange` listeners receive the changed path.
+  - **Upgrade:** the published type `VerbatraConfig["files"]["pattern"]` widens from `string` to `string | string[]`. Code that reads it as a string must narrow it first, or render it with `formatPatterns`.
+
+### Patch Changes
+
+- [#441](https://github.com/verbatra/verbatra/pull/441) [`6121762`](https://github.com/verbatra/verbatra/commit/6121762cb8b4e570b4199a04e8ddd0c100e565ef) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Make `extract` take the source locale write lock.
+  
+  - **Concurrent writes:** `extract` now waits for the source locale lock before it reads and writes the catalog, so a concurrent `translate`, Studio edit or MCP edit of the source locale can no longer be overwritten. A dry run takes no lock.
+  - **Waiting:** `extract` accepts `--lock-timeout <seconds>` (default 600) and prints a line naming the lock and its holder when it waits longer than a second. A lock still held at the timeout fails the run with `LOCK_CONTENDED` and writes nothing.
+  - **SDK:** `extract` takes `lockAcquireTimeoutMs` and `onLockWait`, and can now throw `LOCK_CONTENDED`, `LOCK_TIMEOUT_INVALID` and `RUN_CANCELLED`.
+
+- [#441](https://github.com/verbatra/verbatra/pull/441) [`4d64a1b`](https://github.com/verbatra/verbatra/commit/4d64a1bcefddb28874c7c77371934979d4e62794) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Read the `import` baseline under the locale write lock.
+  
+  - **Concurrent writes:** `import` now reads `verbatra.lock.json` after it holds the locale lock, so a lock entry another process recorded while the import waited is no longer overwritten with an older value.
+
+- [#440](https://github.com/verbatra/verbatra/pull/440) [`730d4f8`](https://github.com/verbatra/verbatra/commit/730d4f884d53bdd6963d7c948af33458e3af9334) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Warn when a run removes lock entries for keys it never read.
+  
+  - **Notice:** `translate`, `watch` and `import` raise `LOCK_ENTRIES_DROPPED` when `verbatra.lock.json` held entries for keys that are in no source or locale file. They were deleted from both files or belong to another config in the same directory.
+  - **Doctor:** the `locale-state` check warns about those entries before a run removes them. When `verbatra.lock.json` holds entries for a locale whose file cannot be read, the check names that file instead of skipping the locale.
+  - **Fix:** give each config its own project root and pass it with `--cwd`.
+
+- [#441](https://github.com/verbatra/verbatra/pull/441) [`6a747e1`](https://github.com/verbatra/verbatra/commit/6a747e151defcb693d6e6b07f577e241cb90da32) Thanks [@mariokreitz](https://github.com/mariokreitz)! - Watch the `.stringsdict` file of an Apple strings source.
+  
+  - **Watch:** `watch` now also reacts to changes in the `.stringsdict` file next to the source `.strings` file, so editing a plural form triggers a run. Before, only the `.strings` file was watched.
+  - **Progress:** the `change detected` line and the `change-detected` event name the file that changed instead of always the source `.strings` file.
+- Updated dependencies [[`feff31f`](https://github.com/verbatra/verbatra/commit/feff31fdb03b5d7987ede799008f4bc02903d2d0), [`6121762`](https://github.com/verbatra/verbatra/commit/6121762cb8b4e570b4199a04e8ddd0c100e565ef), [`4d64a1b`](https://github.com/verbatra/verbatra/commit/4d64a1bcefddb28874c7c77371934979d4e62794), [`6f624f7`](https://github.com/verbatra/verbatra/commit/6f624f711be95ec6fb7a409387417a67f4391ea2), [`730d4f8`](https://github.com/verbatra/verbatra/commit/730d4f884d53bdd6963d7c948af33458e3af9334), [`6a747e1`](https://github.com/verbatra/verbatra/commit/6a747e151defcb693d6e6b07f577e241cb90da32)]:
+  - @verbatra/sdk@0.15.0
+
 ## 0.14.0
 
 ### Patch Changes
