@@ -609,6 +609,14 @@ describe("render: human run summary", () => {
     expect(plain).not.toContain("relocated");
   });
 
+  it("labels a relocation in a dry run as planned", () => {
+    const text = renderHuman(
+      makeSummary({ dryRun: true, locales: [makeLocale({ relocated: ["k"] })] }),
+    );
+    expect(text).toContain("1 would relocate");
+    expect(text).not.toContain("1 relocated");
+  });
+
   it("shows an unfilled count and the key list for changed rows left blank on import", () => {
     const text = renderHuman(
       makeSummary({ locales: [makeLocale({ unfilled: ["greeting", "farewell"] })] }),
