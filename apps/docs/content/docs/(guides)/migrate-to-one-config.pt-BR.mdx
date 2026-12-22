@@ -1,0 +1,66 @@
+---
+title: Migrar para uma única configuração
+seoTitle: "Migrar várias configurações para uma única"
+description: "Troque uma configuração por pasta por uma lista files.pattern: escreva-a, registre a linha de base do lock uma vez e rode um único check."
+type: how-to
+---
+<AvailableFrom version="0.15.0" />
+
+Use isto quando você roda uma configuração do verbatra por pasta ou namespace (um `--cwd` ou `--config` por configuração) e os arquivos de origem dessas configurações nunca compartilham uma chave e usam os mesmos locales de origem e destino. Uma [configuração com lista](/pt-BR/docs/config-file#locales-e-arquivos) as substitui por um lock e um `check`. Funciona só para `i18next-json`. Arquivos que compartilham chaves continuam em configurações separadas ([Vários namespaces](/pt-BR/docs/formats#several-namespaces)).
+
+## Escreva a configuração com lista
+
+Transforme o `files.pattern` de cada configuração antiga em uma entrada, relativa à nova raiz do projeto:
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/infrastructure/templates/translations/{locale}/mail.json",
+      "src/credentials/infrastructure/templates/translations/{locale}/mail.json",
+      "src/billing/infrastructure/templates/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
+Rode `verbatra check`. Uma chave que dois arquivos de origem compartilham é recusada com [`SOURCE_KEY_CONFLICT`](/pt-BR/docs/error-codes#source_key_conflict), que nomeia os dois arquivos; mova-a ou mantenha esses arquivos em configurações separadas.
+
+## Registre a linha de base uma vez
+
+As configurações antigas escreviam o `verbatra.lock.json` a cada execução. Em um mesmo diretório, o lock guarda só as chaves da configuração que rodou por último, e cada raiz de uma montagem com `--cwd` tem um lock que a configuração com lista nunca lê. Assim, ela fica sem linha de base para a maioria das chaves, e uma edição feita sob uma configuração anterior antes da migração não pode ser detectada. Uma chave cuja origem mudou desde o lock antigo está obsoleta, não só sem linha de base: um provedor de máquina a traduz e, com `provider: none`, ela continua obsoleta até você entregá-la. Confira antes o `verbatra diff` e inclua as linhas `changed` na entrega.
+
+Registre cada hash de origem uma vez, sem chamada ao provedor para um valor que já existe:
+
+- **Toda chave de destino tem valor:** rode `verbatra translate`. Ele mantém os valores e registra a linha de base, com qualquer provedor, inclusive `none`.
+- **Faltam alguns valores, com um provedor de máquina:** rode `verbatra translate`. Ele os preenche e registra o resto.
+- **Faltam alguns valores, com `provider: none`:** entregue-os a alguém e depois importe:
+
+```bash
+verbatra export --include-unchanged --format csv --out handoff
+verbatra import handoff --format csv
+```
+
+Preencha a coluna `Translation` das linhas com status `new` e deixe em branco as linhas `unchanged`: é o `--include-unchanged` que faz a importação registrar a linha de base delas. [Entregar a uma pessoa tradutora](/pt-BR/docs/manual-translation) cobre a planilha e as verificações.
+
+A partir daqui, uma origem alterada aparece como obsoleta no arquivo em que está. As configurações antigas e os arquivos lock das raízes antigas não são mais lidos; apague-os quando o `verbatra check` concordar. Mantenha, porém, qualquer configuração com que você ainda rode `verbatra extract` (uma configuração com lista se recusa a escrever) e o arquivo lock da nova raiz.
+
+## Substitua os comandos por configuração
+
+Um script que rodava `check` uma vez por configuração vira um único comando:
+
+```bash
+verbatra check --qa --cwd src/alerting/infrastructure/templates
+verbatra check --qa --cwd src/credentials/infrastructure/templates
+verbatra check --qa --cwd src/billing/infrastructure/templates
+```
+
+```bash
+verbatra check --qa
+```
+
+Ele termina com `1` para uma chave ausente, obsoleta ou `misplaced` em qualquer arquivo, então uma única [etapa de CI](/pt-BR/docs/ci-and-exit-codes) cuida de todos. Uma chave movida para outro arquivo de origem aparece como `misplaced` até o `translate` mover seu valor; nada é removido sem `--prune`.

@@ -61,17 +61,25 @@ files: {
 },
 ```
 
-### Uma configuração por namespace
+### Vários namespaces [#several-namespaces]
 
-Para vários namespaces, escreva uma configuração para cada um e execute-as em sequência:
+<AvailableFrom version="0.15.0" />
 
-```bash
-verbatra translate --config verbatra.common.config.ts
-verbatra translate --config verbatra.auth.config.ts
+Namespaces que não compartilham nenhuma chave vão em uma única configuração `i18next-json`, com um padrão por arquivo:
+
+```ts title="verbatra.config.ts"
+files: {
+  pattern: [
+    "public/locales/{locale}/common.json",
+    "public/locales/{locale}/auth.json",
+  ],
+},
 ```
 
-<Callout type="warn" title="Só o namespace executado por último mantém a detecção de alterações">
-Todas as configurações de um mesmo diretório compartilham o `verbatra.lock.json` e o `verbatra.provenance.json`, e cada execução substitui as entradas do locale pelas chaves dos próprios arquivos. Uma string editada de um namespace anterior aparece então como sincronizada e não é retraduzida. O verbatra agora avisa: `translate`, `import` e `watch` geram [`LOCK_ENTRIES_DROPPED`](/pt-BR/docs/error-codes#lock_entries_dropped) com o número de entradas removidas, e o `verbatra doctor` avisa antes que uma execução o faça. O aviso cobre as chaves que não estão em nenhum dos arquivos atuais da configuração; uma chave que as duas configurações usam, como um `title` compartilhado, não é detectada. Para que cada namespace mantenha seu estado, dê a cada configuração a sua própria raiz de projeto com um `verbatra.config.ts` dentro e passe-a com `--cwd` (os padrões podem começar com `../`; as visões do git tratam esses arquivos como fora do projeto). Para retraduzir uma string perdida, apague a chave (ou o arquivo de destino) para que ela conte como ausente.
+Um único lock cobre todos eles, e uma chave pertence ao arquivo cuja origem a contém ([regras](/pt-BR/docs/config-file#locales-e-arquivos)). Uma chave compartilhada falha com [`SOURCE_KEY_CONFLICT`](/pt-BR/docs/error-codes#source_key_conflict).
+
+<Callout type="warn" title="Namespaces sobrepostos mantêm a própria raiz">
+Namespaces que compartilham chaves, e todos os formatos exceto `i18next-json`, precisam de uma configuração cada. Configurações no mesmo diretório compartilham `verbatra.lock.json` e `verbatra.provenance.json`, e cada execução substitui as entradas do locale pelas chaves dos próprios arquivos, de modo que as edições de uma configuração anterior aparecem como sincronizadas. `translate`, `import` e `watch` emitem [`LOCK_ENTRIES_DROPPED`](/pt-BR/docs/error-codes#lock_entries_dropped), e o `verbatra doctor` avisa antes. O aviso cobre as chaves que não estão em nenhum arquivo da configuração; uma chave que as duas configurações usam, como um `title` compartilhado, não é detectada. Dê a cada uma a própria raiz de projeto com um `verbatra.config.ts` dentro e passe-a com `--cwd` (os padrões podem começar com `../`; as visões do git tratam esses arquivos como externos). Apague uma chave perdida (ou seu arquivo de destino) para traduzi-la de novo.
 </Callout>
 
 ```bash

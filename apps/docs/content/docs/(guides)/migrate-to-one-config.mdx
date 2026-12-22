@@ -1,0 +1,66 @@
+---
+title: Migrate to one config
+seoTitle: "Migrate several configs to one list config"
+description: "Replace one config per folder with one files.pattern list: write it, record the lock baseline once, and run one check instead of one per config."
+type: how-to
+---
+<AvailableFrom version="0.15.0" />
+
+Use this when you run one verbatra config per folder or namespace (a `--cwd` or `--config` per config) and the source files of those configs never share a key and use the same source and target locales. One [list config](/docs/config-file#locales-and-files) replaces them with one lock and one `check`. It works for `i18next-json` only. Files that share keys stay in separate configs ([Several namespaces](/docs/formats#several-namespaces)).
+
+## Write the list config
+
+Turn the `files.pattern` of each old config into one entry, relative to the new project root:
+
+```json title=".verbatrarc.json"
+{
+  "sourceLocale": "de",
+  "targetLocales": ["en"],
+  "format": "i18next-json",
+  "files": {
+    "pattern": [
+      "src/alerting/infrastructure/templates/translations/{locale}/mail.json",
+      "src/credentials/infrastructure/templates/translations/{locale}/mail.json",
+      "src/billing/infrastructure/templates/translations/{locale}/mail.json"
+    ]
+  },
+  "provider": { "id": "none" }
+}
+```
+
+Run `verbatra check`. A key that two source files share is refused with [`SOURCE_KEY_CONFLICT`](/docs/error-codes#source_key_conflict), naming both files; move it or keep those files in separate configs.
+
+## Record the baseline once
+
+The old configs wrote `verbatra.lock.json` as they ran. In one directory the lock holds only the keys of the config that ran last, and each root of a `--cwd` setup has a lock the list config never reads. So the list config has no baseline for most keys, and an edit made under an earlier config before this migration cannot be detected. A key whose source changed since the old lock was written is stale, not baseline-only: a machine provider translates it, and under `provider: none` it stays stale until you hand it over, so run `verbatra diff` first and include its `changed` rows in the handoff.
+
+Record every source hash once, with no provider call for a value that exists:
+
+- **Every target key has a value:** run `verbatra translate`. It keeps the values and records the baseline, under any provider including `none`.
+- **Some values are missing, with a machine provider:** run `verbatra translate`. It fills them and records the rest.
+- **Some values are missing, under `provider: none`:** hand them over, then import:
+
+```bash
+verbatra export --include-unchanged --format csv --out handoff
+verbatra import handoff --format csv
+```
+
+Fill the `Translation` column of the rows with status `new` and leave the `unchanged` rows blank: `--include-unchanged` is what makes the import record their baseline. [Hand off to a translator](/docs/manual-translation) covers the workbook and the checks.
+
+From here a changed source reads as stale in the file it lives in. The old configs and the lock files of the old roots are no longer read, so delete them once `verbatra check` agrees, but keep any config you still run `verbatra extract` with (a list config refuses to write extractions) and the lock file at the new root.
+
+## Replace the per-config commands
+
+A script that ran `check` once per config becomes one command:
+
+```bash
+verbatra check --qa --cwd src/alerting/infrastructure/templates
+verbatra check --qa --cwd src/credentials/infrastructure/templates
+verbatra check --qa --cwd src/billing/infrastructure/templates
+```
+
+```bash
+verbatra check --qa
+```
+
+It exits `1` for a missing, stale or misplaced key in any file, so one [CI step](/docs/ci-and-exit-codes) gates them all. A key moved to another source file reads as misplaced until `translate` moves its value; nothing is removed without `--prune`.
