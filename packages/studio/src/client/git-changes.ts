@@ -144,11 +144,18 @@ function distinguishingSegments(paths: readonly string[]): ReadonlyMap<string, s
   return new Map(paths.map((path, row) => [path, split[row]?.[at] ?? path]));
 }
 
+function scopesWithinLocales(files: readonly GitFile[]): ReadonlyMap<string, string> {
+  const byLocales = new Map<string, string[]>();
+  for (const file of files) {
+    const key = file.locales.join("\u0000");
+    byLocales.set(key, [...(byLocales.get(key) ?? []), file.path]);
+  }
+  return new Map([...byLocales.values()].flatMap((paths) => [...distinguishingSegments(paths)]));
+}
+
 export function changeRows(files: readonly GitFile[]): readonly ChangeRow[] {
   const offered = new Set<string>();
-  const scopes = distinguishingSegments(
-    files.filter((file) => file.pattern !== undefined).map((file) => file.path),
-  );
+  const scopes = scopesWithinLocales(files.filter((file) => file.pattern !== undefined));
   return files.map((file) => {
     const perFile = file.pattern !== undefined;
     const diffLocales = file.locales.filter((locale) => perFile || !offered.has(locale));
