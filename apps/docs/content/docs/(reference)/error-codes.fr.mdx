@@ -561,7 +561,7 @@ Le texte `find` passé à `previewValueReplace` ou `applyValueReplace` est vide 
 
 ### TARGET_UNWRITABLE
 
-Un fichier de locale cible n'a pas pu être écrit (son répertoire n'est pas inscriptible, n'existe pas, est en lecture seule ou est plein) ; le message nomme le fichier cible et le code du système de fichiers, jamais le fichier temporaire interne qu'utilise l'écriture atomique.
+Un fichier de locale cible n'a pas pu être écrit (son répertoire n'est pas inscriptible, n'existe pas, est en lecture seule ou est plein) ; le message nomme le fichier cible et le code du système de fichiers, jamais le fichier temporaire interne qu'utilise l'écriture atomique. Aussi levée quand l'emplacement du fichier se trouve hors du répertoire du projet.
 
 - **Levé par** : `translate`, `import`, `pseudo` ; Studio et le serveur MCP
 - **Étape suivante** : Make the target locale file and its directory writable, then try again.
@@ -575,7 +575,7 @@ Un fichier de locale cible n'a pas pu être écrit (son répertoire n'est pas in
 
 ### SOURCE_UNWRITABLE
 
-Le fichier de la locale source n'a pas pu être écrit (`extract` uniquement) ; `xliff` et `apple-xcstrings` l'atteignent quand aucun catalogue n'existe encore, car ni l'un ni l'autre n'est créé à partir de rien.
+Le fichier de la locale source n'a pas pu être écrit (`extract` uniquement) ; `xliff` et `apple-xcstrings` l'atteignent quand aucun catalogue n'existe encore, car ni l'un ni l'autre n'est créé à partir de rien. Aussi levée quand l'emplacement du fichier se trouve hors du répertoire du projet.
 
 - **Levé par** : `extract`
 - **Étape suivante** : Make the source locale file writable; for xliff and apple-xcstrings, create the catalog first.
