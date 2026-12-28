@@ -36,7 +36,7 @@
     "lucide-react": "1.94.0",
     "next": "16.5.3",
     "next-intl": "4.17.4",
-    "nodemailer": "10.6.8",
+    "nodemailer": "10.6.10",
     "react": "catalog:",
     "react-dom": "catalog:",
     "server-only": "0.0.1",
